@@ -8,6 +8,7 @@ import {
   movePage,
   movePageTo,
   renamePage,
+  savePage,
   setPageIcon,
   type Page,
   type PageSummary,
@@ -22,6 +23,8 @@ import {
   type Workspace,
 } from "./api/workspaces";
 import { autosaver } from "./editor/autosave";
+import { extractPlainText } from "./editor/plainText";
+import type { PageTemplate } from "./templates/pageTemplates";
 import { PageEditor } from "./editor/PageEditor";
 import { EmptyState } from "./editor/EmptyState";
 import { PageMenu } from "./editor/PageMenu";
@@ -244,6 +247,25 @@ function App() {
   const handleCreatePage = async (parentId: ParentId) => {
     const id = await addPage(parentId);
     if (id !== null) setSelectedId(id);
+  };
+
+  /** Creates a page at the root from a template and opens it. */
+  const handleUseTemplate = async (template: PageTemplate) => {
+    if (workspaceId === null) return;
+    const { title, blocks } = template.build();
+    try {
+      const page = await createPage(workspaceId, null, title);
+      await savePage(page.id, title, JSON.stringify(blocks), extractPlainText(blocks));
+      await setPageIcon(page.id, template.icon);
+      setPages((current) => [
+        ...current,
+        { id: page.id, parentId: null, title, icon: template.icon, position: page.position },
+      ]);
+      setSelectedId(page.id);
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    }
   };
 
   const handleRenamePage = async (id: number, title: string) => {
@@ -618,6 +640,7 @@ function App() {
               searchShortcut={SEARCH_SHORTCUT_LABEL}
               onCreatePage={() => void handleCreatePage(null)}
               onSearch={() => setSearchOpen(true)}
+              onUseTemplate={(template) => void handleUseTemplate(template)}
             />
           ) : (
             <div className="empty-state">

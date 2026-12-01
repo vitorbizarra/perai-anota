@@ -1,5 +1,6 @@
 import { format, t } from "../i18n";
 import { PlusIcon, SearchIcon } from "../sidebar/icons";
+import { PAGE_TEMPLATES, type PageTemplate } from "../templates/pageTemplates";
 import { SettingRow } from "../ui/SettingRow";
 
 interface EmptyStateProps {
@@ -7,10 +8,12 @@ interface EmptyStateProps {
   searchShortcut: string;
   onCreatePage: () => void;
   onSearch: () => void;
+  onUseTemplate: (template: PageTemplate) => void;
 }
 
 /** Shown in the editor area when no page is open. */
-export function EmptyState({ workspaceName, searchShortcut, onCreatePage, onSearch }: EmptyStateProps) {
+export function EmptyState(props: EmptyStateProps) {
+  const { workspaceName, searchShortcut, onCreatePage, onSearch, onUseTemplate } = props;
   return (
     <div className="empty-state">
       <div className="empty-card">
@@ -39,6 +42,24 @@ export function EmptyState({ workspaceName, searchShortcut, onCreatePage, onSear
               </button>
             }
           />
+        </div>
+
+        <h3 className="templates-title">{t("templatesTitle")}</h3>
+        <div className="template-grid">
+          {PAGE_TEMPLATES.map((template) => (
+            <button
+              key={template.id}
+              type="button"
+              className="template-card"
+              onClick={() => onUseTemplate(template)}
+            >
+              <span className="template-icon" aria-hidden="true">
+                {template.icon}
+              </span>
+              <span className="template-name">{t(template.label)}</span>
+              <span className="settings-description">{t(template.description)}</span>
+            </button>
+          ))}
         </div>
       </div>
     </div>

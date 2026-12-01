@@ -1046,12 +1046,14 @@ body.is-selecting-blocks {
   --bn-colors-editor-background: var(--bg);
 }
 
+/* Centered, but taller content scrolls from its top instead of being cut off. */
 .empty-state {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  height: 100%;
+  justify-content: safe center;
+  min-height: 100%;
+  padding: 48px 0;
   color: var(--text-muted);
 }
 
@@ -1062,6 +1064,50 @@ body.is-selecting-blocks {
 
 .empty-card .setting-rows {
   margin-top: 20px;
+}
+
+.templates-title {
+  margin: 28px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.template-card:hover {
+  border-color: var(--text-muted);
+  background: var(--bg-hover);
+}
+
+.template-icon {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.template-name {
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .empty-card .button kbd {
