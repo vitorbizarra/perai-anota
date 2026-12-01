@@ -5,6 +5,7 @@ interface InlineLike {
   type: string;
   text?: string;
   content?: unknown;
+  props?: { title?: unknown };
 }
 
 interface TableContentLike {
@@ -29,9 +30,12 @@ function inlineToText(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   return content
-    .map((item: InlineLike) =>
-      typeof item.text === "string" ? item.text : inlineToText(item.content),
-    )
+    .map((item: InlineLike) => {
+      if (typeof item.text === "string") return item.text;
+      // Links to other pages are searchable by the title they show.
+      if (item.type === "pageLink") return String(item.props?.title ?? "");
+      return inlineToText(item.content);
+    })
     .join("");
 }
 

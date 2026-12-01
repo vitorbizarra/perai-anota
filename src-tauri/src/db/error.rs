@@ -12,6 +12,7 @@ pub enum Error {
     InvalidMove,
     InvalidContent,
     InvalidIcon,
+    InvalidCover,
     InvalidColor,
     UnsupportedSchemaVersion(i64),
     MigrationIntegrity(i64),
@@ -36,7 +37,10 @@ impl fmt::Display for Error {
                 )
             }
             Error::InvalidContent => write!(f, "invalid content: expected a JSON document"),
-            Error::InvalidIcon => write!(f, "invalid icon: expected a single emoji"),
+            Error::InvalidIcon => {
+                write!(f, "invalid icon: expected a single emoji or a stored image")
+            }
+            Error::InvalidCover => write!(f, "invalid cover: expected a stored image or a preset"),
             Error::InvalidColor => write!(f, "invalid color"),
             Error::UnsupportedSchemaVersion(v) => {
                 write!(

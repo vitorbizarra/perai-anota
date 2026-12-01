@@ -1,6 +1,6 @@
 [package]
 name = "perai-anota"
-version = "0.1.0"
+version = "0.1.1"
 description = "Local-first desktop notes app"
 authors = ["Vitor Bizarra"]
 license = "GPL-3.0-only"
@@ -35,3 +35,7 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+# Dependencies are not debugged here, so skip their debug info: it was most of target/debug.
+[profile.dev.package."*"]
+debug = false

@@ -11,6 +11,7 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["invalid move", "errorInvalidMove"],
   ["invalid content", "errorInvalidContent"],
   ["invalid icon", "errorInvalidIcon"],
+  ["invalid cover", "errorInvalidCover"],
   ["unsupported database version", "errorUnsupportedVersion"],
   ["database error", "errorDatabase"],
   ["invalid backup target", "errorBackupTarget"],

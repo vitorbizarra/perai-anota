@@ -4,6 +4,7 @@ import { WORKSPACE_COLORS, workspaceColorKey, type Workspace } from "../api/work
 import { EmojiPicker } from "../editor/EmojiPicker";
 import { t } from "../i18n";
 import { Dialog } from "../ui/Dialog";
+import { IconContent } from "../ui/IconContent";
 import { CheckIcon, ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
 
 export function workspaceLabel(workspace: Pick<Workspace, "name"> | undefined): string {
@@ -23,7 +24,7 @@ export function workspaceInitials(workspace: Pick<Workspace, "name"> | undefined
 /** What a workspace looks like, possibly with unsaved edits. */
 type Appearance = Pick<Workspace, "id" | "name" | "icon" | "color">;
 
-/** The workspace's emoji, or its initials on its background color. */
+/** The workspace's emoji or image, or its initials on its background color. */
 export function WorkspaceAvatar({
   workspace,
   size = "small",
@@ -35,7 +36,7 @@ export function WorkspaceAvatar({
   if (workspace?.icon) {
     return (
       <span className={`${className} has-icon`} aria-hidden="true">
-        {workspace.icon}
+        <IconContent icon={workspace.icon} />
       </span>
     );
   }
@@ -201,7 +202,7 @@ interface WorkspaceDialogProps {
   onSubmit: (fields: WorkspaceFields) => void;
 }
 
-/** Creates a workspace or edits its name, emoji icon and initials color. */
+/** Creates a workspace or edits its name, icon and initials color. */
 function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialogProps) {
   const creating = editing.kind === "create";
   const initial = creating ? null : editing.workspace;
@@ -247,14 +248,14 @@ function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialo
               type="button"
               className="workspace-avatar-button"
               onClick={() => setPickerOpen(true)}
-              aria-label={t("chooseEmoji")}
-              title={t("chooseEmoji")}
+              aria-label={t("chooseIcon")}
+              title={t("chooseIcon")}
             >
               <WorkspaceAvatar workspace={preview} size="large" />
             </button>
             <div className="workspace-appearance-actions">
               <button type="button" className="button" onClick={() => setPickerOpen(true)}>
-                {icon ? t("changeEmoji") : t("chooseEmoji")}
+                {icon ? t("changeIcon") : t("chooseIcon")}
               </button>
               {icon && (
                 <button type="button" className="button" onClick={() => setIcon(null)}>
@@ -265,8 +266,8 @@ function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialo
             {pickerOpen && (
               <div className="workspace-emoji-picker">
                 <EmojiPicker
-                  onSelect={(emoji) => {
-                    setIcon(emoji);
+                  onSelect={(chosen) => {
+                    setIcon(chosen);
                     setPickerOpen(false);
                   }}
                   onRemove={icon ? () => setIcon(null) : undefined}

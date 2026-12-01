@@ -91,6 +91,8 @@ pub fn run() {
             commands::save_page,
             commands::rename_page,
             commands::set_page_icon,
+            commands::set_page_full_width,
+            commands::set_page_cover,
             commands::move_page,
             commands::move_page_to,
             commands::delete_page,

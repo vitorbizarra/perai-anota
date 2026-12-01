@@ -72,6 +72,43 @@ export function DotsIcon() {
   );
 }
 
+export function FullWidthIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2 3v10M14 3v10" />
+      <path d="M4.5 8h7M6 6l-1.5 2L6 10M10 6l1.5 2-1.5 2" />
+    </svg>
+  );
+}
+
+export function ImageIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2" y="3" width="12" height="10" rx="1.5" />
+      <circle cx="5.8" cy="6.5" r="1.1" />
+      <path d="m3 12 3.5-3.5 2.5 2.5 1.5-1.5L13.5 12" />
+    </svg>
+  );
+}
+
+export function ClockIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="8" cy="8" r="6.2" />
+      <path d="M8 4.6V8l2.3 1.5" />
+    </svg>
+  );
+}
+
+export function HomeIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 7.2 8 2.5l5.5 4.7" />
+      <path d="M4 6v7.5h3V10h2v3.5h3V6" />
+    </svg>
+  );
+}
+
 export function PageIcon() {
   return (
     <svg {...common}>
@@ -205,12 +242,11 @@ export function MoveIcon() {
   );
 }
 
-export function SlidersIcon() {
+export function GlobeIcon() {
   return (
     <svg {...common}>
-      <path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" />
-      <circle cx="10" cy="4.5" r="1.5" />
-      <circle cx="6" cy="11.5" r="1.5" />
+      <circle cx="8" cy="8" r="6.2" />
+      <path d="M1.8 8h12.4M8 1.8c1.7 1.7 2.5 3.8 2.5 6.2S9.7 12.5 8 14.2C6.3 12.5 5.5 10.4 5.5 8S6.3 3.5 8 1.8z" />
     </svg>
   );
 }

@@ -116,6 +116,11 @@ pub fn is_valid_name(name: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
 }
 
+/// True for the URL of a stored image, which pages and workspaces can use as icon.
+pub fn is_image_url(url: &str) -> bool {
+    name_from_url(url).is_some_and(|name| kind(name) == Kind::Image)
+}
+
 /// The stored file name in a `perai-media://` URL, if it is one.
 pub fn name_from_url(url: &str) -> Option<&str> {
     let name = url.strip_prefix(URL_PREFIX)?.trim_end_matches('/');
@@ -161,9 +166,15 @@ pub fn save(dir: &Path, original_name: &str, bytes: &[u8]) -> io::Result<String>
     Ok(format!("{URL_PREFIX}{name}"))
 }
 
-/// Every stored file name mentioned by a page, including pages in the trash.
+/// Every stored file name used by a page (in its content, as its icon or as
+/// its cover, including pages in the trash) or as a workspace icon.
 pub fn referenced_names(conn: &Connection) -> rusqlite::Result<HashSet<String>> {
-    let mut stmt = conn.prepare("SELECT content FROM pages WHERE instr(content, ?1) > 0")?;
+    let mut stmt = conn.prepare(
+        "SELECT content FROM pages WHERE instr(content, ?1) > 0
+         UNION ALL SELECT icon FROM pages WHERE instr(icon, ?1) = 1
+         UNION ALL SELECT cover FROM pages WHERE instr(cover, ?1) = 1
+         UNION ALL SELECT icon FROM workspaces WHERE instr(icon, ?1) = 1",
+    )?;
     let mut names = HashSet::new();
     let rows = stmt.query_map([URL_PREFIX], |row| row.get::<_, String>(0))?;
     for content in rows {
@@ -354,8 +365,8 @@ fn parse_range(header: &str, total: u64) -> Option<(u64, u64)> {
 mod tests {
     use super::*;
     use crate::db::open_in_memory;
-    use crate::db::pages::{create_page, save_page};
-    use crate::db::workspaces::list_workspaces;
+    use crate::db::pages::{create_page, save_page, set_page_icon};
+    use crate::db::workspaces::{list_workspaces, update_workspace};
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir =
@@ -434,9 +445,17 @@ mod tests {
         assert_eq!(collect_garbage(&conn, &dir, GARBAGE_GRACE).unwrap(), 1);
         assert!(!dir.join(REMOVED_DIR).join(fresh_name).exists());
 
+        // Images used as page or workspace icons are kept too.
+        let page_icon = save(&dir, "d.png", b"page icon").unwrap();
+        let workspace_icon = save(&dir, "e.png", b"workspace icon").unwrap();
+        set_page_icon(&conn, page.id, Some(&page_icon)).unwrap();
+        update_workspace(&conn, workspace, "", Some(&workspace_icon), None).unwrap();
+        assert_eq!(collect_garbage(&conn, &dir, Duration::ZERO).unwrap(), 0);
+
         let backup = dir.join("backup-media");
-        assert_eq!(copy_referenced(&conn, &dir, &backup).unwrap(), 1);
+        assert_eq!(copy_referenced(&conn, &dir, &backup).unwrap(), 3);
         assert!(backup.join(name_from_url(&kept).unwrap()).exists());
+        assert!(backup.join(name_from_url(&page_icon).unwrap()).exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

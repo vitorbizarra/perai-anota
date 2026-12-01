@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { t, type MessageKey } from "../i18n";
-import { DotsIcon } from "../sidebar/icons";
+import { CheckIcon, DotsIcon } from "../sidebar/icons";
 
 export interface PageMenuItem {
   label: MessageKey;
@@ -10,6 +10,8 @@ export interface PageMenuItem {
   danger?: boolean;
   onSelect: () => void;
   disabled?: boolean;
+  /** An option that is on or off: shown with a check while on. */
+  checked?: boolean;
 }
 
 /** The "⋯" menu with actions for the open page. */
@@ -53,7 +55,8 @@ export function PageMenu({ items }: { items: PageMenuItem[] }) {
               {item.danger && <div role="separator" className="menu-separator" />}
               <button
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+                aria-checked={item.checked}
                 className={item.danger ? "menu-item-danger" : undefined}
                 disabled={item.disabled}
                 onClick={() => {
@@ -62,7 +65,12 @@ export function PageMenu({ items }: { items: PageMenuItem[] }) {
                 }}
               >
                 {item.icon}
-                {t(item.label)}
+                <span className="menu-item-text">{t(item.label)}</span>
+                {item.checked && (
+                  <span className="menu-item-check">
+                    <CheckIcon />
+                  </span>
+                )}
               </button>
             </li>
           ))}

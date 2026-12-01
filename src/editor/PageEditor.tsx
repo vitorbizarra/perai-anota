@@ -1,18 +1,38 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import type { BlockNoteEditor, PartialBlock } from "@blocknote/core";
+import {
+  combineByGroup,
+  filterSuggestionItems,
+  type BlockNoteEditor,
+  type PartialBlock,
+} from "@blocknote/core";
 import { en as blockNoteEn, pt as blockNotePt } from "@blocknote/core/locales";
-import { useCreateBlockNote } from "@blocknote/react";
+import {
+  getDefaultReactSlashMenuItems,
+  SuggestionMenuController,
+  useCreateBlockNote,
+  type DefaultReactSuggestionItem,
+} from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
+import {
+  getMultiColumnSlashMenuItems,
+  locales as multiColumnLocales,
+  multiColumnDropCursor,
+} from "@blocknote/xl-multi-column";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
-import { RedoIcon, UndoIcon } from "../sidebar/icons";
+import { ImageIcon, PageIcon, RedoIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
+import { useBlockSelection } from "./blockSelection";
+import { editorSchema, syntaxHighlighter } from "./schema";
+import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
+import { PageCover, randomCover } from "./PageCover";
+import { withCurrentLinkTitles } from "./pageLinks";
 
 interface PageEditorProps {
   /** Mount with `key={page.id}`: the editor reads `page.content` only once. */
@@ -20,12 +40,18 @@ interface PageEditorProps {
   /** Current title, owned by the parent so the sidebar can rename the open page. */
   title: string;
   onTitleChange: (id: number, title: string) => void;
-  /** Current emoji icon, owned by the parent like the title. */
+  /** Current icon (emoji or uploaded image), owned by the parent like the title. */
   icon: string | null;
   onIconChange: (id: number, icon: string | null) => void;
   theme: "light" | "dark";
   /** Element in the page toolbar where the undo and redo buttons are shown. */
   historySlot: HTMLElement | null;
+  /** Creates an empty subpage of this page and resolves to its id. */
+  onCreateSubpage: () => Promise<number | null>;
+  /** Opens another page, such as a subpage just created from the slash menu. */
+  onOpenPage: (id: number) => void;
+  /** Sets or removes (null) the cover, owned by the parent like the icon. */
+  onCoverChange: (id: number, cover: string | null, position: number) => void;
 }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -54,6 +80,7 @@ function parseContent(content: string): PartialBlock[] | undefined {
 
 export function PageEditor(props: PageEditorProps) {
   const { page, title, onTitleChange, icon, onIconChange, theme, historySlot } = props;
+  const { onCreateSubpage, onOpenPage, onCoverChange } = props;
   const [pickerOpen, setPickerOpen] = useState(false);
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   // Stored files this page used while open, so the ones removed from it can be
@@ -62,7 +89,16 @@ export function PageEditor(props: PageEditorProps) {
   mediaUrlsRef.current ??= new Set(mediaUrlsIn(page.content));
   // The parent remounts the editor when the language changes (see App).
   const editor = useCreateBlockNote({
-    dictionary: getLanguage() === "pt-BR" ? blockNotePt : blockNoteEn,
+    schema: editorSchema,
+    extensions: [syntaxHighlighter],
+    dictionary:
+      getLanguage() === "pt-BR"
+        ? { ...blockNotePt, multi_column: multiColumnLocales.pt }
+        : { ...blockNoteEn, multi_column: multiColumnLocales.en },
+    // Dropping a block at the left or right edge of another puts them in columns.
+    dropCursor: multiColumnDropCursor,
+    // Advanced tables: merge and split cells, cell colors and header rows/columns.
+    tables: { splitCells: true, cellBackgroundColor: true, cellTextColor: true, headers: true },
     initialContent,
     // Images, videos, audio and files are copied into the app's media folder.
     uploadFile: async (file) => {
@@ -73,6 +109,8 @@ export function PageEditor(props: PageEditorProps) {
     resolveFileUrl: async (url) => resolveMediaUrl(url),
   });
   const titleRef = useRef(title);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useBlockSelection(editor, rootRef);
 
   // Loading a page must never save it. Until the first real edit, ignore change
   // events whose document is identical to what was loaded.
@@ -81,7 +119,10 @@ export function PageEditor(props: PageEditorProps) {
 
   const scheduleSave = () => {
     editedRef.current = true;
-    autosaver.schedule(page.id, { title: titleRef.current, blocks: editor.document });
+    autosaver.schedule(page.id, {
+      title: titleRef.current,
+      blocks: withCurrentLinkTitles(editor.document),
+    });
   };
 
   // Whether the undo and redo buttons are enabled; history only changes along
@@ -107,6 +148,34 @@ export function PageEditor(props: PageEditorProps) {
   const handleRedo = () => {
     editor.redo();
     editor.focus();
+  };
+
+  /** "/página": creates a subpage, links to it where the cursor is and opens it. */
+  const createSubpageItem: DefaultReactSuggestionItem = {
+    title: t("slashPageTitle"),
+    subtext: t("slashPageSubtext"),
+    aliases: t("slashPageAliases").split(","),
+    group: editor.dictionary.slash_menu.paragraph.group,
+    icon: <PageIcon />,
+    onItemClick: () => {
+      void onCreateSubpage().then((id) => {
+        if (id === null) return;
+        editor.insertInlineContent([{ type: "pageLink", props: { pageId: id, title: "" } }, " "]);
+        onOpenPage(id);
+      });
+    },
+  };
+
+  const getSlashMenuItems = async (query: string) => {
+    const items = combineByGroup(
+      getDefaultReactSlashMenuItems(editor),
+      getMultiColumnSlashMenuItems(editor),
+    );
+    // Right after "Paragraph", inside the same group.
+    const paragraph = editor.dictionary.slash_menu.paragraph.title;
+    const index = items.findIndex((item) => item.title === paragraph) + 1;
+    items.splice(index, 0, createSubpageItem);
+    return filterSuggestionItems(items, query);
   };
 
   const handleTitleChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -142,66 +211,92 @@ export function PageEditor(props: PageEditorProps) {
   }, [page.id]);
 
   return (
-    <div className="page-editor">
-      {historySlot &&
-        createPortal(
-          <>
+    <div className={page.cover ? "page has-cover" : "page"}>
+      {page.cover && (
+        <PageCover
+          cover={page.cover}
+          position={page.coverPosition}
+          onChange={(cover, position) => onCoverChange(page.id, cover, position)}
+        />
+      )}
+      <div className={page.fullWidth ? "page-editor full-width" : "page-editor"} ref={rootRef}>
+        {historySlot &&
+          createPortal(
+            <>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={handleUndo}
+                disabled={!historyState.canUndo}
+                aria-label={t("undo")}
+                title={`${t("undo")} (${UNDO_SHORTCUT})`}
+              >
+                <UndoIcon />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={handleRedo}
+                disabled={!historyState.canRedo}
+                aria-label={t("redo")}
+                title={`${t("redo")} (${REDO_SHORTCUT})`}
+              >
+                <RedoIcon />
+              </button>
+            </>,
+            historySlot,
+          )}
+        <div className={icon ? "page-header has-icon" : "page-header"}>
+          {icon ? (
             <button
               type="button"
-              className="icon-button"
-              onClick={handleUndo}
-              disabled={!historyState.canUndo}
-              aria-label={t("undo")}
-              title={`${t("undo")} (${UNDO_SHORTCUT})`}
+              className="page-icon"
+              onClick={() => setPickerOpen(true)}
+              aria-label={t("changeIcon")}
+              title={t("changeIcon")}
             >
-              <UndoIcon />
+              <IconContent icon={icon} />
             </button>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={handleRedo}
-              disabled={!historyState.canRedo}
-              aria-label={t("redo")}
-              title={`${t("redo")} (${REDO_SHORTCUT})`}
-            >
-              <RedoIcon />
-            </button>
-          </>,
-          historySlot,
-        )}
-      <div className={icon ? "page-header has-icon" : "page-header"}>
-        {icon ? (
-          <button
-            type="button"
-            className="page-icon"
-            onClick={() => setPickerOpen(true)}
-            aria-label={t("changeIcon")}
-            title={t("changeIcon")}
-          >
-            {icon}
-          </button>
-        ) : (
-          <button type="button" className="add-icon" onClick={() => setPickerOpen(true)}>
-            {t("addIcon")}
-          </button>
-        )}
-        {pickerOpen && (
-          <EmojiPicker
-            onSelect={(emoji) => onIconChange(page.id, emoji)}
-            onRemove={icon ? () => onIconChange(page.id, null) : undefined}
-            onClose={() => setPickerOpen(false)}
-          />
-        )}
+          ) : null}
+          {(!icon || !page.cover) && (
+            <div className="page-header-actions">
+              {!icon && (
+                <button type="button" className="add-icon" onClick={() => setPickerOpen(true)}>
+                  {t("addIcon")}
+                </button>
+              )}
+              {!page.cover && (
+                <button
+                  type="button"
+                  className="add-icon"
+                  onClick={() => onCoverChange(page.id, randomCover(), 50)}
+                >
+                  <ImageIcon />
+                  {t("addCover")}
+                </button>
+              )}
+            </div>
+          )}
+          {pickerOpen && (
+            <EmojiPicker
+              onSelect={(emoji) => onIconChange(page.id, emoji)}
+              onRemove={icon ? () => onIconChange(page.id, null) : undefined}
+              onClose={() => setPickerOpen(false)}
+            />
+          )}
+        </div>
+        <input
+          className="page-title"
+          value={title}
+          placeholder={t("titlePlaceholder")}
+          onChange={handleTitleChange}
+          onKeyDown={handleTitleKeyDown}
+          aria-label={t("titlePlaceholder")}
+        />
+        <BlockNoteView editor={editor} theme={theme} onChange={handleEditorChange} slashMenu={false}>
+          <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
+        </BlockNoteView>
       </div>
-      <input
-        className="page-title"
-        value={title}
-        placeholder={t("titlePlaceholder")}
-        onChange={handleTitleChange}
-        onKeyDown={handleTitleKeyDown}
-        aria-label={t("titlePlaceholder")}
-      />
-      <BlockNoteView editor={editor} theme={theme} onChange={handleEditorChange} />
     </div>
   );
 }

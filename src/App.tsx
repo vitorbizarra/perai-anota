@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
@@ -8,6 +8,9 @@ import {
   movePage,
   movePageTo,
   renamePage,
+  savePage,
+  setPageCover,
+  setPageFullWidth,
   setPageIcon,
   type Page,
   type PageSummary,
@@ -22,24 +25,31 @@ import {
   type Workspace,
 } from "./api/workspaces";
 import { autosaver } from "./editor/autosave";
+import { recentVisits, recordVisit } from "./recentPages";
+import { extractPlainText } from "./editor/plainText";
+import type { PageTemplate } from "./templates/pageTemplates";
 import { PageEditor } from "./editor/PageEditor";
 import { EmptyState } from "./editor/EmptyState";
 import { PageMenu } from "./editor/PageMenu";
+import { setLinkedPages, setOpenPageHandler } from "./editor/pageLinks";
 import { pageToMarkdown } from "./export/markdown";
 import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { DownloadIcon, FileTextIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
+import { CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
+import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
 import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import { dataVersion } from "./api/app";
+import { cleanUpUnusedMedia } from "./api/media";
 import { printWithTitle } from "./print";
 import { useTheme } from "./theme";
 import { useConfirm } from "./ui/confirm";
+import { isImageIcon } from "./ui/IconContent";
 import { Toast, type Notice } from "./ui/Toast";
 import "./App.css";
 
@@ -47,6 +57,12 @@ import "./App.css";
 const EXTERNAL_CHANGES_POLL_MS = 1500;
 const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
 const WORKSPACE_KEY = "perai-anota.workspace";
+
+/** Deletes a replaced icon or cover image's file, unless something else still uses it. */
+function releaseImage(previous: string | null | undefined, next: string | null): void {
+  if (!isImageIcon(previous) || previous === next) return;
+  cleanUpUnusedMedia([previous]).catch((err: unknown) => console.error("Media cleanup failed", err));
+}
 
 function App() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -69,6 +85,7 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
   );
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
@@ -101,11 +118,17 @@ function App() {
 
   useEffect(reloadPages, [reloadPages]);
 
+  // Links to other pages show their current title and open them when clicked.
+  useEffect(() => setLinkedPages(pages), [pages]);
+  useEffect(() => setOpenPageHandler(setSelectedId), []);
+
   // Follow edits made by another process, such as an AI assistant through the
   // MCP server: refresh the tree, and the open page unless it has unsaved edits.
   const [editorRevision, setEditorRevision] = useState(0);
   const openPageRef = useRef(openPage);
   openPageRef.current = openPage;
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
   useEffect(() => {
     let lastVersion: number | null = null;
     const timer = setInterval(() => {
@@ -211,14 +234,45 @@ function App() {
     };
   }, [selectedId, language, showError]);
 
-  const handleCreatePage = async (parentId: ParentId) => {
-    if (workspaceId === null) return;
+  /** Creates an empty page and resolves to its id, or null when it failed. */
+  const addPage = async (parentId: ParentId): Promise<number | null> => {
+    if (workspaceId === null) return null;
     try {
       const { id, title, icon, position } = await createPage(workspaceId, parentId, "");
       setPages((current) => [...current, { id, parentId, title, icon, position }]);
-      setSelectedId(id);
+      return id;
     } catch (err) {
       showError(err);
+      return null;
+    }
+  };
+
+  // Remember opened pages for the start screen's "Recent" section.
+  useEffect(() => {
+    if (workspaceId !== null && selectedId !== null) recordVisit(workspaceId, selectedId);
+  }, [workspaceId, selectedId]);
+
+  const handleCreatePage = async (parentId: ParentId) => {
+    const id = await addPage(parentId);
+    if (id !== null) setSelectedId(id);
+  };
+
+  /** Creates a page at the root from a template and opens it. */
+  const handleUseTemplate = async (template: PageTemplate) => {
+    if (workspaceId === null) return;
+    const { title, blocks } = template.build();
+    try {
+      const page = await createPage(workspaceId, null, title);
+      await savePage(page.id, title, JSON.stringify(blocks), extractPlainText(blocks));
+      await setPageIcon(page.id, template.icon);
+      setPages((current) => [
+        ...current,
+        { id: page.id, parentId: null, title, icon: template.icon, position: page.position },
+      ]);
+      setSelectedId(page.id);
+    } catch (err) {
+      showError(err);
+      reloadPages();
     }
   };
 
@@ -274,7 +328,7 @@ function App() {
               title,
               count: String(subpages),
             }),
-      confirmLabel: t("moveToTrash"),
+      confirmLabel: t("confirmTrashAction"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -355,6 +409,7 @@ function App() {
     setWorkspaces((current) => current.map((w) => (w.id === id ? { ...w, ...fields } : w)));
     try {
       await updateWorkspace(id, fields);
+      releaseImage(previous.find((w) => w.id === id)?.icon, fields.icon);
     } catch (err) {
       setWorkspaces(previous);
       showError(err);
@@ -368,7 +423,7 @@ function App() {
     const confirmed = await confirm({
       title: t("confirmDeleteWorkspaceTitle"),
       description: format("confirmDeleteWorkspace", { name: workspaceLabel(workspace) }),
-      confirmLabel: t("deleteWorkspace"),
+      confirmLabel: t("delete"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -414,6 +469,46 @@ function App() {
       );
     }, "exportPageDone");
 
+  const handleCopyMarkdown = async () => {
+    if (selectedId === null) return;
+    try {
+      await autosaver.flush(selectedId);
+      const page = await getPage(selectedId);
+      await navigator.clipboard.writeText(pageToMarkdown(page.title, page.content, page.icon));
+      setNotice({ kind: "info", text: t("copyMarkdownDone") });
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleCoverChange = useCallback(
+    async (id: number, cover: string | null, coverPosition: number) => {
+      const previous = openPageRef.current;
+      if (previous?.id !== id) return;
+      setOpenPage({ ...previous, cover, coverPosition });
+      try {
+        await setPageCover(id, cover, coverPosition);
+        releaseImage(previous.cover, cover);
+      } catch (err) {
+        setOpenPage((current) => (current?.id === id ? { ...current, cover: previous.cover } : current));
+        showError(err);
+      }
+    },
+    [showError],
+  );
+
+  const handleToggleFullWidth = async () => {
+    if (!openPage) return;
+    const fullWidth = !openPage.fullWidth;
+    setOpenPage({ ...openPage, fullWidth });
+    try {
+      await setPageFullWidth(openPage.id, fullWidth);
+    } catch (err) {
+      setOpenPage((current) => (current?.id === openPage.id ? { ...current, fullWidth: !fullWidth } : current));
+      showError(err);
+    }
+  };
+
   /**
    * Prints the open page, so it can be saved as PDF from the system dialog.
    * The print stylesheet in App.css hides everything but the page.
@@ -455,9 +550,11 @@ function App() {
 
   const handleIconChange = useCallback(
     async (id: number, icon: string | null) => {
+      const previous = pagesRef.current.find((p) => p.id === id)?.icon;
       setPages((current) => current.map((p) => (p.id === id ? { ...p, icon } : p)));
       try {
         await setPageIcon(id, icon);
+        releaseImage(previous, icon);
       } catch (err) {
         showError(err);
         reloadPages();
@@ -472,8 +569,24 @@ function App() {
 
   const movingPage = pages.find((p) => p.id === moveTargetId);
 
+  /** The last three opened pages that are still in this workspace. */
+  const recentPages = () => {
+    if (workspaceId === null) return [];
+    const byId = new Map(pages.map((page) => [page.id, page]));
+    return recentVisits(workspaceId)
+      .flatMap(({ pageId, at }) => {
+        const page = byId.get(pageId);
+        return page ? [{ page, at }] : [];
+      })
+      .slice(0, 3);
+  };
+
   return (
-    <div className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}>
+    <div
+      className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}
+      style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
+    >
+      {!sidebarCollapsed && <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} />}
       {!sidebarCollapsed && (
         <Sidebar
           pages={pages}
@@ -485,6 +598,7 @@ function App() {
           onMove={handleMovePage}
           onMoveTo={setMoveTargetId}
           onSearch={() => setSearchOpen(true)}
+          onHome={() => setSelectedId(null)}
           onCollapse={() => setSidebarCollapsed(true)}
           header={
             <WorkspaceSwitcher
@@ -528,6 +642,17 @@ function App() {
             <PageMenu
               items={[
                 {
+                  label: "fullWidth",
+                  icon: <FullWidthIcon />,
+                  checked: openPage.fullWidth,
+                  onSelect: () => void handleToggleFullWidth(),
+                },
+                {
+                  label: "copyMarkdown",
+                  icon: <CopyIcon />,
+                  onSelect: () => void handleCopyMarkdown(),
+                },
+                {
                   label: "exportPage",
                   icon: <DownloadIcon />,
                   onSelect: handleExportPage,
@@ -560,6 +685,9 @@ function App() {
             onIconChange={handleIconChange}
             theme={theme.resolved}
             historySlot={historySlot}
+            onCreateSubpage={() => addPage(openPage.id)}
+            onOpenPage={setSelectedId}
+            onCoverChange={handleCoverChange}
           />
         ) : (
           selectedId === null ? (
@@ -568,6 +696,9 @@ function App() {
               searchShortcut={SEARCH_SHORTCUT_LABEL}
               onCreatePage={() => void handleCreatePage(null)}
               onSearch={() => setSearchOpen(true)}
+              recent={recentPages()}
+              onOpenPage={setSelectedId}
+              onUseTemplate={(template) => void handleUseTemplate(template)}
             />
           ) : (
             <div className="empty-state">
@@ -583,6 +714,8 @@ function App() {
         <SettingsDialog
           theme={theme.preference}
           onThemeChange={theme.setPreference}
+          customTheme={theme.custom}
+          onCustomThemeChange={theme.setCustomTheme}
           workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
           canExportAll={pages.length > 0}
           busy={busy}

@@ -16,6 +16,7 @@ import { ContextMenu } from "../ui/ContextMenu";
 import {
   ChevronIcon,
   DotsIcon,
+  HomeIcon,
   MoveIcon,
   PanelLeftIcon,
   PencilIcon,
@@ -56,6 +57,8 @@ export interface SidebarProps {
   /** Opens the "move to" picker for a page. */
   onMoveTo: (id: number) => void;
   onSearch: () => void;
+  /** Closes the open page and shows the start screen. */
+  onHome: () => void;
   onCollapse: () => void;
   /** Shown at the top of the sidebar, next to the collapse button. */
   header?: ReactNode;
@@ -92,6 +95,7 @@ export function Sidebar(props: SidebarProps) {
     onMove,
     onMoveTo,
     onSearch,
+    onHome,
     onCollapse,
     header,
     footer,
@@ -263,6 +267,15 @@ export function Sidebar(props: SidebarProps) {
         <SearchIcon />
         <span className="sidebar-search-label">{t("search")}</span>
         <kbd>{SEARCH_SHORTCUT_LABEL}</kbd>
+      </button>
+      <button
+        type="button"
+        className={selectedId === null ? "sidebar-home selected" : "sidebar-home"}
+        aria-current={selectedId === null ? "page" : undefined}
+        onClick={onHome}
+      >
+        <HomeIcon />
+        {t("home")}
       </button>
       <div className="sidebar-header">
         <span className="sidebar-heading">{t("pagesHeading")}</span>

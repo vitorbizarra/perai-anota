@@ -6,7 +6,9 @@ import {
   type FrimousseEmojiData,
 } from "@blocknote/core/emoji-data";
 
+import { saveMedia } from "../api/media";
 import { getLanguage, t, type MessageKey } from "../i18n";
+import { translateError } from "../i18n/errors";
 import { supportedEmojiVersion } from "./emojiSupport";
 
 // Emoji names and keywords in the UI language, bundled with BlockNote (no
@@ -68,8 +70,12 @@ interface Section {
   emojis: FrimousseEmoji[];
 }
 
+/** Largest image accepted as an icon; icons are shown small, so this is plenty. */
+const MAX_ICON_IMAGE_BYTES = 5 * 1024 * 1024;
+
 interface EmojiPickerProps {
-  onSelect: (emoji: string) => void;
+  /** Receives an emoji, or the `perai-media://` URL of an uploaded image. */
+  onSelect: (icon: string) => void;
   /** Shown as a "remove" action when set. */
   onRemove?: () => void;
   onClose: () => void;
@@ -80,6 +86,9 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
   const [query, setQuery] = useState("");
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [recent] = useState(loadRecent);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef(new Map<string, HTMLElement>());
@@ -175,6 +184,27 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
     onClose();
   };
 
+  const chooseImage = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setUploadError(t("errorIconNotImage"));
+      return;
+    }
+    if (file.size > MAX_ICON_IMAGE_BYTES) {
+      setUploadError(t("errorIconTooLarge"));
+      return;
+    }
+    setUploading(true);
+    try {
+      onSelect(await saveMedia(file));
+      onClose();
+    } catch (error) {
+      console.error("Failed to save the icon image", error);
+      setUploadError(translateError(error));
+      setUploading(false);
+    }
+  };
+
   const chooseRandom = () => {
     if (emojis.length > 0) choose(emojis[Math.floor(Math.random() * emojis.length)].emoji);
   };
@@ -214,6 +244,25 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
         <button type="button" className="emoji-picker-action" onClick={chooseRandom} disabled={!data}>
           {t("randomEmoji")}
         </button>
+        <button
+          type="button"
+          className="emoji-picker-action"
+          title={t("uploadIconTitle")}
+          disabled={uploading}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          {t("uploadIcon")}
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml"
+          hidden
+          onChange={(event) => {
+            void chooseImage(event.target.files?.[0]);
+            event.target.value = "";
+          }}
+        />
         {onRemove && (
           <button
             type="button"
@@ -227,6 +276,12 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
           </button>
         )}
       </div>
+
+      {uploadError && (
+        <p className="emoji-picker-error" role="alert">
+          {uploadError}
+        </p>
+      )}
 
       <div className="emoji-tabs" role="tablist" aria-label={t("emojiCategories")}>
         {sections.map((section) => (

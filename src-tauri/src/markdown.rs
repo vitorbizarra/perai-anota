@@ -8,6 +8,19 @@ use serde_json::{Map, Value, json};
 
 use crate::media;
 
+/// Links to other pages are `pageLink` inline content in BlockNote and
+/// `[title](perai-anota://page/<id>)` in Markdown. Mirrors `src/editor/pageLinks.tsx`.
+const PAGE_LINK_PREFIX: &str = "perai-anota://page/";
+
+/// The id of the page a Markdown link target points to, if it is a page link.
+fn page_link_id(href: &str) -> Option<i64> {
+    href.strip_prefix(PAGE_LINK_PREFIX)?.parse().ok()
+}
+
+fn page_link(id: i64, title: String) -> Value {
+    json!({ "type": "pageLink", "props": { "pageId": id, "title": title } })
+}
+
 // --- Markdown -> BlockNote ---------------------------------------------------
 
 #[derive(Default, Clone, Copy)]
@@ -269,9 +282,14 @@ impl Builder {
                         }
                         TagEnd::Link => {
                             if let Some((href, content)) = inline.link.take() {
-                                inline.items.push(
-                                    json!({ "type": "link", "href": href, "content": content }),
-                                );
+                                inline.items.push(match page_link_id(&href) {
+                                    Some(id) => {
+                                        page_link(id, inline_plain_text(&Value::Array(content)))
+                                    }
+                                    None => {
+                                        json!({ "type": "link", "href": href, "content": content })
+                                    }
+                                });
                             }
                         }
                         TagEnd::Image => {
@@ -482,6 +500,12 @@ fn inline_item_to_markdown(item: &Value) -> String {
         let href = item["href"].as_str().unwrap_or("");
         return format!("[{}]({href})", inline_to_markdown(&item["content"]));
     }
+    if item["type"] == "pageLink" {
+        let title = item["props"]["title"].as_str().unwrap_or("");
+        let title = if title.is_empty() { "Untitled" } else { title };
+        let id = item["props"]["pageId"].as_i64().unwrap_or(0);
+        return format!("[{title}]({PAGE_LINK_PREFIX}{id})");
+    }
     let Some(text) = item["text"].as_str() else {
         // Custom inline content: keep whatever text it has.
         return inline_to_markdown(&item["content"]);
@@ -510,20 +534,50 @@ fn inline_item_to_markdown(item: &Value) -> String {
     format!("{leading}{wrapped}{trailing}")
 }
 
+/// How many columns and rows a table cell spans (merged cells), at least 1.
+fn cell_span(cell: &Value, key: &str) -> usize {
+    cell["props"][key].as_u64().map_or(1, |n| n.max(1) as usize)
+}
+
 fn table_to_markdown(content: &Value) -> String {
-    let rows: Vec<Vec<String>> = content["rows"]
-        .as_array()
-        .map(|rows| {
-            rows.iter()
-                .map(|row| {
-                    row["cells"]
-                        .as_array()
-                        .map(|cells| cells.iter().map(cell_to_markdown).collect())
-                        .unwrap_or_default()
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    // Merged cells are stored once, with the cells they cover left out. Lay
+    // them on a grid so every column stays aligned: a merged cell's text goes
+    // in its first slot and the slots it covers stay empty.
+    let mut rows: Vec<Vec<Option<String>>> = Vec::new();
+    for (row_index, row) in content["rows"].as_array().into_iter().flatten().enumerate() {
+        if rows.len() <= row_index {
+            rows.resize(row_index + 1, Vec::new());
+        }
+        let mut column = 0;
+        for cell in row["cells"].as_array().into_iter().flatten() {
+            // Skip slots already covered by a cell merged from a row above.
+            while rows[row_index].get(column).is_some_and(Option::is_some) {
+                column += 1;
+            }
+            let (colspan, rowspan) = (cell_span(cell, "colspan"), cell_span(cell, "rowspan"));
+            for r in row_index..row_index + rowspan {
+                if rows.len() <= r {
+                    rows.resize(r + 1, Vec::new());
+                }
+                for c in column..column + colspan {
+                    if rows[r].len() <= c {
+                        rows[r].resize(c + 1, None);
+                    }
+                    let text = if (r, c) == (row_index, column) {
+                        cell_to_markdown(cell)
+                    } else {
+                        String::new()
+                    };
+                    rows[r][c] = Some(text);
+                }
+            }
+            column += colspan;
+        }
+    }
+    let rows: Vec<Vec<String>> = rows
+        .into_iter()
+        .map(|row| row.into_iter().map(Option::unwrap_or_default).collect())
+        .collect();
     let width = rows.iter().map(Vec::len).max().unwrap_or(0);
     if width == 0 {
         return String::new();
@@ -553,6 +607,11 @@ fn cell_to_markdown(cell: &Value) -> String {
 
 /// Markdown for one block and its children, each line prefixed by `indent`.
 fn block_to_markdown(block: &Value, indent: &str, number: usize) -> String {
+    // Markdown has no columns: their blocks follow one another, column by column.
+    if matches!(block["type"].as_str(), Some("columnList" | "column")) {
+        let children = block["children"].as_array().map_or(&[][..], Vec::as_slice);
+        return blocks_to_markdown_indented(children, indent);
+    }
     let text = inline_to_markdown(&block["content"]);
     let props = &block["props"];
     let (body, is_list) = match block["type"].as_str().unwrap_or("") {
@@ -640,6 +699,48 @@ fn blocks_to_markdown_indented(blocks: &[Value], indent: &str) -> String {
     out
 }
 
+/// Replaces the title copied into each page link with the page's current one,
+/// as `title_of` reports it; links to pages it does not know keep their copy.
+pub fn refresh_page_link_titles(blocks: &mut [Value], title_of: &impl Fn(i64) -> Option<String>) {
+    fn refresh_inline(content: &mut Value, title_of: &impl Fn(i64) -> Option<String>) {
+        match content {
+            Value::Array(items) => {
+                for item in items {
+                    if item["type"] == "pageLink" {
+                        if let Some(title) = item["props"]["pageId"].as_i64().and_then(title_of) {
+                            item["props"]["title"] = Value::String(title);
+                        }
+                    } else {
+                        refresh_inline(&mut item["content"], title_of);
+                    }
+                }
+            }
+            Value::Object(table) if table.get("type") == Some(&json!("tableContent")) => {
+                for row in table
+                    .get_mut("rows")
+                    .and_then(Value::as_array_mut)
+                    .into_iter()
+                    .flatten()
+                {
+                    for cell in row["cells"].as_array_mut().into_iter().flatten() {
+                        match cell {
+                            Value::Object(_) => refresh_inline(&mut cell["content"], title_of),
+                            other => refresh_inline(other, title_of),
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    for block in blocks {
+        refresh_inline(&mut block["content"], title_of);
+        if let Some(children) = block["children"].as_array_mut() {
+            refresh_page_link_titles(children, title_of);
+        }
+    }
+}
+
 /// Renders BlockNote blocks as Markdown.
 pub fn blocks_to_markdown(blocks: &[Value]) -> String {
     blocks_to_markdown_indented(blocks, "")
@@ -654,6 +755,10 @@ fn inline_plain_text(content: &Value) -> String {
             .iter()
             .map(|item| match item["text"].as_str() {
                 Some(text) => text.to_string(),
+                // Links to other pages are searchable by the title they show.
+                None if item["type"] == "pageLink" => {
+                    item["props"]["title"].as_str().unwrap_or("").to_string()
+                }
                 None => inline_plain_text(&item["content"]),
             })
             .collect(),
@@ -829,6 +934,84 @@ mod tests {
     fn plain_text_includes_children_and_tables() {
         let blocks = markdown_to_blocks("- Pai\n  - Filho\n\n| a | b |\n| --- | --- |\n| c | d |");
         assert_eq!(plain_text(&blocks), "Pai\nFilho\na b\nc d");
+    }
+
+    #[test]
+    fn merged_table_cells_keep_columns_aligned() {
+        // "A" spans two columns; "C" spans two rows, so the second row only
+        // stores the cells right of it.
+        let blocks: Vec<Value> = serde_json::from_str(
+            r#"[{"type":"table","content":{"type":"tableContent","rows":[
+                 {"cells":[{"type":"tableCell","props":{"colspan":2},"content":[{"type":"text","text":"A","styles":{}}]},
+                           {"type":"tableCell","props":{"rowspan":2},"content":[{"type":"text","text":"C","styles":{}}]}]},
+                 {"cells":[{"type":"tableCell","props":{},"content":[{"type":"text","text":"x","styles":{}}]},
+                           {"type":"tableCell","props":{},"content":[{"type":"text","text":"y","styles":{}}]}]}]},
+                "children":[]}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "| A |  | C |
+| --- | --- | --- |
+| x | y |  |"
+        );
+    }
+
+    #[test]
+    fn columns_render_one_after_another() {
+        let blocks: Vec<Value> = serde_json::from_str(
+            r#"[{"type":"columnList","props":{},"content":[],"children":[
+                 {"type":"column","props":{"width":1},"content":[],"children":[
+                   {"type":"paragraph","content":[{"type":"text","text":"Esquerda","styles":{}}],"children":[]}]},
+                 {"type":"column","props":{"width":1},"content":[],"children":[
+                   {"type":"bulletListItem","content":[{"type":"text","text":"Direita","styles":{}}],"children":[]}]}]},
+                {"type":"paragraph","content":[{"type":"text","text":"Depois","styles":{}}],"children":[]}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "Esquerda
+
+- Direita
+
+Depois"
+        );
+        assert_eq!(
+            plain_text(&blocks),
+            "Esquerda
+Direita
+Depois"
+        );
+    }
+
+    #[test]
+    fn page_links_round_trip_through_markdown() {
+        let blocks =
+            markdown_to_blocks("Veja [Livros](perai-anota://page/7) e [site](https://example.com)");
+        let content = &blocks[0]["content"];
+        assert_eq!(content[1]["type"], "pageLink");
+        assert_eq!(content[1]["props"]["pageId"], 7);
+        assert_eq!(content[1]["props"]["title"], "Livros");
+        assert_eq!(content[3]["type"], "link");
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "Veja [Livros](perai-anota://page/7) e [site](https://example.com)"
+        );
+        assert_eq!(plain_text(&blocks), "Veja Livros e site");
+    }
+
+    #[test]
+    fn refreshes_page_link_titles() {
+        let mut blocks = markdown_to_blocks(
+            "- [Antigo](perai-anota://page/7)
+  - [Outra](perai-anota://page/8)",
+        );
+        refresh_page_link_titles(&mut blocks, &|id| (id == 7).then(|| "Novo".to_string()));
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "- [Novo](perai-anota://page/7)
+  - [Outra](perai-anota://page/8)"
+        );
     }
 
     #[test]

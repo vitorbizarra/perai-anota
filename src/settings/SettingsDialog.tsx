@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import { appInfo, type AppInfo } from "../api/app";
 import {
@@ -15,38 +15,58 @@ import {
   CloseIcon,
   DatabaseIcon,
   DownloadIcon,
+  GlobeIcon,
   InfoIcon,
   LockIcon,
-  MonitorIcon,
   MoonIcon,
+  PaletteIcon,
   PlugIcon,
-  SlidersIcon,
   SunIcon,
 } from "../sidebar/icons";
-import type { ThemePreference } from "../theme";
+import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
+import { resolveTheme, type ThemePreference } from "../theme";
 import { SettingRow } from "../ui/SettingRow";
 import { IntegrationsSection } from "./IntegrationsSection";
 // The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
 import fluentEmojiLicense from "../../licenses/fluent-emoji.txt?raw";
 
-type SectionId = "general" | "data" | "integrations" | "about";
+type SectionId = "language" | "appearance" | "data" | "integrations" | "about";
 
 const SECTIONS: { id: SectionId; label: MessageKey; icon: ReactNode }[] = [
-  { id: "general", label: "general", icon: <SlidersIcon /> },
+  { id: "language", label: "language", icon: <GlobeIcon /> },
+  { id: "appearance", label: "appearance", icon: <PaletteIcon /> },
   { id: "integrations", label: "integrations", icon: <PlugIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
   { id: "about", label: "about", icon: <InfoIcon /> },
 ];
 
-const THEME_OPTIONS: { value: ThemePreference; label: MessageKey; icon: ReactNode }[] = [
-  { value: "light", label: "themeLight", icon: <SunIcon /> },
-  { value: "dark", label: "themeDark", icon: <MoonIcon /> },
-  { value: "system", label: "themeSystem", icon: <MonitorIcon /> },
+/** Light, dark or following the system: the app's own colors. */
+const MODE_OPTIONS: { value: ThemePreference; label: MessageKey }[] = [
+  { value: "light", label: "themeLight" },
+  { value: "dark", label: "themeDark" },
+  { value: "system", label: "themeSystem" },
+];
+
+/** Ready-made palettes, each built on the light or dark scheme. */
+const PALETTE_OPTIONS: { value: ThemePreference; label: MessageKey }[] = [
+  { value: "dracula", label: "themeDracula" },
+  { value: "nord", label: "themeNord" },
+  { value: "gruvbox", label: "themeGruvbox" },
+  { value: "tokyo-night", label: "themeTokyoNight" },
+  { value: "catppuccin-mocha", label: "themeCatppuccinMocha" },
+  { value: "rose-pine", label: "themeRosePine" },
+  { value: "sakura-night", label: "themeSakuraNight" },
+  { value: "solarized", label: "themeSolarized" },
+  { value: "catppuccin-latte", label: "themeCatppuccinLatte" },
+  { value: "rose-pine-dawn", label: "themeRosePineDawn" },
+  { value: "sakura", label: "themeSakura" },
 ];
 
 interface SettingsDialogProps {
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
+  customTheme: CustomTheme;
+  onCustomThemeChange: (theme: CustomTheme) => void;
   /** Name of the current workspace, used to describe what gets exported. */
   workspaceName: string;
   canExportAll: boolean;
@@ -58,7 +78,7 @@ interface SettingsDialogProps {
 
 export function SettingsDialog(props: SettingsDialogProps) {
   const { onClose } = props;
-  const [section, setSection] = useState<SectionId>("general");
+  const [section, setSection] = useState<SectionId>("language");
   const [info, setInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
@@ -117,7 +137,8 @@ export function SettingsDialog(props: SettingsDialogProps) {
           </header>
 
           <div className="settings-content">
-            {section === "general" && <GeneralSection {...props} />}
+            {section === "language" && <LanguageGroup />}
+            {section === "appearance" && <ThemeGroup {...props} />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
             {section === "about" && <AboutSection info={info} />}
@@ -134,20 +155,10 @@ const LANGUAGE_OPTIONS: Record<Language, { name: MessageKey; code: string }> = {
   en: { name: "languageNameEn", code: "EN" },
 };
 
-function GeneralSection(props: SettingsDialogProps) {
-  return (
-    <>
-      <LanguageGroup />
-      <ThemeGroup {...props} />
-    </>
-  );
-}
-
 function LanguageGroup() {
   const language = useLanguage();
   return (
     <section className="settings-group">
-      <h3>{t("language")}</h3>
       <p className="settings-description">{t("languageDescription")}</p>
       <div className="setting-rows language-options" role="radiogroup" aria-label={t("language")}>
         {LANGUAGES.map((option) => {
@@ -159,13 +170,13 @@ function LanguageGroup() {
               role="radio"
               aria-checked={selected}
               lang={option}
-              className={selected ? "setting-row language-option selected" : "setting-row language-option"}
+              className={selected ? "setting-row choice-row selected" : "setting-row choice-row"}
               onClick={() => setLanguage(option)}
             >
               <span className="icon-tile language-code">{LANGUAGE_OPTIONS[option].code}</span>
               <span className="setting-row-text setting-row-title">{t(LANGUAGE_OPTIONS[option].name)}</span>
               {selected && (
-                <span className="language-check">
+                <span className="choice-check">
                   <CheckIcon />
                 </span>
               )}
@@ -177,47 +188,201 @@ function LanguageGroup() {
   );
 }
 
-function ThemeGroup({ theme, onThemeChange }: SettingsDialogProps) {
+/** The preview card of the custom theme, in its current colors. */
+function customPreviewStyle(theme: CustomTheme): CSSProperties {
+  return {
+    background: theme.sidebar,
+    "--preview-window": theme.background,
+    "--preview-sidebar": theme.sidebar,
+    "--preview-line": theme.accent,
+  } as CSSProperties;
+}
+
+const CUSTOM_COLORS: {
+  key: "background" | "sidebar" | "text" | "accent";
+  label: MessageKey;
+  description: MessageKey;
+}[] = [
+  { key: "background", label: "customColorBackground", description: "customColorBackgroundDescription" },
+  { key: "sidebar", label: "customColorSidebar", description: "customColorSidebarDescription" },
+  { key: "text", label: "customColorText", description: "customColorTextDescription" },
+  { key: "accent", label: "customColorAccent", description: "customColorAccentDescription" },
+];
+
+/** Base scheme and colors of the custom theme; changes apply as they are made. */
+function CustomThemeEditor({
+  theme,
+  onChange,
+}: {
+  theme: CustomTheme;
+  onChange: (theme: CustomTheme) => void;
+}) {
   return (
-    <section className="settings-group">
-      <h3>{t("theme")}</h3>
-      <p className="settings-description">{t("themeDescription")}</p>
-      <div className="theme-options" role="radiogroup" aria-label={t("theme")}>
-        {THEME_OPTIONS.map((option) => {
-          const selected = theme === option.value;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              className={selected ? "theme-option selected" : "theme-option"}
-              onClick={() => onThemeChange(option.value)}
-            >
-              <span className={`theme-preview theme-preview-${option.value}`} aria-hidden="true">
-                <span className="theme-preview-window">
-                  <span className="theme-preview-sidebar" />
-                  <span className="theme-preview-lines">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
-                </span>
-                {selected && (
-                  <span className="theme-check">
-                    <CheckIcon />
-                  </span>
-                )}
-              </span>
-              <span className="theme-label">
-                {option.icon}
-                {t(option.label)}
-              </span>
-            </button>
-          );
-        })}
+    <div className="custom-theme">
+      <div className="setting-rows">
+        <SettingRow
+          icon={theme.base === "dark" ? <MoonIcon /> : <SunIcon />}
+          title={t("customBase")}
+          description={t("customBaseDescription")}
+          action={
+            <div className="segmented" role="radiogroup" aria-label={t("customBase")}>
+              {(["light", "dark"] as const).map((base) => (
+                <button
+                  key={base}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme.base === base}
+                  className={theme.base === base ? "selected" : undefined}
+                  // A new base starts from its own colors and keeps the accent.
+                  onClick={() =>
+                    base !== theme.base &&
+                    onChange({ ...CUSTOM_THEME_DEFAULTS[base], accent: theme.accent })
+                  }
+                >
+                  {t(base === "light" ? "themeLight" : "themeDark")}
+                </button>
+              ))}
+            </div>
+          }
+        />
+        {CUSTOM_COLORS.map((color) => (
+          <SettingRow
+            key={color.key}
+            icon={<span className="color-dot" style={{ background: theme[color.key] }} />}
+            title={t(color.label)}
+            description={t(color.description)}
+            action={
+              <input
+                type="color"
+                className="color-input"
+                value={theme[color.key]}
+                aria-label={t(color.label)}
+                onChange={(event) => onChange({ ...theme, [color.key]: event.target.value })}
+              />
+            }
+          />
+        ))}
       </div>
-    </section>
+      <button
+        type="button"
+        className="button custom-theme-reset"
+        onClick={() => onChange({ ...CUSTOM_THEME_DEFAULTS[theme.base] })}
+      >
+        {t("customReset")}
+      </button>
+    </div>
+  );
+}
+
+/** A theme in a list: a tile, its name, an optional note and a check when chosen. */
+function ThemeRow({
+  selected,
+  tile,
+  label,
+  description,
+  onSelect,
+}: {
+  selected: boolean;
+  tile: ReactNode;
+  label: string;
+  description?: string;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      className={selected ? "setting-row choice-row selected" : "setting-row choice-row"}
+      onClick={onSelect}
+    >
+      {tile}
+      <span className="setting-row-text">
+        <span className="setting-row-title">{label}</span>
+        {description && <span className="settings-description">{description}</span>}
+      </span>
+      {selected && (
+        <span className="choice-check">
+          <CheckIcon />
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** A small picture of a theme's window: sidebar, page and a few lines. */
+function ThemeSwatch({ theme, style }: { theme: string; style?: CSSProperties }) {
+  return (
+    <span className={`theme-preview theme-preview-${theme}`} style={style} aria-hidden="true">
+      <span className="theme-preview-window">
+        <span className="theme-preview-sidebar" />
+        <span className="theme-preview-lines">
+          <span />
+          <span />
+          <span />
+        </span>
+      </span>
+    </span>
+  );
+}
+
+function baseLabel(theme: ThemePreference): string {
+  return t(resolveTheme(theme) === "dark" ? "themeDark" : "themeLight");
+}
+
+function ThemeGroup({ theme, onThemeChange, customTheme, onCustomThemeChange }: SettingsDialogProps) {
+  return (
+    <>
+      <section className="settings-group">
+        <h3>{t("theme")}</h3>
+        <p className="settings-description">{t("themeDescription")}</p>
+        <div className="setting-rows" role="radiogroup" aria-label={t("theme")}>
+          {MODE_OPTIONS.map((option) => (
+            <ThemeRow
+              key={option.value}
+              selected={theme === option.value}
+              tile={<ThemeSwatch theme={option.value} />}
+              label={t(option.label)}
+              onSelect={() => onThemeChange(option.value)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="settings-group">
+        <h3>{t("palettesTitle")}</h3>
+        <p className="settings-description">{t("palettesDescription")}</p>
+        <div className="setting-rows" role="radiogroup" aria-label={t("palettesTitle")}>
+          {PALETTE_OPTIONS.map((option) => (
+            <ThemeRow
+              key={option.value}
+              selected={theme === option.value}
+              tile={<ThemeSwatch theme={option.value} />}
+              label={t(option.label)}
+              description={baseLabel(option.value)}
+              onSelect={() => onThemeChange(option.value)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="settings-group">
+        <h3>{t("customThemeTitle")}</h3>
+        <p className="settings-description">{t("customThemeDescription")}</p>
+        <div className="setting-rows" role="radiogroup" aria-label={t("customThemeTitle")}>
+          <ThemeRow
+            selected={theme === "custom"}
+            tile={<ThemeSwatch theme="custom" style={customPreviewStyle(customTheme)} />}
+            label={t("themeCustom")}
+            description={t(customTheme.base === "dark" ? "themeDark" : "themeLight")}
+            onSelect={() => onThemeChange("custom")}
+          />
+        </div>
+        {theme === "custom" && (
+          <CustomThemeEditor theme={customTheme} onChange={onCustomThemeChange} />
+        )}
+      </section>
+    </>
   );
 }
 
