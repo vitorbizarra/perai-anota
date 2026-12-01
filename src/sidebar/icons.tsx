@@ -80,3 +80,91 @@ export function PageIcon() {
     </svg>
   );
 }
+
+export function SunIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="8" cy="8" r="2.8" />
+      <path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1" />
+    </svg>
+  );
+}
+
+export function MoonIcon() {
+  return (
+    <svg {...common}>
+      <path d="M13.5 9.8A5.8 5.8 0 0 1 6.2 2.5a5.8 5.8 0 1 0 7.3 7.3z" />
+    </svg>
+  );
+}
+
+export function MonitorIcon() {
+  return (
+    <svg {...common}>
+      <rect x="1.8" y="2.5" width="12.4" height="8.5" rx="1.3" />
+      <path d="M5.5 14h5M8 11v3" />
+    </svg>
+  );
+}
+
+export function DownloadIcon() {
+  return (
+    <svg {...common}>
+      <path d="M8 2v8M4.8 7l3.2 3.2L11.2 7M2.5 12v1.5h11V12" />
+    </svg>
+  );
+}
+
+export function DatabaseIcon() {
+  return (
+    <svg {...common}>
+      <ellipse cx="8" cy="3.6" rx="5" ry="1.8" />
+      <path d="M3 3.6v8.8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V3.6M3 8c0 1 2.2 1.8 5 1.8S13 9 13 8" />
+    </svg>
+  );
+}
+
+export function PaletteIcon() {
+  return (
+    <svg {...common}>
+      <path d="M8 1.8a6.2 6.2 0 0 0 0 12.4c.9 0 1.4-.6 1.4-1.3 0-.9-.8-1.2-.8-2 0-.7.6-1.2 1.3-1.2h1.6a2.7 2.7 0 0 0 2.7-2.7C14.2 4.2 11.4 1.8 8 1.8z" />
+      <circle cx="5" cy="7" r=".7" fill="currentColor" />
+      <circle cx="7.2" cy="4.6" r=".7" fill="currentColor" />
+      <circle cx="10.2" cy="4.8" r=".7" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function InfoIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="8" cy="8" r="6.2" />
+      <path d="M8 7.2v4M8 4.9v.1" />
+    </svg>
+  );
+}
+
+export function CloseIcon() {
+  return (
+    <svg {...common}>
+      <path d="M4 4l8 8M12 4l-8 8" />
+    </svg>
+  );
+}
+
+export function CheckIcon() {
+  return (
+    <svg {...common} strokeWidth={2}>
+      <path d="M3.5 8.3l3 3 6-6.6" />
+    </svg>
+  );
+}
+
+export function LockIcon() {
+  return (
+    <svg {...common}>
+      <rect x="3" y="7" width="10" height="7" rx="1.3" />
+      <path d="M5.3 7V5.2a2.7 2.7 0 0 1 5.4 0V7" />
+    </svg>
+  );
+}

@@ -408,21 +408,13 @@ function App() {
         <SettingsDialog
           theme={theme.preference}
           onThemeChange={theme.setPreference}
+          workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+          canExportAll={pages.length > 0}
+          busy={busy}
+          onExportAll={handleExportAll}
+          onBackup={handleBackup}
           onClose={closeSettings}
-        >
-          <section className="settings-section">
-            <h3>{t("data")}</h3>
-            <div className="settings-actions">
-              <button type="button" onClick={handleExportAll} disabled={busy || pages.length === 0}>
-                {t("exportAll")}
-              </button>
-              <button type="button" onClick={handleBackup} disabled={busy}>
-                {t("backup")}
-              </button>
-            </div>
-            <p className="settings-hint">{t("backupHint")}</p>
-          </section>
-        </SettingsDialog>
+        />
       )}
 
       {searchOpen && workspaceId !== null && (
