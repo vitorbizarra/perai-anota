@@ -47,7 +47,11 @@
   --backdrop: rgba(0, 0, 0, 0.55);
 }
 
-/* Dracula (draculatheme.com), built on the dark scheme. */
+/* --- Palettes --------------------------------------------------------------
+   Each palette builds on the light or dark scheme (see theme.ts) and only
+   swaps the colors above. The editor follows them below. */
+
+/* Dracula (draculatheme.com) */
 :root[data-palette="dracula"] {
   --bg: #282a36;
   --bg-sidebar: #21222c;
@@ -65,24 +69,98 @@
   --danger-soft: rgba(255, 85, 85, 0.14);
 }
 
+/* Nord (nordtheme.com) */
+:root[data-palette="nord"] {
+  --bg: #2e3440;
+  --bg-sidebar: #292e39;
+  --bg-hover: #3b4252;
+  --bg-selected: #434c5e;
+  --text: #eceff4;
+  --text-muted: #a3abbd;
+  --border: #3b4252;
+  --danger-bg: #4a3038;
+  --danger-text: #f0c4c8;
+  --accent: #88c0d0;
+  --accent-soft: rgba(136, 192, 208, 0.2);
+  --accent-contrast: #2e3440;
+  --danger: #bf616a;
+  --danger-soft: rgba(191, 97, 106, 0.18);
+}
+
+/* Gruvbox (github.com/morhetz/gruvbox) */
+:root[data-palette="gruvbox"] {
+  --bg: #282828;
+  --bg-sidebar: #1d2021;
+  --bg-hover: #32302f;
+  --bg-selected: #3c3836;
+  --text: #ebdbb2;
+  --text-muted: #a89984;
+  --border: #3c3836;
+  --danger-bg: #4a2420;
+  --danger-text: #ffc0b3;
+  --accent: #fe8019;
+  --accent-soft: rgba(254, 128, 25, 0.18);
+  --accent-contrast: #282828;
+  --danger: #fb4934;
+  --danger-soft: rgba(251, 73, 52, 0.16);
+}
+
+/* Solarized Light (ethanschoonover.com/solarized) */
+:root[data-palette="solarized"] {
+  --bg: #fdf6e3;
+  --bg-sidebar: #eee8d5;
+  --bg-hover: #e6dfc8;
+  --bg-selected: #ddd6bf;
+  --text: #4a5f66;
+  --text-muted: #7a8a8c;
+  --border: #e4ddc8;
+  --danger-bg: #f7dfd5;
+  --danger-text: #8f1f1d;
+  --accent: #268bd2;
+  --accent-soft: rgba(38, 139, 210, 0.16);
+  --accent-contrast: #fdf6e3;
+  --danger: #dc322f;
+  --danger-soft: rgba(220, 50, 47, 0.1);
+}
+
+/* Catppuccin Latte (catppuccin.com) */
+:root[data-palette="catppuccin-latte"] {
+  --bg: #eff1f5;
+  --bg-sidebar: #e6e9ef;
+  --bg-hover: #dce0e8;
+  --bg-selected: #ccd0da;
+  --text: #4c4f69;
+  --text-muted: #6c6f85;
+  --border: #dce0e8;
+  --danger-bg: #f9d9df;
+  --danger-text: #8a0a26;
+  --accent: #8839ef;
+  --accent-soft: rgba(136, 57, 239, 0.14);
+  --accent-contrast: #ffffff;
+  --danger: #d20f39;
+  --danger-soft: rgba(210, 15, 57, 0.1);
+}
+
 /* On screen only: printing always uses the light colors (see the end of this file). */
 @media screen {
-  :root[data-palette="dracula"] .bn-root[data-color-scheme="dark"] {
-    --bn-colors-editor-text: #f8f8f2;
-    --bn-colors-editor-background: #282a36;
-    --bn-colors-menu-text: #f8f8f2;
-    --bn-colors-menu-background: #21222c;
-    --bn-colors-tooltip-text: #f8f8f2;
-    --bn-colors-tooltip-background: #191a21;
-    --bn-colors-hovered-text: #f8f8f2;
-    --bn-colors-hovered-background: #343746;
-    --bn-colors-selected-text: #f8f8f2;
-    --bn-colors-selected-background: #44475a;
-    --bn-colors-disabled-text: #6272a4;
-    --bn-colors-disabled-background: #21222c;
-    --bn-colors-shadow: #191a21;
-    --bn-colors-border: #191a21;
-    --bn-colors-side-menu: #6272a4;
+  :root[data-palette] .bn-root[data-color-scheme] {
+    --bn-colors-editor-text: var(--text);
+    --bn-colors-editor-background: var(--bg);
+    --bn-colors-menu-text: var(--text);
+    --bn-colors-menu-background: var(--bg-sidebar);
+    --bn-colors-tooltip-text: var(--text);
+    --bn-colors-tooltip-background: var(--bg-selected);
+    --bn-colors-hovered-text: var(--text);
+    --bn-colors-hovered-background: var(--bg-hover);
+    --bn-colors-selected-text: var(--text);
+    --bn-colors-selected-background: var(--bg-selected);
+    --bn-colors-disabled-text: var(--text-muted);
+    --bn-colors-disabled-background: var(--bg-sidebar);
+    --bn-colors-border: var(--border);
+    --bn-colors-side-menu: var(--text-muted);
+  }
+
+  :root[data-palette="dracula"] .bn-root[data-color-scheme] {
     --bn-colors-highlights-red-text: #ff5555;
     --bn-colors-highlights-orange-text: #ffb86c;
     --bn-colors-highlights-yellow-text: #f1fa8c;
@@ -92,12 +170,13 @@
     --bn-colors-highlights-pink-text: #ff79c6;
   }
 
-  :root[data-palette="dracula"] .bn-block-content[data-content-type="codeBlock"] {
-    background-color: #21222c;
+  /* Dark code blocks use the palette's darker surface; light ones already do. */
+  :root[data-palette][data-theme="dark"] .bn-block-content[data-content-type="codeBlock"] {
+    background-color: var(--bg-sidebar);
   }
 
-  :root[data-palette="dracula"] .bn-block-content[data-content-type="codeBlock"] > pre {
-    --bn-suggestion-surface: #21222c;
+  :root[data-palette][data-theme="dark"] .bn-block-content[data-content-type="codeBlock"] > pre {
+    --bn-suggestion-surface: var(--bg-sidebar);
   }
 }
 
@@ -1158,6 +1237,34 @@ kbd {
   --preview-window: #282a36;
   --preview-sidebar: #21222c;
   --preview-line: #6272a4;
+}
+
+.theme-preview-nord {
+  background: #242933;
+  --preview-window: #2e3440;
+  --preview-sidebar: #3b4252;
+  --preview-line: #5e81ac;
+}
+
+.theme-preview-gruvbox {
+  background: #1d2021;
+  --preview-window: #282828;
+  --preview-sidebar: #3c3836;
+  --preview-line: #665c54;
+}
+
+.theme-preview-solarized {
+  background: #e4ddc8;
+  --preview-window: #fdf6e3;
+  --preview-sidebar: #eee8d5;
+  --preview-line: #93a1a1;
+}
+
+.theme-preview-catppuccin-latte {
+  background: #dce0e8;
+  --preview-window: #eff1f5;
+  --preview-sidebar: #e6e9ef;
+  --preview-line: #bcc0cc;
 }
 
 /* "System" shows both themes, split diagonally. */

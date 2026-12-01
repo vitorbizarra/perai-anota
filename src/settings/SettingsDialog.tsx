@@ -44,6 +44,10 @@ const THEME_OPTIONS: { value: ThemePreference; label: MessageKey; icon: ReactNod
   { value: "dark", label: "themeDark", icon: <MoonIcon /> },
   { value: "system", label: "themeSystem", icon: <MonitorIcon /> },
   { value: "dracula", label: "themeDracula", icon: <PaletteIcon /> },
+  { value: "nord", label: "themeNord", icon: <PaletteIcon /> },
+  { value: "gruvbox", label: "themeGruvbox", icon: <PaletteIcon /> },
+  { value: "solarized", label: "themeSolarized", icon: <PaletteIcon /> },
+  { value: "catppuccin-latte", label: "themeCatppuccinLatte", icon: <PaletteIcon /> },
 ];
 
 interface SettingsDialogProps {

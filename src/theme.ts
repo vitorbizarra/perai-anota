@@ -2,7 +2,15 @@ import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 /** Light and dark, plus color palettes built on one of them. */
-export type ThemePreference = "light" | "dark" | "system" | "dracula";
+export type ThemePreference =
+  | "light"
+  | "dark"
+  | "system"
+  | "dracula"
+  | "nord"
+  | "gruvbox"
+  | "solarized"
+  | "catppuccin-latte";
 export type ResolvedTheme = "light" | "dark";
 
 /**
@@ -11,6 +19,10 @@ export type ResolvedTheme = "light" | "dark";
  */
 const PALETTES: Partial<Record<ThemePreference, ResolvedTheme>> = {
   dracula: "dark",
+  nord: "dark",
+  gruvbox: "dark",
+  solarized: "light",
+  "catppuccin-latte": "light",
 };
 
 const STORAGE_KEY = "perai-anota.theme";
