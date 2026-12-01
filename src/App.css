@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   --bg: #ffffff;
@@ -15,20 +15,20 @@
   --accent-soft: rgba(47, 128, 237, 0.16);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1f1f1f;
-    --bg-sidebar: #252525;
-    --bg-hover: #2f2f2f;
-    --bg-selected: #383838;
-    --text: #e6e6e6;
-    --text-muted: #9b9b9b;
-    --border: #333333;
-    --danger-bg: #4a1d19;
-    --danger-text: #ffc9c2;
-    --accent: #5a9cf2;
-    --accent-soft: rgba(90, 156, 242, 0.22);
-  }
+/* data-theme is set from the user's preference (light, dark or system) in theme.ts. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1f1f1f;
+  --bg-sidebar: #252525;
+  --bg-hover: #2f2f2f;
+  --bg-selected: #383838;
+  --text: #e6e6e6;
+  --text-muted: #9b9b9b;
+  --border: #333333;
+  --danger-bg: #4a1d19;
+  --danger-text: #ffc9c2;
+  --accent: #5a9cf2;
+  --accent-soft: rgba(90, 156, 242, 0.22);
 }
 
 * {
@@ -410,6 +410,9 @@ kbd {
 }
 
 .sidebar-actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 5px 8px;
   border: 0;
   border-radius: 6px;
@@ -427,4 +430,81 @@ kbd {
 .sidebar-actions button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.modal {
+  width: min(480px, calc(100vw - 32px));
+  max-height: 76vh;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.settings-section {
+  margin-top: 20px;
+}
+
+.settings-section h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-sidebar);
+}
+
+.segmented button {
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.segmented button.active {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
 }

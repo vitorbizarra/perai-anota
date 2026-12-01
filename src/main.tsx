@@ -3,6 +3,10 @@ import ReactDOM from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import App from "./App";
 import { t } from "./i18n";
+import { applyTheme, loadThemePreference } from "./theme";
+
+// Apply the saved theme before the first render to avoid a flash of the wrong one.
+applyTheme(loadThemePreference());
 
 document.title = t("appName");
 getCurrentWindow()

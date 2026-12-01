@@ -16,6 +16,7 @@ interface PageEditorProps {
   /** Current title, owned by the parent so the sidebar can rename the open page. */
   title: string;
   onTitleChange: (id: number, title: string) => void;
+  theme: "light" | "dark";
 }
 
 function parseContent(content: string): PartialBlock[] | undefined {
@@ -29,7 +30,7 @@ function parseContent(content: string): PartialBlock[] | undefined {
   }
 }
 
-export function PageEditor({ page, title, onTitleChange }: PageEditorProps) {
+export function PageEditor({ page, title, onTitleChange, theme }: PageEditorProps) {
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   const editor = useCreateBlockNote({ dictionary: pt, initialContent });
   const titleRef = useRef(title);
@@ -83,7 +84,7 @@ export function PageEditor({ page, title, onTitleChange }: PageEditorProps) {
         onKeyDown={handleTitleKeyDown}
         aria-label={t("titlePlaceholder")}
       />
-      <BlockNoteView editor={editor} onChange={handleEditorChange} />
+      <BlockNoteView editor={editor} theme={theme} onChange={handleEditorChange} />
     </div>
   );
 }

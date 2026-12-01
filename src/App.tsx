@@ -18,9 +18,11 @@ import { pageToMarkdown } from "./export/markdown";
 import { format, t, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
-import { PanelLeftIcon } from "./sidebar/icons";
+import { SettingsDialog } from "./settings/SettingsDialog";
+import { GearIcon, PanelLeftIcon } from "./sidebar/icons";
 import { Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
+import { useTheme } from "./theme";
 import "./App.css";
 
 const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
@@ -37,6 +39,8 @@ function App() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const theme = useTheme();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
   );
@@ -83,6 +87,7 @@ function App() {
   }, []);
 
   const closeSearch = useCallback(() => setSearchOpen(false), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   // Write pending edits before the window closes.
   useEffect(() => {
@@ -237,6 +242,9 @@ function App() {
           onCollapse={() => setSidebarCollapsed(true)}
           footer={
             <div className="sidebar-actions">
+              <button type="button" onClick={() => setSettingsOpen(true)}>
+                <GearIcon /> {t("settings")}
+              </button>
               <button type="button" onClick={handleExportPage} disabled={busy || selectedId === null}>
                 {t("exportPage")}
               </button>
@@ -277,6 +285,7 @@ function App() {
             page={openPage}
             title={pages.find((p) => p.id === openPage.id)?.title ?? openPage.title}
             onTitleChange={handleTitleChange}
+            theme={theme.resolved}
           />
         ) : (
           <div className="empty-state">
@@ -291,6 +300,14 @@ function App() {
           </div>
         )}
       </main>
+
+      {settingsOpen && (
+        <SettingsDialog
+          theme={theme.preference}
+          onThemeChange={theme.setPreference}
+          onClose={closeSettings}
+        />
+      )}
 
       {searchOpen && (
         <SearchDialog onSelect={setSelectedId} onClose={closeSearch} onError={showError} />

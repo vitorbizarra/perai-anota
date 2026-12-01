@@ -4,6 +4,13 @@ export const ptBR = {
 
   untitledPage: "Sem título",
 
+  settings: "Configurações",
+  appearance: "Aparência",
+  theme: "Tema",
+  themeLight: "Claro",
+  themeDark: "Escuro",
+  themeSystem: "Sistema",
+
   exportPage: "Exportar página em Markdown",
   exportAll: "Exportar tudo em Markdown",
   backup: "Fazer backup do banco",
