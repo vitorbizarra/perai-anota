@@ -6,7 +6,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 
-import { cleanUpUnusedMedia, resolveMediaUrl, saveMedia } from "../api/media";
+import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
 import { autosaver } from "./autosave";
@@ -39,12 +39,20 @@ export function PageEditor(props: PageEditorProps) {
   const { page, title, onTitleChange, icon, onIconChange, theme } = props;
   const [pickerOpen, setPickerOpen] = useState(false);
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
+  // Stored files this page used while open, so the ones removed from it can be
+  // cleaned up when the user leaves.
+  const mediaUrlsRef = useRef<Set<string> | null>(null);
+  mediaUrlsRef.current ??= new Set(mediaUrlsIn(page.content));
   // The parent remounts the editor when the language changes (see App).
   const editor = useCreateBlockNote({
     dictionary: getLanguage() === "pt-BR" ? blockNotePt : blockNoteEn,
     initialContent,
     // Images, videos, audio and files are copied into the app's media folder.
-    uploadFile: saveMedia,
+    uploadFile: async (file) => {
+      const url = await saveMedia(file);
+      mediaUrlsRef.current?.add(url);
+      return url;
+    },
     resolveFileUrl: async (url) => resolveMediaUrl(url),
   });
   const titleRef = useRef(title);
@@ -82,14 +90,16 @@ export function PageEditor(props: PageEditorProps) {
     }
   };
 
-  // Write pending edits as soon as the user leaves this page. Then delete the
+  // Write pending edits as soon as the user leaves this page. Then clean up the
   // files of images, videos and audio removed from it: undo could restore them
   // only while the page was open.
   useEffect(() => {
     const id = page.id;
+    const mediaUrls = mediaUrlsRef.current;
     return () => {
       void autosaver.flush(id).then((saved) => {
-        if (saved) cleanUpUnusedMedia().catch((e) => console.error("Media cleanup failed", e));
+        if (!saved || !mediaUrls || mediaUrls.size === 0) return;
+        cleanUpUnusedMedia(mediaUrls).catch((e) => console.error("Media cleanup failed", e));
       });
     };
   }, [page.id]);

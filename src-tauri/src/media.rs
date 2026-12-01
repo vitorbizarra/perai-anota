@@ -25,10 +25,11 @@ pub const MEDIA_DIR: &str = "media";
 /// Largest file accepted, in bytes.
 pub const MAX_FILE_SIZE: usize = 200 * 1024 * 1024;
 
-/// Unreferenced files younger than this are kept: they may have just been
-/// added to a page whose edit is not saved yet. Removed files are otherwise
-/// deleted when the user leaves the page, once undo can no longer bring them back.
-pub const GARBAGE_GRACE: Duration = Duration::from_secs(5 * 60);
+/// For the general cleanup (app start, emptying the trash): unreferenced files
+/// younger than this are kept, since they may have just been added to a page
+/// whose edit is not saved yet. Files removed from a page leave the folder
+/// without waiting when the user leaves it (see `remove_unreferenced`).
+pub const GARBAGE_GRACE: Duration = Duration::from_secs(10 * 60);
 
 /// The media folder for a database file.
 pub fn media_dir(database: &Path) -> PathBuf {
@@ -193,7 +194,7 @@ pub fn collect_garbage(conn: &Connection, dir: &Path, grace: Duration) -> io::Re
     };
     let referenced = referenced_names(conn).map_err(io::Error::other)?;
     let now = SystemTime::now();
-    let mut deleted = 0;
+    let mut deleted = purge_removed(dir, &referenced)?;
     for entry in entries {
         let entry = entry?;
         let name = entry.file_name();
@@ -211,6 +212,62 @@ pub fn collect_garbage(conn: &Connection, dir: &Path, grace: Duration) -> io::Re
     Ok(deleted)
 }
 
+/// Subfolder of the media folder holding files removed from pages until the
+/// next general cleanup. A removed block can still come back (cut from one
+/// page and pasted into another), and loading it restores its file.
+pub const REMOVED_DIR: &str = ".removed";
+
+/// Moves the given stored files (by URL) that no page refers to any more out
+/// of the media folder, right away. Used for the files a page used while it
+/// was being edited, which are known not to belong to an unsaved edit
+/// elsewhere. Returns how many were moved.
+pub fn remove_unreferenced(conn: &Connection, dir: &Path, urls: &[String]) -> io::Result<usize> {
+    let referenced = referenced_names(conn).map_err(io::Error::other)?;
+    let removed_dir = dir.join(REMOVED_DIR);
+    let mut removed = 0;
+    for name in urls.iter().filter_map(|url| name_from_url(url)) {
+        let path = dir.join(name);
+        if referenced.contains(name) || !path.is_file() {
+            continue;
+        }
+        fs::create_dir_all(&removed_dir)?;
+        fs::rename(&path, removed_dir.join(name))?;
+        removed += 1;
+    }
+    Ok(removed)
+}
+
+/// Puts a removed file back, if there is one. True when it was restored.
+fn restore_removed(dir: &Path, name: &str) -> bool {
+    let removed = dir.join(REMOVED_DIR).join(name);
+    removed.is_file() && fs::rename(&removed, dir.join(name)).is_ok()
+}
+
+/// Empties the removed-files folder: files a page uses again go back to the
+/// media folder, the rest are deleted. Returns how many were deleted.
+fn purge_removed(dir: &Path, referenced: &HashSet<String>) -> io::Result<usize> {
+    let entries = match fs::read_dir(dir.join(REMOVED_DIR)) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(e) => return Err(e),
+    };
+    let mut deleted = 0;
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        match name.to_str() {
+            Some(name) if referenced.contains(name) => {
+                fs::rename(entry.path(), dir.join(name))?;
+            }
+            _ => {
+                fs::remove_file(entry.path())?;
+                deleted += 1;
+            }
+        }
+    }
+    Ok(deleted)
+}
+
 /// Copies the files pages refer to into `dest` (created if needed). Returns how
 /// many were copied; with none, `dest` is not created.
 pub fn copy_referenced(conn: &Connection, dir: &Path, dest: &Path) -> io::Result<usize> {
@@ -218,7 +275,7 @@ pub fn copy_referenced(conn: &Connection, dir: &Path, dest: &Path) -> io::Result
     let mut copied = 0;
     for name in referenced {
         let source = dir.join(&name);
-        if !source.is_file() {
+        if !source.is_file() && !restore_removed(dir, &name) {
             continue;
         }
         fs::create_dir_all(dest)?;
@@ -244,7 +301,14 @@ pub fn read(dir: &Path, name: &str, range: Option<&str>) -> io::Result<Served> {
             "invalid media name",
         ));
     }
-    let mut file = File::open(dir.join(name))?;
+    let mut file = match File::open(dir.join(name)) {
+        Ok(file) => file,
+        // A block whose file was removed is back (e.g. pasted into a page).
+        Err(e) if e.kind() == io::ErrorKind::NotFound && restore_removed(dir, name) => {
+            File::open(dir.join(name))?
+        }
+        Err(e) => return Err(e),
+    };
     let total = file.metadata()?.len();
     let Some((start, end)) = range.and_then(|r| parse_range(r, total)) else {
         let mut bytes = Vec::with_capacity(total as usize);
@@ -352,6 +416,23 @@ mod tests {
         assert_eq!(collect_garbage(&conn, &dir, Duration::ZERO).unwrap(), 1);
         assert!(dir.join(name_from_url(&kept).unwrap()).exists());
         assert!(!dir.join(name_from_url(&orphan).unwrap()).exists());
+
+        // Files a page used leave the folder at once when nothing refers to them.
+        let fresh = save(&dir, "c.png", b"just removed").unwrap();
+        let fresh_name = name_from_url(&fresh).unwrap();
+        let urls = [kept.clone(), fresh.clone(), "https://a.b/c.png".to_string()];
+        assert_eq!(remove_unreferenced(&conn, &dir, &urls).unwrap(), 1);
+        assert!(dir.join(name_from_url(&kept).unwrap()).exists());
+        assert!(!dir.join(fresh_name).exists());
+
+        // Loading it again (pasted into another page) brings it back.
+        assert_eq!(read(&dir, fresh_name, None).unwrap().bytes, b"just removed");
+        assert!(dir.join(fresh_name).exists());
+
+        // The general cleanup deletes removed files for good.
+        remove_unreferenced(&conn, &dir, &urls).unwrap();
+        assert_eq!(collect_garbage(&conn, &dir, GARBAGE_GRACE).unwrap(), 1);
+        assert!(!dir.join(REMOVED_DIR).join(fresh_name).exists());
 
         let backup = dir.join("backup-media");
         assert_eq!(copy_referenced(&conn, &dir, &backup).unwrap(), 1);

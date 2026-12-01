@@ -16,9 +16,17 @@ export async function saveMedia(file: File): Promise<string> {
   });
 }
 
-/** Deletes stored files that no page (including those in the trash) uses any more. */
-export function cleanUpUnusedMedia(): Promise<void> {
-  return invoke("clean_up_unused_media");
+/**
+ * Deletes the given stored files that no page (including those in the trash)
+ * uses any more.
+ */
+export function cleanUpUnusedMedia(urls: Iterable<string>): Promise<void> {
+  return invoke("clean_up_unused_media", { urls: [...urls] });
+}
+
+/** Every `perai-media://` URL mentioned in a page's content (as JSON text). */
+export function mediaUrlsIn(text: string): string[] {
+  return text.match(/perai-media:\/\/[A-Za-z0-9.-]+/g) ?? [];
 }
 
 /**

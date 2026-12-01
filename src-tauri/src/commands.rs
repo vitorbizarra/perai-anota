@@ -401,14 +401,16 @@ fn clean_up_media(conn: &Connection, media: &MediaDir) {
     }
 }
 
-/// Deletes media removed from pages. The editor calls it after saving a page
-/// it is leaving, since its undo history (which could restore a removed
-/// image) goes away with it.
+/// Moves the files a page used while it was open (`urls`) that no page uses
+/// any more out of the media folder (see `media::remove_unreferenced`). The editor calls it after saving a page it is leaving, since its
+/// undo history (which could restore a removed image) goes away with it.
 #[tauri::command]
 pub async fn clean_up_unused_media(
     db: State<'_, Db>,
     media: State<'_, MediaDir>,
+    urls: Vec<String>,
 ) -> Result<(), String> {
-    clean_up_media(&*db.lock()?, &media);
-    Ok(())
+    media::remove_unreferenced(&*db.lock()?, &media.0, &urls)
+        .map(|_| ())
+        .map_err(|e| format!("file error: {e}"))
 }
