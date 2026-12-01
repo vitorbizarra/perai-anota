@@ -111,7 +111,12 @@ function App() {
           </div>
         )}
         {openPage ? (
-          <PageEditor key={openPage.id} page={openPage} onTitleChange={handleTitleChange} />
+          <PageEditor
+            key={openPage.id}
+            page={openPage}
+            title={pages.find((p) => p.id === openPage.id)?.title ?? openPage.title}
+            onTitleChange={handleTitleChange}
+          />
         ) : (
           <div className="empty-state">
             {selectedId === null ? (

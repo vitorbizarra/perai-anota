@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, type ChangeEvent, type KeyboardEvent } from "react";
 import type { PartialBlock } from "@blocknote/core";
 import { pt } from "@blocknote/core/locales";
 import { useCreateBlockNote } from "@blocknote/react";
@@ -11,8 +11,10 @@ import { t } from "../i18n";
 import { autosaver } from "./autosave";
 
 interface PageEditorProps {
-  /** Mount with `key={page.id}`: the editor reads `page` only once. */
+  /** Mount with `key={page.id}`: the editor reads `page.content` only once. */
   page: Page;
+  /** Current title, owned by the parent so the sidebar can rename the open page. */
+  title: string;
   onTitleChange: (id: number, title: string) => void;
 }
 
@@ -27,11 +29,10 @@ function parseContent(content: string): PartialBlock[] | undefined {
   }
 }
 
-export function PageEditor({ page, onTitleChange }: PageEditorProps) {
+export function PageEditor({ page, title, onTitleChange }: PageEditorProps) {
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   const editor = useCreateBlockNote({ dictionary: pt, initialContent });
-  const [title, setTitle] = useState(page.title);
-  const titleRef = useRef(page.title);
+  const titleRef = useRef(title);
 
   // Loading a page must never save it. Until the first real edit, ignore change
   // events whose document is identical to what was loaded.
@@ -49,12 +50,15 @@ export function PageEditor({ page, onTitleChange }: PageEditorProps) {
   };
 
   const handleTitleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const value = event.target.value;
-    titleRef.current = value;
-    setTitle(value);
-    onTitleChange(page.id, value);
-    scheduleSave();
+    onTitleChange(page.id, event.target.value);
   };
+
+  // Save whenever the title changes, whether typed here or renamed elsewhere.
+  useEffect(() => {
+    if (title === titleRef.current) return;
+    titleRef.current = title;
+    scheduleSave();
+  });
 
   const handleTitleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
