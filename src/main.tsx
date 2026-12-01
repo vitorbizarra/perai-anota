@@ -3,12 +3,13 @@ import ReactDOM from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import App from "./App";
 import { ConfirmProvider } from "./ui/confirm";
-import { t } from "./i18n";
+import { getLanguage, t } from "./i18n";
 import { applyTheme, loadThemePreference } from "./theme";
 
 // Apply the saved theme before the first render to avoid a flash of the wrong one.
 applyTheme(loadThemePreference());
 
+document.documentElement.lang = getLanguage();
 document.title = t("appName");
 getCurrentWindow()
   .setTitle(t("appName"))

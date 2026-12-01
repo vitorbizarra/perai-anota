@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import type { PartialBlock } from "@blocknote/core";
-import { pt } from "@blocknote/core/locales";
+import { en as blockNoteEn, pt as blockNotePt } from "@blocknote/core/locales";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 
 import type { Page } from "../api/pages";
-import { t } from "../i18n";
+import { getLanguage, t } from "../i18n";
 import { autosaver } from "./autosave";
 import { EmojiPicker } from "./EmojiPicker";
 
@@ -38,7 +38,11 @@ export function PageEditor(props: PageEditorProps) {
   const { page, title, onTitleChange, icon, onIconChange, theme } = props;
   const [pickerOpen, setPickerOpen] = useState(false);
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
-  const editor = useCreateBlockNote({ dictionary: pt, initialContent });
+  // The parent remounts the editor when the language changes (see App).
+  const editor = useCreateBlockNote({
+    dictionary: getLanguage() === "pt-BR" ? blockNotePt : blockNoteEn,
+    initialContent,
+  });
   const titleRef = useRef(title);
 
   // Loading a page must never save it. Until the first real edit, ignore change

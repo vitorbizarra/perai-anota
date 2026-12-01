@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { deleteFromTrash, emptyTrash, listTrash, type TrashedPage } from "../api/trash";
-import { format, LOCALE, t } from "../i18n";
+import { format, locale, t } from "../i18n";
 import { CloseIcon, RestoreIcon, SearchIcon, TrashIcon } from "../sidebar/icons";
 import { PageGlyph } from "../sidebar/PageGlyph";
 import { useConfirm } from "../ui/confirm";
 
-const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: "short", timeStyle: "short" });
+function formatDate(timestamp: number): string {
+  return new Intl.DateTimeFormat(locale(), { dateStyle: "short", timeStyle: "short" }).format(
+    timestamp,
+  );
+}
 
 interface TrashDialogProps {
   workspaceId: number;
@@ -38,10 +42,10 @@ export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, on
   }, [onClose]);
 
   const visible = useMemo(() => {
-    const query = filter.trim().toLocaleLowerCase(LOCALE);
+    const query = filter.trim().toLocaleLowerCase(locale());
     if (!entries || !query) return entries ?? [];
     return entries.filter((entry) =>
-      (entry.title || t("untitledPage")).toLocaleLowerCase(LOCALE).includes(query),
+      (entry.title || t("untitledPage")).toLocaleLowerCase(locale()).includes(query),
     );
   }, [entries, filter]);
 
@@ -152,7 +156,7 @@ export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, on
                       {entry.title || t("untitledPage")}
                     </div>
                     <div className="settings-description">
-                      {format("trashedAt", { date: dateFormat.format(entry.deletedAt) })}
+                      {format("trashedAt", { date: formatDate(entry.deletedAt) })}
                       {entry.parentTitle !== null &&
                         ` · ${format("trashedFrom", { parent: entry.parentTitle || t("untitledPage") })}`}
                     </div>

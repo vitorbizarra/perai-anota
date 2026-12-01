@@ -6,17 +6,21 @@ import {
   type FrimousseEmojiData,
 } from "@blocknote/core/emoji-data";
 
-import { t, type MessageKey } from "../i18n";
+import { getLanguage, t, type MessageKey } from "../i18n";
 import { supportedEmojiVersion } from "./emojiSupport";
 
-// Emoji names, keywords and categories in Portuguese, bundled with BlockNote
-// (no network). Loaded once, on first use.
-const EMOJI_LOCALE = "pt";
-let dataPromise: Promise<FrimousseEmojiData> | null = null;
+// Emoji names and keywords in the UI language, bundled with BlockNote (no
+// network). Each language is loaded once, on first use.
+const dataPromises = new Map<string, Promise<FrimousseEmojiData>>();
 
 function loadEmojiData(): Promise<FrimousseEmojiData> {
-  dataPromise ??= loadFrimousseData(EMOJI_LOCALE);
-  return dataPromise;
+  const emojiLocale = getLanguage() === "pt-BR" ? "pt" : "en";
+  let promise = dataPromises.get(emojiLocale);
+  if (!promise) {
+    promise = loadFrimousseData(emojiLocale);
+    dataPromises.set(emojiLocale, promise);
+  }
+  return promise;
 }
 
 // Windows has no glyphs for country flags and draws them as two letters, which

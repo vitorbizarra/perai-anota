@@ -26,7 +26,7 @@ import { PageEditor } from "./editor/PageEditor";
 import { EmptyState } from "./editor/EmptyState";
 import { PageMenu } from "./editor/PageMenu";
 import { pageToMarkdown } from "./export/markdown";
-import { format, t, type MessageKey } from "./i18n";
+import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
@@ -59,6 +59,8 @@ function App() {
   const [moveTargetId, setMoveTargetId] = useState<number | null>(null);
   const theme = useTheme();
   const confirm = useConfirm();
+  // Re-render the whole app when the UI language changes.
+  const language = useLanguage();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
   );
@@ -148,7 +150,8 @@ function App() {
   }, [confirm]);
 
   // Load the selected page only after its pending edits are written, so quickly
-  // leaving and returning to a page never shows stale content.
+  // leaving and returning to a page never shows stale content. Also reloads on a
+  // language change, which recreates the editor with the new BlockNote locale.
   useEffect(() => {
     setOpenPage(null);
     if (selectedId === null) return;
@@ -163,7 +166,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedId, showError]);
+  }, [selectedId, language, showError]);
 
   const handleCreatePage = async (parentId: ParentId) => {
     if (workspaceId === null) return;

@@ -22,6 +22,12 @@ export const ptBR = {
   cancel: "Cancelar",
 
   settings: "Configurações",
+  general: "Geral",
+  language: "Idioma",
+  languageDescription: "Idioma dos menus, botões e mensagens do app.",
+  // Language names are always shown in their own language.
+  languageNamePtBR: "Português (Brasil)",
+  languageNameEn: "English",
   appearance: "Aparência",
   theme: "Tema",
   themeLight: "Claro",

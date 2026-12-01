@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 
 import { listPages, type PageSummary } from "../api/pages";
 import type { Workspace } from "../api/workspaces";
-import { format, LOCALE, t } from "../i18n";
+import { format, locale, t } from "../i18n";
 import { MoveIcon } from "./icons";
 import { PageGlyph } from "./PageGlyph";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./tree";
@@ -82,11 +82,11 @@ export function MoveToDialog(props: MoveToDialogProps) {
   }, [pagesByWorkspace, workspaces, currentWorkspaceId, page]);
 
   const visible = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase(LOCALE);
+    const needle = query.trim().toLocaleLowerCase(locale());
     if (!needle) return destinations;
     return destinations.filter((d) => {
       const label = d.page ? d.page.title || t("untitledPage") : workspaceLabel(d.workspace);
-      return label.toLocaleLowerCase(LOCALE).includes(needle);
+      return label.toLocaleLowerCase(locale()).includes(needle);
     });
   }, [destinations, query]);
 
