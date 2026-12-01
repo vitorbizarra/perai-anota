@@ -1,13 +1,15 @@
 import { useState } from "react";
 
 import type { AppInfo } from "../api/app";
-import { t } from "../i18n";
+import { t, type MessageKey } from "../i18n";
 import { AlertIcon, CheckIcon, CopyIcon } from "../sidebar/icons";
 
 const COPIED_FEEDBACK_MS = 2000;
+const SERVER_NAME = "perai-anota";
+const SERVER_ARG = "--mcp";
 
 /** A code snippet with a copy button. */
-function Snippet({ code }: { code: string }) {
+function Snippet({ code, label }: { code: string; label?: string }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -21,27 +23,125 @@ function Snippet({ code }: { code: string }) {
   };
 
   return (
-    <div className="snippet">
-      <pre>
-        <code>{code}</code>
-      </pre>
-      <button type="button" className="button snippet-copy" onClick={() => void copy()}>
-        {copied ? <CheckIcon /> : <CopyIcon />}
-        {copied ? t("copied") : t("copy")}
-      </button>
+    <div className="snippet-block">
+      {label && <div className="snippet-label">{label}</div>}
+      <div className="snippet">
+        <pre>
+          <code>{code}</code>
+        </pre>
+        <button type="button" className="button snippet-copy" onClick={() => void copy()}>
+          {copied ? <CheckIcon /> : <CopyIcon />}
+          {copied ? t("copied") : t("copy")}
+        </button>
+      </div>
     </div>
   );
 }
 
-/** How to connect AI assistants (Claude Desktop, Claude Code) through MCP. */
-export function IntegrationsSection({ info }: { info: AppInfo | null }) {
-  const executable = info?.executablePath ?? "";
-  const desktopConfig = JSON.stringify(
-    { mcpServers: { "perai-anota": { command: executable, args: ["--mcp"] } } },
+interface ClientGuide {
+  id: string;
+  /** Product names are not translated. */
+  name: string;
+  steps: MessageKey;
+  /** False for apps that only reach remote MCP servers by URL. */
+  supported: boolean;
+  snippets: (exe: string) => { label?: MessageKey; code: string }[];
+}
+
+/** JSON config with the common `mcpServers` shape (Claude Desktop, Gemini CLI...). */
+function mcpServersJson(exe: string, extra: Record<string, string> = {}): string {
+  return JSON.stringify(
+    { mcpServers: { [SERVER_NAME]: { ...extra, command: exe, args: [SERVER_ARG] } } },
     null,
     2,
   );
-  const claudeCodeCommand = `claude mcp add perai-anota -- "${executable}" --mcp`;
+}
+
+/** Command and argument, for apps where the server is added through a form. */
+function commandFields(exe: string): string {
+  return `${exe}\n${SERVER_ARG}`;
+}
+
+const CLIENTS: ClientGuide[] = [
+  {
+    id: "claude-desktop",
+    name: "Claude Desktop",
+    steps: "mcpClaudeDesktopSteps",
+    supported: true,
+    snippets: (exe) => [{ code: mcpServersJson(exe) }],
+  },
+  {
+    id: "claude-code",
+    name: "Claude Code",
+    steps: "mcpClaudeCodeSteps",
+    supported: true,
+    snippets: (exe) => [{ code: `claude mcp add ${SERVER_NAME} -- "${exe}" ${SERVER_ARG}` }],
+  },
+  {
+    id: "codex",
+    name: "Codex",
+    steps: "mcpCodexSteps",
+    supported: true,
+    snippets: (exe) => [
+      { label: "mcpSnippetCommand", code: `codex mcp add ${SERVER_NAME} -- "${exe}" ${SERVER_ARG}` },
+      {
+        label: "mcpSnippetCodexConfig",
+        // A TOML literal string ('...') keeps Windows backslashes as they are.
+        code: `[mcp_servers.${SERVER_NAME}]\ncommand = '${exe}'\nargs = ["${SERVER_ARG}"]`,
+      },
+    ],
+  },
+  {
+    id: "gemini-cli",
+    name: "Gemini CLI",
+    steps: "mcpGeminiCliSteps",
+    supported: true,
+    snippets: (exe) => [
+      { label: "mcpSnippetCommand", code: `gemini mcp add -s user ${SERVER_NAME} "${exe}" ${SERVER_ARG}` },
+      { label: "mcpSnippetGeminiConfig", code: mcpServersJson(exe) },
+    ],
+  },
+  {
+    id: "vscode",
+    name: "VS Code (Copilot)",
+    steps: "mcpVsCodeSteps",
+    supported: true,
+    snippets: (exe) => [
+      { label: "mcpSnippetVsCodeConfig", code: mcpServersJson(exe, { type: "stdio" }) },
+    ],
+  },
+  {
+    id: "chatgpt",
+    name: "ChatGPT",
+    steps: "mcpChatGptSteps",
+    supported: false,
+    snippets: (exe) => [{ label: "mcpSnippetFields", code: commandFields(exe) }],
+  },
+  {
+    id: "gemini-app",
+    name: "Gemini (app)",
+    steps: "mcpGeminiAppSteps",
+    supported: false,
+    snippets: () => [],
+  },
+  {
+    id: "other",
+    name: "",
+    steps: "mcpOtherSteps",
+    supported: true,
+    snippets: (exe) => [
+      { label: "mcpSnippetFields", code: commandFields(exe) },
+      { label: "mcpSnippetJson", code: mcpServersJson(exe) },
+    ],
+  },
+];
+
+/** How to connect AI assistants through MCP, one guide per app. */
+export function IntegrationsSection({ info }: { info: AppInfo | null }) {
+  const [clientId, setClientId] = useState(CLIENTS[0].id);
+  const client = CLIENTS.find((c) => c.id === clientId) ?? CLIENTS[0];
+  const executable = info?.executablePath ?? "";
+  const clientName = (c: ClientGuide) => c.name || t("mcpOtherApps");
 
   return (
     <>
@@ -56,15 +156,42 @@ export function IntegrationsSection({ info }: { info: AppInfo | null }) {
       </section>
 
       <section className="settings-group">
-        <h3>{t("mcpClaudeDesktop")}</h3>
-        <p className="settings-description">{t("mcpClaudeDesktopSteps")}</p>
-        {info && <Snippet code={desktopConfig} />}
-      </section>
+        <h3>{t("mcpChooseApp")}</h3>
+        <div className="chip-group" role="tablist" aria-label={t("mcpChooseApp")}>
+          {CLIENTS.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              aria-selected={c.id === client.id}
+              className={c.id === client.id ? "chip active" : "chip"}
+              onClick={() => setClientId(c.id)}
+            >
+              {clientName(c)}
+              {!c.supported && <span className="chip-note">{t("mcpRemoteOnly")}</span>}
+            </button>
+          ))}
+        </div>
 
-      <section className="settings-group">
-        <h3>{t("mcpClaudeCode")}</h3>
-        <p className="settings-description">{t("mcpClaudeCodeSteps")}</p>
-        {info && <Snippet code={claudeCodeCommand} />}
+        <div className="mcp-guide" role="tabpanel">
+          {!client.supported && (
+            <div className="storage-card mcp-unsupported">
+              <AlertIcon />
+              <p className="settings-description">{t("mcpRemoteOnlyDescription")}</p>
+            </div>
+          )}
+          <p className="settings-description">{t(client.steps)}</p>
+          {info &&
+            client
+              .snippets(executable)
+              .map((snippet, index) => (
+                <Snippet
+                  key={`${client.id}-${index}`}
+                  code={snippet.code}
+                  label={snippet.label ? t(snippet.label) : undefined}
+                />
+              ))}
+        </div>
       </section>
 
       <section className="settings-group">

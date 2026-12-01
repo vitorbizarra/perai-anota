@@ -48,15 +48,36 @@ export const ptBR = {
   integrations: "Integrações",
   mcpTitle: "Conectar a assistentes de IA (MCP)",
   mcpDescription:
-    "Conecte o Peraí, Anota! ao Claude ou a outro assistente compatível com MCP. Depois, é só pedir na conversa, por exemplo:",
+    "Conecte o Peraí, Anota! ao Claude, Codex, Gemini CLI, Copilot ou outro assistente compatível com MCP. Depois, é só pedir na conversa, por exemplo:",
   mcpExample1: "“Anote isso no Peraí.”",
   mcpExample2: "“Atualize minha lista de livros: terminei Duna.”",
   mcpExample3: "“O que eu anotei sobre a reunião de ontem?”",
-  mcpClaudeDesktop: "Claude Desktop",
   mcpClaudeDesktopSteps:
     "No Claude Desktop, abra Configurações → Desenvolvedor → Editar configuração, cole o trecho abaixo no arquivo e reinicie o Claude. Se o arquivo já tiver “mcpServers”, adicione só a entrada “perai-anota”.",
-  mcpClaudeCode: "Claude Code",
   mcpClaudeCodeSteps: "Rode este comando no terminal:",
+  mcpChooseApp: "Escolha o app",
+  mcpOtherApps: "Outros apps",
+  mcpRemoteOnly: "só remoto",
+  mcpRemoteOnlyDescription:
+    "Este app só se conecta a servidores MCP remotos, por um endereço na internet. O servidor do Peraí roda só no seu computador, então não funciona aqui sem expor seus dados na internet, o que o app não faz.",
+  mcpSnippetCommand: "Pelo terminal:",
+  mcpSnippetCodexConfig: "Ou no arquivo ~/.codex/config.toml:",
+  mcpSnippetGeminiConfig: "Ou no arquivo ~/.gemini/settings.json:",
+  mcpSnippetVsCodeConfig: "No arquivo ~/.copilot/mcp-config.json:",
+  mcpSnippetFields: "Comando (1ª linha) e argumento (2ª linha):",
+  mcpSnippetJson: "Configuração em JSON (formato mais comum):",
+  mcpCodexSteps:
+    "Funciona no Codex CLI, na extensão para IDEs e no app desktop. No terminal, rode o comando abaixo. Na extensão ou no app, você também pode ir em Configurações → MCP servers → Add server, escolher STDIO e informar o comando e o argumento. Depois, reinicie o Codex.",
+  mcpGeminiCliSteps:
+    "Rode o comando abaixo no terminal ou adicione a configuração ao arquivo de ajustes do Gemini CLI. Depois, abra o Gemini CLI e use /mcp para confirmar que o “perai-anota” está conectado.",
+  mcpVsCodeSteps:
+    "No VS Code com o GitHub Copilot, rode “MCP: Add Server” na paleta de comandos, escolha “Command (stdio)” e informe o comando e o argumento. Ou adicione a configuração abaixo ao arquivo global do Copilot.",
+  mcpChatGptSteps:
+    "No ChatGPT web, os servidores MCP personalizados (modo desenvolvedor) aceitam apenas endereços remotos. Se o seu app desktop do ChatGPT tiver Configurações → MCP servers → Add server com a opção STDIO, use o comando e o argumento abaixo.",
+  mcpGeminiAppSteps:
+    "O app do Gemini (gemini.google.com) só adiciona apps personalizados por URL de servidor MCP remoto. Para usar o Gemini com o Peraí, use o Gemini CLI.",
+  mcpOtherSteps:
+    "Outros apps com suporte a MCP local (Cursor, Windsurf, LM Studio e outros) pedem um comando e argumentos, ou aceitam o mesmo JSON do Claude Desktop. Use os valores abaixo e consulte a documentação do app para saber onde colá-los.",
   mcpPrivacyTitle: "O que o assistente pode fazer",
   mcpPrivacyDescription:
     "O app continua sem acessar a internet, mas o que o assistente ler ou escrever nas suas páginas passa pelos servidores dele, como qualquer conversa. Ele pode buscar, ler, criar e editar páginas e movê-las para a lixeira, mas nunca excluir permanentemente.",

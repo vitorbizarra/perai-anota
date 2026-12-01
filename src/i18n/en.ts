@@ -48,15 +48,36 @@ export const en: Record<MessageKey, string> = {
   integrations: "Integrations",
   mcpTitle: "Connect AI assistants (MCP)",
   mcpDescription:
-    "Connect Peraí, Anota! to Claude or another MCP-compatible assistant. Then just ask in the chat, for example:",
+    "Connect Peraí, Anota! to Claude, Codex, Gemini CLI, Copilot or another MCP-compatible assistant. Then just ask in the chat, for example:",
   mcpExample1: "“Note this down in Perai.”",
   mcpExample2: "“Update my book list: I finished Dune.”",
   mcpExample3: "“What did I write about yesterday's meeting?”",
-  mcpClaudeDesktop: "Claude Desktop",
   mcpClaudeDesktopSteps:
     "In Claude Desktop, open Settings → Developer → Edit Config, paste the snippet below into the file and restart Claude. If the file already has “mcpServers”, add just the “perai-anota” entry.",
-  mcpClaudeCode: "Claude Code",
   mcpClaudeCodeSteps: "Run this command in a terminal:",
+  mcpChooseApp: "Choose the app",
+  mcpOtherApps: "Other apps",
+  mcpRemoteOnly: "remote only",
+  mcpRemoteOnlyDescription:
+    "This app only connects to remote MCP servers, through an internet address. Perai's server runs only on your computer, so it does not work here without exposing your data online, which the app does not do.",
+  mcpSnippetCommand: "In a terminal:",
+  mcpSnippetCodexConfig: "Or in the file ~/.codex/config.toml:",
+  mcpSnippetGeminiConfig: "Or in the file ~/.gemini/settings.json:",
+  mcpSnippetVsCodeConfig: "In the file ~/.copilot/mcp-config.json:",
+  mcpSnippetFields: "Command (1st line) and argument (2nd line):",
+  mcpSnippetJson: "JSON configuration (most common format):",
+  mcpCodexSteps:
+    "Works in the Codex CLI, the IDE extension and the desktop app. In a terminal, run the command below. In the extension or app, you can also go to Settings → MCP servers → Add server, choose STDIO and enter the command and argument. Then restart Codex.",
+  mcpGeminiCliSteps:
+    "Run the command below in a terminal, or add the configuration to the Gemini CLI settings file. Then open Gemini CLI and use /mcp to check that “perai-anota” is connected.",
+  mcpVsCodeSteps:
+    "In VS Code with GitHub Copilot, run “MCP: Add Server” from the Command Palette, choose “Command (stdio)” and enter the command and argument. Or add the configuration below to Copilot's global file.",
+  mcpChatGptSteps:
+    "In ChatGPT on the web, custom MCP servers (developer mode) only accept remote addresses. If your ChatGPT desktop app has Settings → MCP servers → Add server with a STDIO option, use the command and argument below.",
+  mcpGeminiAppSteps:
+    "The Gemini app (gemini.google.com) only adds custom apps by a remote MCP server URL. To use Gemini with Perai, use the Gemini CLI.",
+  mcpOtherSteps:
+    "Other apps that support local MCP (Cursor, Windsurf, LM Studio and others) ask for a command and arguments, or accept the same JSON as Claude Desktop. Use the values below and check the app's documentation for where to paste them.",
   mcpPrivacyTitle: "What the assistant can do",
   mcpPrivacyDescription:
     "The app still never goes online, but whatever the assistant reads or writes in your pages goes through its servers, like any conversation. It can search, read, create and edit pages and move them to the trash, but never delete permanently.",

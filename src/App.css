@@ -1746,3 +1746,66 @@ kbd {
 .mcp-path-hint {
   margin-top: 8px;
 }
+
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--bg-hover);
+}
+
+.chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.chip-note {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.mcp-guide {
+  margin-top: 16px;
+}
+
+.mcp-unsupported {
+  align-items: flex-start;
+  margin: 0 0 12px;
+}
+
+.mcp-unsupported > svg {
+  color: var(--danger);
+}
+
+.snippet-block {
+  margin-top: 12px;
+}
+
+.snippet-label {
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.snippet-block .snippet {
+  margin-top: 0;
+}
