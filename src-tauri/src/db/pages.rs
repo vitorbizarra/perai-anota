@@ -145,6 +145,53 @@ pub fn save_page(
     Ok(())
 }
 
+/// Moves a page under `new_parent_id` (root when `None`) at `new_position`.
+/// Rejects moving a page into itself or into one of its descendants.
+pub fn move_page(
+    conn: &mut Connection,
+    id: i64,
+    new_parent_id: Option<i64>,
+    new_position: f64,
+) -> Result<()> {
+    if !new_position.is_finite() {
+        return Err(Error::InvalidMove);
+    }
+    let tx = conn.transaction()?;
+    if !page_exists(&tx, id)? {
+        return Err(Error::PageNotFound);
+    }
+    if let Some(parent) = new_parent_id {
+        if !page_exists(&tx, parent)? {
+            return Err(Error::ParentNotFound);
+        }
+        // Walk up from the new parent; finding `id` means the move would create a cycle.
+        let creates_cycle = tx
+            .query_row(
+                "WITH RECURSIVE ancestors (id) AS (
+                     SELECT ?1
+                     UNION
+                     SELECT pages.parent_id
+                     FROM pages JOIN ancestors ON pages.id = ancestors.id
+                     WHERE pages.parent_id IS NOT NULL
+                 )
+                 SELECT 1 FROM ancestors WHERE id = ?2",
+                params![parent, id],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some();
+        if creates_cycle {
+            return Err(Error::InvalidMove);
+        }
+    }
+    tx.execute(
+        "UPDATE pages SET parent_id = ?2, position = ?3 WHERE id = ?1",
+        params![id, new_parent_id, new_position],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -249,6 +296,61 @@ pub(crate) mod tests {
             Err(Error::InvalidContent)
         ));
         assert_eq!(get_page(&conn, page.id).unwrap(), page);
+    }
+
+    #[test]
+    fn move_page_reorders_and_reparents() {
+        let mut conn = open_in_memory().unwrap();
+        let a = create_page(&mut conn, None, "A").unwrap();
+        let b = create_page(&mut conn, None, "B").unwrap();
+        let c = create_page(&mut conn, None, "C").unwrap();
+
+        // Reorder at root: C between A and B.
+        move_page(&mut conn, c.id, None, 1.5).unwrap();
+        let ids: Vec<i64> = list_pages(&conn).unwrap().iter().map(|p| p.id).collect();
+        assert_eq!(ids, vec![a.id, c.id, b.id]);
+
+        // Nest B under A, then bring it back to the root.
+        move_page(&mut conn, b.id, Some(a.id), 1.0).unwrap();
+        assert_eq!(get_page(&conn, b.id).unwrap().parent_id, Some(a.id));
+        move_page(&mut conn, b.id, None, 10.0).unwrap();
+        let moved = get_page(&conn, b.id).unwrap();
+        assert_eq!(moved.parent_id, None);
+        assert_eq!(moved.position, 10.0);
+    }
+
+    #[test]
+    fn move_page_rejects_cycles() {
+        let mut conn = open_in_memory().unwrap();
+        let root = create_page(&mut conn, None, "Root").unwrap();
+        let child = create_page(&mut conn, Some(root.id), "Child").unwrap();
+        let grandchild = create_page(&mut conn, Some(child.id), "Grandchild").unwrap();
+
+        for target in [root.id, child.id, grandchild.id] {
+            assert!(matches!(
+                move_page(&mut conn, root.id, Some(target), 1.0),
+                Err(Error::InvalidMove)
+            ));
+        }
+        assert_eq!(get_page(&conn, root.id).unwrap(), root);
+    }
+
+    #[test]
+    fn move_page_validates_ids_and_position() {
+        let mut conn = open_in_memory().unwrap();
+        let page = create_page(&mut conn, None, "Page").unwrap();
+        assert!(matches!(
+            move_page(&mut conn, 99, None, 1.0),
+            Err(Error::PageNotFound)
+        ));
+        assert!(matches!(
+            move_page(&mut conn, page.id, Some(99), 1.0),
+            Err(Error::ParentNotFound)
+        ));
+        assert!(matches!(
+            move_page(&mut conn, page.id, None, f64::NAN),
+            Err(Error::InvalidMove)
+        ));
     }
 
     #[test]
