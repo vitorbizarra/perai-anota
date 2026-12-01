@@ -283,8 +283,12 @@ impl Builder {
                         TagEnd::Link => {
                             if let Some((href, content)) = inline.link.take() {
                                 inline.items.push(match page_link_id(&href) {
-                                    Some(id) => page_link(id, inline_plain_text(&Value::Array(content))),
-                                    None => json!({ "type": "link", "href": href, "content": content }),
+                                    Some(id) => {
+                                        page_link(id, inline_plain_text(&Value::Array(content)))
+                                    }
+                                    None => {
+                                        json!({ "type": "link", "href": href, "content": content })
+                                    }
                                 });
                             }
                         }
@@ -677,7 +681,12 @@ pub fn refresh_page_link_titles(blocks: &mut [Value], title_of: &impl Fn(i64) ->
                 }
             }
             Value::Object(table) if table.get("type") == Some(&json!("tableContent")) => {
-                for row in table.get_mut("rows").and_then(Value::as_array_mut).into_iter().flatten() {
+                for row in table
+                    .get_mut("rows")
+                    .and_then(Value::as_array_mut)
+                    .into_iter()
+                    .flatten()
+                {
                     for cell in row["cells"].as_array_mut().into_iter().flatten() {
                         match cell {
                             Value::Object(_) => refresh_inline(&mut cell["content"], title_of),
@@ -894,7 +903,8 @@ mod tests {
 
     #[test]
     fn page_links_round_trip_through_markdown() {
-        let blocks = markdown_to_blocks("Veja [Livros](perai-anota://page/7) e [site](https://example.com)");
+        let blocks =
+            markdown_to_blocks("Veja [Livros](perai-anota://page/7) e [site](https://example.com)");
         let content = &blocks[0]["content"];
         assert_eq!(content[1]["type"], "pageLink");
         assert_eq!(content[1]["props"]["pageId"], 7);
@@ -909,9 +919,10 @@ mod tests {
 
     #[test]
     fn refreshes_page_link_titles() {
-        let mut blocks =
-            markdown_to_blocks("- [Antigo](perai-anota://page/7)
-  - [Outra](perai-anota://page/8)");
+        let mut blocks = markdown_to_blocks(
+            "- [Antigo](perai-anota://page/7)
+  - [Outra](perai-anota://page/8)",
+        );
         refresh_page_link_titles(&mut blocks, &|id| (id == 7).then(|| "Novo".to_string()));
         assert_eq!(
             blocks_to_markdown(&blocks),

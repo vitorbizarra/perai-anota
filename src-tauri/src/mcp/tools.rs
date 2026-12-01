@@ -10,7 +10,9 @@ use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, MATCH_END, MATCH_START};
 use crate::db::trash;
 use crate::db::workspaces::{self, Workspace};
-use crate::markdown::{blocks_to_markdown, markdown_to_blocks, plain_text, refresh_page_link_titles};
+use crate::markdown::{
+    blocks_to_markdown, markdown_to_blocks, plain_text, refresh_page_link_titles,
+};
 
 /// Shown for a workspace without a name (the default one), as in the app.
 const UNNAMED_WORKSPACE: &str = "My workspace";
