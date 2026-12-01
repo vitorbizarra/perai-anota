@@ -186,3 +186,12 @@ export function SearchIcon() {
     </svg>
   );
 }
+
+export function RestoreIcon() {
+  return (
+    <svg {...common}>
+      <path d="M3 7.5A5 5 0 1 1 4.6 11.4" />
+      <path d="M2.8 3.8v3.9h3.9" />
+    </svg>
+  );
+}

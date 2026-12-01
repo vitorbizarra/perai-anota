@@ -1395,3 +1395,117 @@ kbd {
   flex: none;
   padding: 4px 10px;
 }
+
+/* --- Trash -------------------------------------------------------------- */
+
+.trash-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 64px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-modal);
+}
+
+.trash-modal .settings-header {
+  align-items: flex-start;
+  padding-left: 20px;
+}
+
+.trash-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.trash-title h2 {
+  margin: 0 0 2px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.trash-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+}
+
+.trash-filter {
+  position: relative;
+  display: block;
+  margin-bottom: 12px;
+  color: var(--text-muted);
+}
+
+.trash-filter svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+}
+
+.trash-filter .input {
+  padding-left: 32px;
+}
+
+.trash-content .setting-rows {
+  margin-top: 0;
+}
+
+.trash-content .page-glyph {
+  width: auto;
+  font-size: 18px;
+}
+
+.trash-entry-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trash-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.icon-button.danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.trash-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 56px 24px;
+  text-align: center;
+}
+
+.trash-empty .icon-tile {
+  margin-bottom: 4px;
+}
+
+.trash-no-match {
+  padding: 24px 0;
+  text-align: center;
+}
+
+.trash-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-sidebar);
+}

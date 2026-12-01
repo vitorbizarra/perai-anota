@@ -29,7 +29,8 @@ import { format, t, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { DownloadIcon, GearIcon, PanelLeftIcon } from "./sidebar/icons";
+import { DownloadIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
+import { TrashDialog } from "./trash/TrashDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { WorkspaceSwitcher, workspaceLabel } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
@@ -51,6 +52,7 @@ function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
   const theme = useTheme();
   const confirm = useConfirm();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
@@ -116,6 +118,7 @@ function App() {
 
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const closeTrash = useCallback(() => setTrashOpen(false), []);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
   // Write pending edits before the window closes.
@@ -373,6 +376,9 @@ function App() {
           }
           footer={
             <div className="sidebar-actions">
+              <button type="button" onClick={() => setTrashOpen(true)}>
+                <TrashIcon /> {t("trash")}
+              </button>
               <button type="button" onClick={() => setSettingsOpen(true)}>
                 <GearIcon /> {t("settings")}
               </button>
@@ -445,6 +451,16 @@ function App() {
           onExportAll={handleExportAll}
           onBackup={handleBackup}
           onClose={closeSettings}
+        />
+      )}
+
+      {trashOpen && workspaceId !== null && (
+        <TrashDialog
+          workspaceId={workspaceId}
+          workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+          onRestore={handleRestorePage}
+          onError={showError}
+          onClose={closeTrash}
         />
       )}
 
