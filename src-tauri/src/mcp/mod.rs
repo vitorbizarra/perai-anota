@@ -1,0 +1,366 @@
+//! A Model Context Protocol (MCP) server over stdio, so AI assistants such as
+//! Claude can read and write the user's pages. It is started by the assistant
+//! as `perai-anota --mcp` and talks JSON-RPC 2.0, one message per line. No
+//! network is involved: the assistant app spawns this process locally.
+
+mod tools;
+
+use std::io::{self, BufRead, Write};
+
+use rusqlite::Connection;
+use serde_json::{Value, json};
+
+/// Protocol versions this server understands, newest first.
+const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+
+const INSTRUCTIONS: &str = "Peraí, Anota! is the user's local notes app. Pages are organized in \
+workspaces and can be nested. Content is exchanged as Markdown. To find a page the user mentions \
+(e.g. their book list), use search_pages, then read_page. To jot something down, prefer \
+append_to_page on a fitting page, or create_page. update_page replaces the whole content, so read \
+the page first and send the complete updated Markdown. Deleting only moves pages to the trash.";
+
+const PARSE_ERROR: i64 = -32700;
+const INVALID_REQUEST: i64 = -32600;
+const METHOD_NOT_FOUND: i64 = -32601;
+const INVALID_PARAMS: i64 = -32602;
+
+pub struct Server {
+    conn: Connection,
+}
+
+impl Server {
+    pub fn new(conn: Connection) -> Self {
+        Self { conn }
+    }
+
+    /// Reads requests from `input` until it closes, writing responses to `output`.
+    pub fn run(&mut self, input: impl BufRead, mut output: impl Write) -> io::Result<()> {
+        for line in input.lines() {
+            let line = line?;
+            if line.trim().is_empty() {
+                continue;
+            }
+            for response in self.handle_line(&line) {
+                serde_json::to_writer(&mut output, &response)?;
+                output.write_all(b"\n")?;
+                output.flush()?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Handles one line of input: a message or a batch. Returns the responses.
+    pub fn handle_line(&mut self, line: &str) -> Vec<Value> {
+        match serde_json::from_str::<Value>(line) {
+            Ok(Value::Array(batch)) => batch
+                .into_iter()
+                .filter_map(|message| self.handle_message(message))
+                .collect(),
+            Ok(message) => self.handle_message(message).into_iter().collect(),
+            Err(_) => vec![error_response(Value::Null, PARSE_ERROR, "Parse error")],
+        }
+    }
+
+    fn handle_message(&mut self, message: Value) -> Option<Value> {
+        let id = message.get("id").cloned();
+        let Some(method) = message.get("method").and_then(Value::as_str) else {
+            // Responses from the client need no answer; anything else is invalid.
+            if message.get("result").is_some() || message.get("error").is_some() {
+                return None;
+            }
+            return id.map(|id| error_response(id, INVALID_REQUEST, "Invalid request"));
+        };
+        let params = message.get("params").cloned().unwrap_or(Value::Null);
+        let outcome = match method {
+            "initialize" => Ok(initialize_result(&params)),
+            "ping" => Ok(json!({})),
+            "tools/list" => Ok(json!({ "tools": tools::definitions() })),
+            "tools/call" => self.call_tool(&params),
+            _ if method.starts_with("notifications/") => return None,
+            _ => Err((METHOD_NOT_FOUND, format!("Method not found: {method}"))),
+        };
+        // Notifications (no id) never get a response.
+        let id = id?;
+        Some(match outcome {
+            Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
+            Err((code, message)) => error_response(id, code, &message),
+        })
+    }
+
+    fn call_tool(&mut self, params: &Value) -> Result<Value, (i64, String)> {
+        let name = params
+            .get("name")
+            .and_then(Value::as_str)
+            .ok_or((INVALID_PARAMS, "Missing tool name".to_string()))?;
+        let args = params
+            .get("arguments")
+            .cloned()
+            .unwrap_or_else(|| json!({}));
+        let result = tools::call(&mut self.conn, name, &args)
+            .ok_or_else(|| (INVALID_PARAMS, format!("Unknown tool: {name}")))?;
+        Ok(match result {
+            Ok(text) => json!({ "content": [{ "type": "text", "text": text }] }),
+            Err(text) => json!({ "content": [{ "type": "text", "text": text }], "isError": true }),
+        })
+    }
+}
+
+fn initialize_result(params: &Value) -> Value {
+    let requested = params.get("protocolVersion").and_then(Value::as_str);
+    let version = requested
+        .filter(|v| PROTOCOL_VERSIONS.contains(v))
+        .unwrap_or(PROTOCOL_VERSIONS[0]);
+    json!({
+        "protocolVersion": version,
+        "capabilities": { "tools": { "listChanged": false } },
+        "serverInfo": {
+            "name": "perai-anota",
+            "title": "Peraí, Anota!",
+            "version": env!("CARGO_PKG_VERSION"),
+        },
+        "instructions": INSTRUCTIONS,
+    })
+}
+
+fn error_response(id: Value, code: i64, message: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::open_in_memory;
+
+    fn server() -> Server {
+        Server::new(open_in_memory().unwrap())
+    }
+
+    fn request(server: &mut Server, id: i64, method: &str, params: Value) -> Value {
+        let line =
+            json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }).to_string();
+        let mut responses = server.handle_line(&line);
+        assert_eq!(responses.len(), 1);
+        responses.remove(0)
+    }
+
+    /// Calls a tool and returns (text, is_error).
+    fn tool(server: &mut Server, name: &str, args: Value) -> (String, bool) {
+        let response = request(
+            server,
+            9,
+            "tools/call",
+            json!({ "name": name, "arguments": args }),
+        );
+        let result = &response["result"];
+        (
+            result["content"][0]["text"].as_str().unwrap().to_string(),
+            result["isError"] == true,
+        )
+    }
+
+    /// Id at the end of messages like "Created page “x” (id 3) ...".
+    fn created_id(text: &str) -> i64 {
+        let start = text.find("(id ").unwrap() + 4;
+        text[start..].split(')').next().unwrap().parse().unwrap()
+    }
+
+    #[test]
+    fn initialize_negotiates_the_protocol_version() {
+        let mut s = server();
+        let known = request(
+            &mut s,
+            1,
+            "initialize",
+            json!({ "protocolVersion": "2025-06-18" }),
+        );
+        assert_eq!(known["result"]["protocolVersion"], "2025-06-18");
+        assert_eq!(known["result"]["serverInfo"]["name"], "perai-anota");
+        assert!(known["result"]["capabilities"]["tools"].is_object());
+
+        let unknown = request(
+            &mut s,
+            2,
+            "initialize",
+            json!({ "protocolVersion": "1999-01-01" }),
+        );
+        assert_eq!(unknown["result"]["protocolVersion"], PROTOCOL_VERSIONS[0]);
+    }
+
+    #[test]
+    fn lists_tools_with_schemas() {
+        let mut s = server();
+        let response = request(&mut s, 1, "tools/list", json!({}));
+        let tools = response["result"]["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), 8);
+        for tool in tools {
+            assert!(tool["name"].is_string());
+            assert_eq!(tool["inputSchema"]["type"], "object");
+        }
+    }
+
+    #[test]
+    fn notifications_get_no_response_and_errors_are_reported() {
+        let mut s = server();
+        let note = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }).to_string();
+        assert!(s.handle_line(&note).is_empty());
+
+        assert_eq!(s.handle_line("{not json")[0]["error"]["code"], PARSE_ERROR);
+        let missing = request(&mut s, 3, "resources/list", json!({}));
+        assert_eq!(missing["error"]["code"], METHOD_NOT_FOUND);
+        let unknown_tool = request(&mut s, 4, "tools/call", json!({ "name": "nope" }));
+        assert_eq!(unknown_tool["error"]["code"], INVALID_PARAMS);
+        assert_eq!(request(&mut s, 5, "ping", json!({}))["result"], json!({}));
+    }
+
+    #[test]
+    fn creates_reads_appends_and_updates_a_book_list() {
+        let mut s = server();
+        let (text, error) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Livros", "content": "- [ ] Duna\n- [x] Neuromancer" }),
+        );
+        assert!(!error, "{text}");
+        let id = created_id(&text);
+
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(page.contains("Title: Livros"));
+        assert!(page.ends_with("- [ ] Duna\n- [x] Neuromancer"), "{page}");
+
+        tool(
+            &mut s,
+            "append_to_page",
+            json!({ "page_id": id, "content": "- [ ] Fundação" }),
+        );
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(
+            page.ends_with("- [x] Neuromancer\n- [ ] Fundação"),
+            "{page}"
+        );
+
+        let (_, error) = tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "content": "- [x] Duna\n- [x] Neuromancer\n- [ ] Fundação" }),
+        );
+        assert!(!error);
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(
+            page.ends_with("- [x] Duna\n- [x] Neuromancer\n- [ ] Fundação"),
+            "{page}"
+        );
+
+        // The search index follows the written content.
+        let (found, _) = tool(&mut s, "search_pages", json!({ "query": "fundação" }));
+        assert!(found.contains(&format!("Livros (id {id}")), "{found}");
+    }
+
+    #[test]
+    fn append_replaces_a_blank_page_and_create_nests_under_a_parent() {
+        let mut s = server();
+        let parent = created_id(&tool(&mut s, "create_page", json!({ "title": "Leituras" })).0);
+        let child = created_id(
+            &tool(
+                &mut s,
+                "create_page",
+                json!({ "title": "2026", "parent_page_id": parent }),
+            )
+            .0,
+        );
+        tool(
+            &mut s,
+            "append_to_page",
+            json!({ "page_id": child, "content": "Primeira nota" }),
+        );
+
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": child }));
+        assert!(page.contains("Path: Leituras / 2026"));
+        assert!(page.ends_with("---\n\nPrimeira nota"), "{page}");
+        let (parent_page, _) = tool(&mut s, "read_page", json!({ "page_id": parent }));
+        assert!(parent_page.contains(&format!("Subpages: 2026 (id {child})")));
+
+        let (tree, _) = tool(&mut s, "list_pages", json!({}));
+        assert!(tree.contains("- Leituras"));
+        assert!(tree.contains("  - 2026"));
+    }
+
+    #[test]
+    fn workspaces_are_found_by_name_or_id() {
+        let mut s = server();
+        let work = crate::db::workspaces::create_workspace(&s.conn, "Trabalho").unwrap();
+        let (text, error) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Reunião", "workspace": "trabalho" }),
+        );
+        assert!(!error, "{text}");
+        assert!(text.contains("workspace “Trabalho”"));
+
+        let (list, _) = tool(&mut s, "list_workspaces", json!({}));
+        assert!(list.contains("- My workspace (id 1): 0 pages"));
+        assert!(list.contains(&format!("- Trabalho (id {}): 1 pages", work.id)));
+
+        let (_, error) = tool(&mut s, "list_pages", json!({ "workspace": "Inexistente" }));
+        assert!(error);
+        let (tree, _) = tool(&mut s, "list_pages", json!({ "workspace": work.id }));
+        assert!(tree.contains("Reunião"));
+    }
+
+    #[test]
+    fn trash_hides_the_page_from_tools() {
+        let mut s = server();
+        let id = created_id(&tool(&mut s, "create_page", json!({ "title": "Rascunho" })).0);
+        let (_, error) = tool(&mut s, "move_page_to_trash", json!({ "page_id": id }));
+        assert!(!error);
+
+        let (text, error) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(error);
+        assert!(text.contains("trash"));
+        let (_, error) = tool(
+            &mut s,
+            "append_to_page",
+            json!({ "page_id": id, "content": "x" }),
+        );
+        assert!(error);
+        let (found, _) = tool(&mut s, "search_pages", json!({ "query": "rascunho" }));
+        assert!(found.starts_with("No pages match"));
+    }
+
+    #[test]
+    fn tool_errors_explain_what_is_wrong() {
+        let mut s = server();
+        let (text, error) = tool(&mut s, "read_page", json!({}));
+        assert!(error);
+        assert_eq!(text, "Missing `page_id`.");
+        let (text, error) = tool(&mut s, "read_page", json!({ "page_id": 999 }));
+        assert!(error);
+        assert!(text.starts_with("Page not found"));
+        let (_, error) = tool(&mut s, "update_page", json!({ "page_id": "abc" }));
+        assert!(error);
+        let (_, error) = tool(&mut s, "create_page", json!({ "title": "  " }));
+        assert!(error);
+    }
+
+    #[test]
+    fn run_answers_line_by_line() {
+        let mut s = server();
+        let input = concat!(
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#,
+            "\n",
+            r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+            "\n\n",
+            r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+            "\n"
+        );
+        let mut output = Vec::new();
+        s.run(input.as_bytes(), &mut output).unwrap();
+        let lines: Vec<Value> = String::from_utf8(output)
+            .unwrap()
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0]["id"], 1);
+        assert_eq!(lines[1]["id"], 2);
+    }
+}
