@@ -1570,3 +1570,13 @@ kbd {
   font-weight: 400;
   color: var(--text-muted);
 }
+
+/* Same look as the "Move to trash" menu item: red text and icon, soft red hover. */
+.sidebar-actions button.sidebar-trash,
+.sidebar-actions button.sidebar-trash:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.sidebar-actions button.sidebar-trash:hover:not(:disabled) {
+  background: var(--danger-soft);
+}

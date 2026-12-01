@@ -433,7 +433,7 @@ function App() {
           }
           footer={
             <div className="sidebar-actions">
-              <button type="button" onClick={() => setTrashOpen(true)}>
+              <button type="button" className="sidebar-trash" onClick={() => setTrashOpen(true)}>
                 <TrashIcon /> {t("trash")}
               </button>
               <button type="button" onClick={() => setSettingsOpen(true)}>
