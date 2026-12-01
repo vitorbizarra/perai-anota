@@ -10,8 +10,9 @@ export const ptBR = {
   renameWorkspace: "Renomear workspace",
   deleteWorkspace: "Excluir workspace",
   workspaceNamePlaceholder: "Nome do workspace",
+  confirmDeleteWorkspaceTitle: "Excluir workspace?",
   confirmDeleteWorkspace:
-    "Excluir o workspace “{name}” e todas as suas páginas? Esta ação não pode ser desfeita.",
+    "O workspace “{name}” e todas as suas páginas serão excluídos. Esta ação não pode ser desfeita.",
   create: "Criar",
   save: "Salvar",
   cancel: "Cancelar",
@@ -87,7 +88,8 @@ export const ptBR = {
   delete: "Excluir",
   expand: "Expandir",
   collapse: "Recolher",
-  confirmDelete: "Excluir “{title}” e todas as suas subpáginas? Esta ação não pode ser desfeita.",
+  confirmDeleteTitle: "Excluir página?",
+  confirmDelete: "“{title}” e todas as suas subpáginas serão excluídas. Esta ação não pode ser desfeita.",
   noPageSelected: "Selecione ou crie uma página.",
   loadingPage: "Carregando…",
 
@@ -106,6 +108,8 @@ export const ptBR = {
   errorUnknown: "Ocorreu um erro inesperado.",
   errorSaveFailed: "Não foi possível salvar as alterações.",
   dismiss: "Fechar",
+  confirmCloseTitle: "Fechar sem salvar?",
+  closeAnyway: "Fechar mesmo assim",
   confirmCloseUnsaved:
     "Algumas alterações não puderam ser salvas. Fechar mesmo assim e perdê-las?",
 } as const;

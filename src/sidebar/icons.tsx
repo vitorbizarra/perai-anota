@@ -168,3 +168,12 @@ export function LockIcon() {
     </svg>
   );
 }
+
+export function AlertIcon() {
+  return (
+    <svg {...common}>
+      <path d="M8 2.2l6.2 11H1.8z" />
+      <path d="M8 6.6v3M8 11.4v.1" />
+    </svg>
+  );
+}

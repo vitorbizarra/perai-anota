@@ -33,6 +33,7 @@ import { Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { WorkspaceSwitcher, workspaceLabel } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import { useTheme } from "./theme";
+import { useConfirm } from "./ui/confirm";
 import "./App.css";
 
 const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
@@ -54,6 +55,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const theme = useTheme();
+  const confirm = useConfirm();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
   );
@@ -122,14 +124,22 @@ function App() {
   useEffect(() => {
     const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
       const saved = await autosaver.flushAll();
-      if (!saved && !window.confirm(t("confirmCloseUnsaved"))) {
+      if (
+        !saved &&
+        !(await confirm({
+          title: t("confirmCloseTitle"),
+          description: t("confirmCloseUnsaved"),
+          confirmLabel: t("closeAnyway"),
+          tone: "danger",
+        }))
+      ) {
         event.preventDefault();
       }
     });
     return () => {
       void unlisten.then((stop) => stop());
     };
-  }, []);
+  }, [confirm]);
 
   // Load the selected page only after its pending edits are written, so quickly
   // leaving and returning to a page never shows stale content.
@@ -186,9 +196,13 @@ function App() {
   const handleDeletePage = async (id: number) => {
     const page = pages.find((p) => p.id === id);
     if (!page) return;
-    if (!window.confirm(format("confirmDelete", { title: page.title || t("untitledPage") }))) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: t("confirmDeleteTitle"),
+      description: format("confirmDelete", { title: page.title || t("untitledPage") }),
+      confirmLabel: t("delete"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
     const removed = new Set(collectSubtreeIds(buildChildrenMap(pages), id));
     // Drop pending edits first, so leaving the deleted page does not try to save it.
     for (const removedId of removed) autosaver.discard(removedId);
@@ -234,9 +248,13 @@ function App() {
     const workspace = workspaces.find((w) => w.id === id);
     const remaining = workspaces.filter((w) => w.id !== id);
     if (!workspace || remaining.length === 0) return;
-    if (!window.confirm(format("confirmDeleteWorkspace", { name: workspaceLabel(workspace) }))) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: t("confirmDeleteWorkspaceTitle"),
+      description: format("confirmDeleteWorkspace", { name: workspaceLabel(workspace) }),
+      confirmLabel: t("deleteWorkspace"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
     if (id === workspaceId) {
       // Drop pending edits of pages that are about to disappear.
       for (const page of pages) autosaver.discard(page.id);
