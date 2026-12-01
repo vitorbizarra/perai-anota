@@ -395,7 +395,7 @@ function RenameInput({ initialValue, onCommit, onCancel }: RenameInputProps) {
 
   return (
     <input
-      className="tree-rename"
+      className="input tree-rename"
       value={value}
       placeholder={t("untitledPage")}
       aria-label={t("rename")}

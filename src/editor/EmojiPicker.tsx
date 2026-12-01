@@ -197,6 +197,7 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
     <div className="emoji-picker" ref={rootRef} role="dialog" aria-label={t("chooseIcon")}>
       <div className="emoji-picker-header">
         <input
+          className="input"
           value={query}
           autoFocus
           placeholder={t("searchEmoji")}
