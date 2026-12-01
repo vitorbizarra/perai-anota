@@ -263,16 +263,33 @@ button {
 }
 
 .tree-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   padding: 4px;
   border: 0;
   background: transparent;
   text-align: left;
+  cursor: pointer;
+}
+
+.tree-label-text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: pointer;
+}
+
+.page-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-muted);
 }
 
 .tree-actions {
@@ -579,6 +596,9 @@ kbd {
 }
 
 .search-result-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -792,4 +812,9 @@ kbd {
   margin: 10px 0 0;
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.search-result-title > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

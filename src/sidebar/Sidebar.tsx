@@ -10,6 +10,7 @@ import {
 
 import type { PageSummary } from "../api/pages";
 import { t } from "../i18n";
+import { PageGlyph } from "./PageGlyph";
 import { ChevronIcon, PanelLeftIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
 import {
   buildChildrenMap,
@@ -340,7 +341,8 @@ function TreeItem(props: TreeItemProps) {
             onDoubleClick={props.onStartRename}
             title={label}
           >
-            {label}
+            <PageGlyph icon={page.icon} />
+            <span className="tree-label-text">{label}</span>
           </button>
         )}
 

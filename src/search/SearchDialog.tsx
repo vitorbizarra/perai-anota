@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { MATCH_END, MATCH_START, searchPages, type SearchResult } from "../api/pages";
 import { t } from "../i18n";
+import { PageGlyph } from "../sidebar/PageGlyph";
 import { Highlighted } from "./Highlighted";
 
 const SEARCH_DEBOUNCE_MS = 150;
@@ -115,7 +116,10 @@ export function SearchDialog({ workspaceId, onSelect, onClose, onError }: Search
                 onMouseMove={() => setActiveIndex(index)}
                 onClick={() => choose(result)}
               >
-                <div className="search-result-title">{result.title || t("untitledPage")}</div>
+                <div className="search-result-title">
+                  <PageGlyph icon={result.icon} />
+                  <span>{result.title || t("untitledPage")}</span>
+                </div>
                 {!snippetRepeatsTitle(result) && (
                   <div className="search-result-snippet">
                     <Highlighted text={result.snippet} />

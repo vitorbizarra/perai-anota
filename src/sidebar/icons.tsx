@@ -71,3 +71,12 @@ export function DotsIcon() {
     </svg>
   );
 }
+
+export function PageIcon() {
+  return (
+    <svg {...common}>
+      <path d="M4 2h5.5L12.5 5v9h-8.5z" />
+      <path d="M9.5 2v3h3" />
+    </svg>
+  );
+}
