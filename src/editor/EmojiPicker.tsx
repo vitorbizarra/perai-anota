@@ -6,7 +6,7 @@ import {
   type FrimousseEmojiData,
 } from "@blocknote/core/emoji-data";
 
-import { t } from "../i18n";
+import { t, type MessageKey } from "../i18n";
 
 // Emoji names, keywords and categories in Portuguese, bundled with BlockNote
 // (no network). Loaded once, on first use.
@@ -16,6 +16,47 @@ let dataPromise: Promise<FrimousseEmojiData> | null = null;
 function loadEmojiData(): Promise<FrimousseEmojiData> {
   dataPromise ??= loadFrimousseData(EMOJI_LOCALE);
   return dataPromise;
+}
+
+// Windows has no glyphs for country flags and draws them as two letters, which
+// looks broken and does not fit the grid, so they are hidden there.
+const HIDE_COUNTRY_FLAGS = /Windows/.test(navigator.userAgent);
+
+/** Tab icon and label for each emoji category, by category index. */
+const CATEGORY_TABS: { icon: string; label: MessageKey }[] = [
+  { icon: "😀", label: "emojiCategorySmileys" },
+  { icon: "👋", label: "emojiCategoryPeople" },
+  { icon: "🐻", label: "emojiCategoryAnimals" },
+  { icon: "🍔", label: "emojiCategoryFood" },
+  { icon: "✈️", label: "emojiCategoryTravel" },
+  { icon: "⚽", label: "emojiCategoryActivities" },
+  { icon: "💡", label: "emojiCategoryObjects" },
+  { icon: "❤️", label: "emojiCategorySymbols" },
+  { icon: "🏁", label: "emojiCategoryFlags" },
+];
+
+const RECENT_KEY = "perai-anota.emoji.recent";
+const MAX_RECENT = 20;
+
+function loadRecent(): string[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(stored) ? stored.filter((e) => typeof e === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberRecent(emoji: string): void {
+  const recent = [emoji, ...loadRecent().filter((e) => e !== emoji)].slice(0, MAX_RECENT);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
+}
+
+interface Section {
+  key: string;
+  icon: string;
+  label: string;
+  emojis: FrimousseEmoji[];
 }
 
 interface EmojiPickerProps {
@@ -28,7 +69,11 @@ interface EmojiPickerProps {
 export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
   const [data, setData] = useState<FrimousseEmojiData | null>(null);
   const [query, setQuery] = useState("");
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [recent] = useState(loadRecent);
   const rootRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const sectionRefs = useRef(new Map<string, HTMLElement>());
 
   useEffect(() => {
     let cancelled = false;
@@ -57,22 +102,84 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
     };
   }, [onClose]);
 
-  const groups = useMemo(() => {
-    if (!data) return [];
-    if (query.trim()) {
-      return [{ key: "results", label: null, emojis: searchEmojis(data.emojis, query, data.locale) }];
-    }
-    return data.categories.map((category) => ({
-      key: String(category.index),
-      label: category.label,
-      emojis: data.emojis.filter((emoji) => emoji.category === category.index),
-    }));
-  }, [data, query]);
+  const emojis = useMemo(
+    () => (data?.emojis ?? []).filter((e) => !(HIDE_COUNTRY_FLAGS && e.countryFlag)),
+    [data],
+  );
 
-  const choose = (emoji: FrimousseEmoji) => {
-    onSelect(emoji.emoji);
+  const sections = useMemo<Section[]>(() => {
+    if (!data) return [];
+    const byEmoji = new Map(emojis.map((e) => [e.emoji, e]));
+    const recentEmojis = recent.flatMap((e) => byEmoji.get(e) ?? []);
+    const categories = data.categories.map((category) => {
+      const tab = CATEGORY_TABS[category.index];
+      return {
+        key: `category-${category.index}`,
+        icon: tab?.icon ?? "•",
+        label: tab ? t(tab.label) : category.label,
+        emojis: emojis.filter((e) => e.category === category.index),
+      };
+    });
+    const recentSection = { key: "recent", icon: "🕘", label: t("emojiRecent"), emojis: recentEmojis };
+    return [recentSection, ...categories].filter((s) => s.emojis.length > 0);
+  }, [data, emojis, recent]);
+
+  const results = useMemo(
+    () => (data && query.trim() ? searchEmojis(emojis, query, data.locale) : null),
+    [data, emojis, query],
+  );
+
+  // Highlight the tab of the section currently at the top of the list.
+  const handleScroll = () => {
+    const body = bodyRef.current;
+    if (!body || results) return;
+    let current = sections[0]?.key ?? null;
+    for (const section of sections) {
+      const element = sectionRefs.current.get(section.key);
+      // Offsets are relative to the body, which is the sections' offset parent.
+      if (element && element.offsetTop <= body.scrollTop + 4) current = section.key;
+    }
+    setActiveKey(current);
+  };
+
+  const jumpTo = (key: string) => {
+    setQuery("");
+    setActiveKey(key);
+    // Wait for the list to render if a search was showing.
+    requestAnimationFrame(() => {
+      const body = bodyRef.current;
+      const element = sectionRefs.current.get(key);
+      if (body && element) body.scrollTop = element.offsetTop;
+    });
+  };
+
+  const choose = (emoji: string) => {
+    rememberRecent(emoji);
+    onSelect(emoji);
     onClose();
   };
+
+  const chooseRandom = () => {
+    if (emojis.length > 0) choose(emojis[Math.floor(Math.random() * emojis.length)].emoji);
+  };
+
+  const renderGrid = (list: FrimousseEmoji[]) => (
+    <div className="emoji-grid">
+      {list.map((emoji) => (
+        <button
+          key={emoji.emoji}
+          type="button"
+          title={emoji.label}
+          aria-label={emoji.label}
+          onClick={() => choose(emoji.emoji)}
+        >
+          {emoji.emoji}
+        </button>
+      ))}
+    </div>
+  );
+
+  const currentKey = activeKey ?? sections[0]?.key;
 
   return (
     <div className="emoji-picker" ref={rootRef} role="dialog" aria-label={t("chooseIcon")}>
@@ -84,13 +191,16 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
           aria-label={t("searchEmoji")}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && groups[0]?.emojis[0]) choose(groups[0].emojis[0]);
+            if (event.key === "Enter" && results?.[0]) choose(results[0].emoji);
           }}
         />
+        <button type="button" className="emoji-picker-action" onClick={chooseRandom} disabled={!data}>
+          {t("randomEmoji")}
+        </button>
         {onRemove && (
           <button
             type="button"
-            className="link-button"
+            className="emoji-picker-action"
             onClick={() => {
               onRemove();
               onClose();
@@ -100,31 +210,48 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
           </button>
         )}
       </div>
-      <div className="emoji-picker-body">
+
+      <div className="emoji-tabs" role="tablist" aria-label={t("emojiCategories")}>
+        {sections.map((section) => (
+          <button
+            key={section.key}
+            type="button"
+            role="tab"
+            aria-selected={!results && section.key === currentKey}
+            className={!results && section.key === currentKey ? "active" : undefined}
+            title={section.label}
+            aria-label={section.label}
+            onClick={() => jumpTo(section.key)}
+          >
+            {section.icon}
+          </button>
+        ))}
+      </div>
+
+      <div className="emoji-picker-body" ref={bodyRef} onScroll={handleScroll}>
         {!data && <p className="emoji-picker-empty">{t("loadingPage")}</p>}
-        {data && groups.every((group) => group.emojis.length === 0) && (
-          <p className="emoji-picker-empty">{t("noEmojiFound")}</p>
-        )}
-        {groups.map(
-          (group) =>
-            group.emojis.length > 0 && (
-              <section key={group.key}>
-                {group.label && <h4>{group.label}</h4>}
-                <div className="emoji-grid">
-                  {group.emojis.map((emoji) => (
-                    <button
-                      key={emoji.emoji}
-                      type="button"
-                      title={emoji.label}
-                      aria-label={emoji.label}
-                      onClick={() => choose(emoji)}
-                    >
-                      {emoji.emoji}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ),
+        {results ? (
+          results.length > 0 ? (
+            <section>
+              <h4>{t("emojiResults")}</h4>
+              {renderGrid(results)}
+            </section>
+          ) : (
+            <p className="emoji-picker-empty">{t("noEmojiFound")}</p>
+          )
+        ) : (
+          sections.map((section) => (
+            <section
+              key={section.key}
+              ref={(element) => {
+                if (element) sectionRefs.current.set(section.key, element);
+                else sectionRefs.current.delete(section.key);
+              }}
+            >
+              <h4>{section.label}</h4>
+              {renderGrid(section.emojis)}
+            </section>
+          ))
         )}
       </div>
     </div>
