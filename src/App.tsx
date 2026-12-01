@@ -25,6 +25,7 @@ import {
   type Workspace,
 } from "./api/workspaces";
 import { autosaver } from "./editor/autosave";
+import { recentVisits, recordVisit } from "./recentPages";
 import { extractPlainText } from "./editor/plainText";
 import type { PageTemplate } from "./templates/pageTemplates";
 import { PageEditor } from "./editor/PageEditor";
@@ -245,6 +246,11 @@ function App() {
       return null;
     }
   };
+
+  // Remember opened pages for the start screen's "Recent" section.
+  useEffect(() => {
+    if (workspaceId !== null && selectedId !== null) recordVisit(workspaceId, selectedId);
+  }, [workspaceId, selectedId]);
 
   const handleCreatePage = async (parentId: ParentId) => {
     const id = await addPage(parentId);
@@ -563,6 +569,18 @@ function App() {
 
   const movingPage = pages.find((p) => p.id === moveTargetId);
 
+  /** The last three opened pages that are still in this workspace. */
+  const recentPages = () => {
+    if (workspaceId === null) return [];
+    const byId = new Map(pages.map((page) => [page.id, page]));
+    return recentVisits(workspaceId)
+      .flatMap(({ pageId, at }) => {
+        const page = byId.get(pageId);
+        return page ? [{ page, at }] : [];
+      })
+      .slice(0, 3);
+  };
+
   return (
     <div
       className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}
@@ -678,6 +696,8 @@ function App() {
               searchShortcut={SEARCH_SHORTCUT_LABEL}
               onCreatePage={() => void handleCreatePage(null)}
               onSearch={() => setSearchOpen(true)}
+              recent={recentPages()}
+              onOpenPage={setSelectedId}
               onUseTemplate={(template) => void handleUseTemplate(template)}
             />
           ) : (

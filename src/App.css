@@ -1273,27 +1273,105 @@ body.is-selecting-blocks {
   color: var(--text-muted);
 }
 
-.empty-card {
+/* The start screen: greeting and actions, recent pages, then templates. */
+.home {
+  width: min(720px, calc(100% - 64px));
   color: var(--text);
-  width: min(520px, calc(100% - 48px));
 }
 
-.empty-card .setting-rows {
-  margin-top: 20px;
+.home-greeting {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.templates-title {
-  margin: 28px 0 0;
-  font-size: 13px;
+.home-header .settings-description {
+  margin: 4px 0 0;
+}
+
+.home-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.home-actions .button kbd {
+  margin-left: 2px;
+  font-size: 11px;
+}
+
+.home-section {
+  margin-top: 36px;
+}
+
+.home-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   color: var(--text-muted);
+}
+
+.home-empty {
+  margin: 0;
+  padding: 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  text-align: center;
+}
+
+/* Recent pages: three cards with the page's icon, title and when it was opened. */
+.recent-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.recent-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-sidebar);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.recent-card:hover {
+  border-color: var(--text-muted);
+  background: var(--bg-hover);
+}
+
+.recent-card .page-glyph {
+  width: auto;
+  font-size: 22px;
+}
+
+.recent-title {
+  width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .template-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 10px;
 }
 
 .template-card {
@@ -1440,12 +1518,6 @@ body.is-selecting-blocks {
 
 .tp-cell-head {
   background: var(--bg-hover);
-}
-
-.empty-card .button kbd {
-  border: 0;
-  padding: 0;
-  font-size: 12px;
 }
 
 .sidebar-search {
