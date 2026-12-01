@@ -16,8 +16,10 @@ perai-anota --mcp            # uses the app's notes.db
 perai-anota --mcp --db PATH  # uses another database file
 ```
 
-Open **Settings → Integrations** in the app for a ready-to-paste configuration for Claude Desktop
-and Claude Code, with the path of your installed executable.
+Open **Settings → Integrations** in the app for ready-to-paste setup for Claude Desktop, Claude
+Code, Codex, Gemini CLI, VS Code (Copilot) and other apps that support local (stdio) MCP servers,
+with the path of your installed executable. Apps that only connect to remote MCP servers by URL
+(ChatGPT on the web, the Gemini app) cannot use it, since the server never leaves your computer.
 
 Tools: `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`,
 `append_to_page`, `update_page` and `move_page_to_trash`. Pages are exchanged as Markdown. The
