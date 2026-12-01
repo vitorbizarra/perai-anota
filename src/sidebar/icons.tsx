@@ -177,3 +177,12 @@ export function AlertIcon() {
     </svg>
   );
 }
+
+export function SearchIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="7" cy="7" r="4.6" />
+      <path d="M10.4 10.4l3.6 3.6" />
+    </svg>
+  );
+}

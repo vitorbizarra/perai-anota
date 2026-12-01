@@ -11,7 +11,7 @@ import {
 import type { PageSummary } from "../api/pages";
 import { t } from "../i18n";
 import { PageGlyph } from "./PageGlyph";
-import { ChevronIcon, PanelLeftIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
+import { ChevronIcon, PanelLeftIcon, PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "./icons";
 import {
   buildChildrenMap,
   endPosition,
@@ -241,7 +241,8 @@ export function Sidebar(props: SidebarProps) {
         </button>
       </div>
       <button type="button" className="sidebar-search" onClick={onSearch}>
-        <span>{t("search")}</span>
+        <SearchIcon />
+        <span className="sidebar-search-label">{t("search")}</span>
         <kbd>{SEARCH_SHORTCUT_LABEL}</kbd>
       </button>
       <div className="sidebar-header">

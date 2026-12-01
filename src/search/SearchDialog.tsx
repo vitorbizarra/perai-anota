@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { MATCH_END, MATCH_START, searchPages, type SearchResult } from "../api/pages";
 import { t } from "../i18n";
+import { SearchIcon } from "../sidebar/icons";
 import { PageGlyph } from "../sidebar/PageGlyph";
 import { Highlighted } from "./Highlighted";
 
@@ -87,7 +88,7 @@ export function SearchDialog({ workspaceId, onSelect, onClose, onError }: Search
   };
 
   return (
-    <div className="search-backdrop" onMouseDown={onClose}>
+    <div className="modal-backdrop" onMouseDown={onClose}>
       <div
         className="search-dialog"
         role="dialog"
@@ -95,15 +96,19 @@ export function SearchDialog({ workspaceId, onSelect, onClose, onError }: Search
         aria-label={t("searchTitle")}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <input
-          className="search-input"
-          value={query}
-          placeholder={t("searchPlaceholder")}
-          aria-label={t("searchPlaceholder")}
-          autoFocus
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={handleKeyDown}
-        />
+        <div className="search-header">
+          <SearchIcon />
+          <input
+            className="search-input"
+            value={query}
+            placeholder={t("searchPlaceholder")}
+            aria-label={t("searchPlaceholder")}
+            autoFocus
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={handleKeyDown}
+          />
+          <kbd>Esc</kbd>
+        </div>
         {results.length > 0 ? (
           <ul className="search-results" role="listbox" ref={listRef}>
             {results.map((result, index) => (
@@ -116,21 +121,45 @@ export function SearchDialog({ workspaceId, onSelect, onClose, onError }: Search
                 onMouseMove={() => setActiveIndex(index)}
                 onClick={() => choose(result)}
               >
-                <div className="search-result-title">
+                <span className="icon-tile">
                   <PageGlyph icon={result.icon} />
-                  <span>{result.title || t("untitledPage")}</span>
+                </span>
+                <div className="search-result-text">
+                  <div className="search-result-title">{result.title || t("untitledPage")}</div>
+                  {!snippetRepeatsTitle(result) && (
+                    <div className="search-result-snippet">
+                      <Highlighted text={result.snippet} />
+                    </div>
+                  )}
                 </div>
-                {!snippetRepeatsTitle(result) && (
-                  <div className="search-result-snippet">
-                    <Highlighted text={result.snippet} />
-                  </div>
-                )}
               </li>
             ))}
           </ul>
         ) : (
-          searched && <p className="search-empty">{t("searchNoResults")}</p>
+          <div className="search-empty">
+            <span className="icon-tile">
+              <SearchIcon />
+            </span>
+            <div className="setting-row-title">
+              {searched ? t("searchNoResults") : t("searchTitle")}
+            </div>
+            <p className="settings-description">
+              {searched ? t("searchNoResultsHint") : t("searchHint")}
+            </p>
+          </div>
         )}
+        <footer className="search-footer">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> {t("searchNavigate")}
+          </span>
+          <span>
+            <kbd>Enter</kbd> {t("searchOpen")}
+          </span>
+          <span>
+            <kbd>Esc</kbd> {t("searchClose")}
+          </span>
+        </footer>
       </div>
     </div>
   );
