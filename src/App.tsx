@@ -288,7 +288,7 @@ function App() {
               title,
               count: String(subpages),
             }),
-      confirmLabel: t("moveToTrash"),
+      confirmLabel: t("confirmTrashAction"),
       tone: "danger",
     });
     if (!confirmed) return;
@@ -382,7 +382,7 @@ function App() {
     const confirmed = await confirm({
       title: t("confirmDeleteWorkspaceTitle"),
       description: format("confirmDeleteWorkspace", { name: workspaceLabel(workspace) }),
-      confirmLabel: t("deleteWorkspace"),
+      confirmLabel: t("delete"),
       tone: "danger",
     });
     if (!confirmed) return;

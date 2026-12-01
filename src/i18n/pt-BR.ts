@@ -26,10 +26,10 @@ export const ptBR = {
   workspaceNameLabel: "Nome",
   workspaces: "Workspaces",
   newWorkspaceDescription:
-    "Um workspace guarda um conjunto separado de páginas. A busca e a exportação mostram só o workspace atual.",
+    "Cada workspace guarda suas próprias páginas. A busca e a exportação valem só para o atual.",
   confirmDeleteWorkspaceTitle: "Excluir workspace?",
   confirmDeleteWorkspace:
-    "O workspace “{name}” e todas as suas páginas serão excluídos. Esta ação não pode ser desfeita.",
+    "“{name}” e todas as suas páginas serão excluídos. Isso não pode ser desfeito.",
   create: "Criar",
   save: "Salvar",
   cancel: "Cancelar",
@@ -45,15 +45,14 @@ export const ptBR = {
   themeLight: "Claro",
   themeDark: "Escuro",
   themeSystem: "Sistema",
-  themeDescription:
-    "Escolha a aparência do app. Em “Sistema”, ele acompanha o tema claro ou escuro do seu computador.",
+  themeDescription: "Em “Sistema”, o app acompanha o tema claro ou escuro do computador.",
   dataActions: "Exportação e backup",
   export: "Exportar",
   backupAction: "Fazer backup",
   exportAllDescription:
-    "Salva todas as páginas do workspace “{workspace}” como arquivos Markdown, em pastas que seguem a árvore de páginas.",
+    "Salva as páginas de “{workspace}” em Markdown, com pastas que seguem a árvore de páginas.",
   backupDescription:
-    "Cria uma cópia completa do banco de dados, com todos os workspaces. Guarde-a em outro disco ou pendrive.",
+    "Copia o banco de dados inteiro, com todos os workspaces. Guarde a cópia em outro disco.",
   storage: "Armazenamento",
   storageTitle: "Seus dados ficam só neste computador",
   storageDescription:
@@ -72,7 +71,7 @@ export const ptBR = {
   mcpOtherApps: "Outros apps",
   mcpRemoteOnly: "só remoto",
   mcpRemoteOnlyDescription:
-    "Este app só se conecta a servidores MCP remotos, por um endereço na internet. O servidor do Peraí roda só no seu computador, então não funciona aqui sem expor seus dados na internet, o que o app não faz.",
+    "Este app só aceita servidores MCP remotos. O servidor do Peraí roda só no seu computador e nunca fica exposto na internet, então não funciona aqui.",
   mcpSnippetCommand: "Pelo terminal:",
   mcpSnippetCodexConfig: "Ou no arquivo ~/.codex/config.toml:",
   mcpSnippetGeminiConfig: "Ou no arquivo ~/.gemini/settings.json:",
@@ -93,7 +92,7 @@ export const ptBR = {
     "Outros apps com suporte a MCP local (Cursor, Windsurf, LM Studio e outros) pedem um comando e argumentos, ou aceitam o mesmo JSON do Claude Desktop. Use os valores abaixo e consulte a documentação do app para saber onde colá-los.",
   mcpPrivacyTitle: "O que o assistente pode fazer",
   mcpPrivacyDescription:
-    "O app continua sem acessar a internet, mas o que o assistente ler ou escrever nas suas páginas passa pelos servidores dele, como qualquer conversa. Ele pode buscar, ler, criar e editar páginas e movê-las para a lixeira, mas nunca excluir permanentemente.",
+    "O app continua offline, mas o que o assistente lê ou escreve nas suas páginas passa pelos servidores dele, como qualquer conversa. Ele pode buscar, ler, criar, editar e mover páginas para a lixeira, mas nunca excluí-las de vez.",
   mcpPathHint:
     "A configuração aponta para este executável. Se você mover ou reinstalar o app em outro lugar, copie a configuração de novo.",
   copy: "Copiar",
@@ -158,7 +157,7 @@ export const ptBR = {
   searchPlaceholder: "Buscar páginas…",
   searchNoResults: "Nenhuma página encontrada",
   searchNoResultsHint: "Tente outras palavras ou só o começo delas.",
-  searchHint: "Busque pelo título ou pelo texto das páginas deste workspace.",
+  searchHint: "Por título ou texto, só neste workspace.",
   searchNavigate: "navegar",
   searchOpen: "abrir",
   searchClose: "fechar",
@@ -178,35 +177,35 @@ export const ptBR = {
   pageMovedToWorkspace: "“{title}” foi movida para o workspace “{workspace}”.",
   goToPage: "Ir para a página",
   confirmTrashTitle: "Mover para a lixeira?",
-  confirmTrash: "“{title}” irá para a lixeira. Você pode restaurá-la depois pela Lixeira.",
-  confirmTrashWithSubpage:
-    "“{title}” e 1 subpágina irão para a lixeira. Você pode restaurá-las depois pela Lixeira.",
-  confirmTrashWithSubpages:
-    "“{title}” e {count} subpáginas irão para a lixeira. Você pode restaurá-las depois pela Lixeira.",
+  confirmTrashAction: "Mover",
+  confirmTrash: "Você poderá restaurar “{title}” depois.",
+  confirmTrashWithSubpage: "“{title}” e sua subpágina poderão ser restauradas depois.",
+  confirmTrashWithSubpages: "“{title}” e suas {count} subpáginas poderão ser restauradas depois.",
   trash: "Lixeira",
-  trashDescription: "Páginas excluídas do workspace “{workspace}”. Restaure-as ou exclua-as de vez.",
-  trashFilterPlaceholder: "Filtrar páginas na lixeira…",
+  trashDescription: "Páginas excluídas do workspace “{workspace}”.",
+  trashFilterPlaceholder: "Filtrar páginas…",
   trashEmpty: "A lixeira está vazia",
-  trashEmptyHint: "Páginas excluídas na barra lateral aparecem aqui até você excluí-las permanentemente.",
-  trashNoMatch: "Nenhuma página na lixeira corresponde ao filtro.",
+  trashEmptyHint: "Páginas excluídas ficam aqui até você apagá-las de vez.",
+  trashNoMatch: "Nenhuma página corresponde ao filtro.",
   trashedAt: "Excluída em {date}",
   trashedFrom: "estava em “{parent}”",
-  trashCount: "{count} páginas na lixeira",
-  trashCountOne: "1 página na lixeira",
+  trashCount: "{count} páginas",
+  trashCountOne: "1 página",
   restore: "Restaurar",
   deleteForever: "Excluir permanentemente",
   deleteForeverTitle: "Excluir permanentemente?",
   deleteForeverDescription:
-    "“{title}” e suas subpáginas serão apagadas para sempre. Esta ação não pode ser desfeita.",
+    "“{title}” e suas subpáginas serão apagadas. Isso não pode ser desfeito.",
   emptyTrash: "Esvaziar lixeira",
   emptyTrashTitle: "Esvaziar a lixeira?",
+  emptyTrashAction: "Esvaziar",
   emptyTrashDescription:
-    "Todas as páginas na lixeira do workspace “{workspace}” serão apagadas para sempre. Esta ação não pode ser desfeita.",
+    "Todas as páginas excluídas de “{workspace}” serão apagadas. Isso não pode ser desfeito.",
   pageTrashed: "“{title}” foi movida para a lixeira.",
   pageRestored: "Página restaurada.",
   undo: "Desfazer",
   noPageSelected: "Selecione uma página na barra lateral ou comece uma nova.",
-  emptyNewPageDescription: "Crie uma página em branco no workspace “{workspace}”.",
+  emptyNewPageDescription: "Uma página em branco no workspace “{workspace}”.",
   emptySearchDescription: "Encontre qualquer página pelo título ou pelo texto.",
   loadingPage: "Carregando…",
 
@@ -229,8 +228,7 @@ export const ptBR = {
   dismiss: "Fechar",
   confirmCloseTitle: "Fechar sem salvar?",
   closeAnyway: "Fechar mesmo assim",
-  confirmCloseUnsaved:
-    "Algumas alterações não puderam ser salvas. Fechar mesmo assim e perdê-las?",
+  confirmCloseUnsaved: "Algumas alterações não puderam ser salvas e serão perdidas.",
 } as const;
 
 export type MessageKey = keyof typeof ptBR;
