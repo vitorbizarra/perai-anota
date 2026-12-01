@@ -18,6 +18,7 @@ import { getLanguage, t } from "../i18n";
 import { PageIcon, RedoIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { editorSchema, syntaxHighlighter } from "./schema";
+import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
 import { withCurrentLinkTitles } from "./pageLinks";
 
@@ -27,7 +28,7 @@ interface PageEditorProps {
   /** Current title, owned by the parent so the sidebar can rename the open page. */
   title: string;
   onTitleChange: (id: number, title: string) => void;
-  /** Current emoji icon, owned by the parent like the title. */
+  /** Current icon (emoji or uploaded image), owned by the parent like the title. */
   icon: string | null;
   onIconChange: (id: number, icon: string | null) => void;
   theme: "light" | "dark";
@@ -220,7 +221,7 @@ export function PageEditor(props: PageEditorProps) {
             aria-label={t("changeIcon")}
             title={t("changeIcon")}
           >
-            {icon}
+            <IconContent icon={icon} />
           </button>
         ) : (
           <button type="button" className="add-icon" onClick={() => setPickerOpen(true)}>

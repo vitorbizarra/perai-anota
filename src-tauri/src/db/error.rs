@@ -36,7 +36,9 @@ impl fmt::Display for Error {
                 )
             }
             Error::InvalidContent => write!(f, "invalid content: expected a JSON document"),
-            Error::InvalidIcon => write!(f, "invalid icon: expected a single emoji"),
+            Error::InvalidIcon => {
+                write!(f, "invalid icon: expected a single emoji or a stored image")
+            }
             Error::InvalidColor => write!(f, "invalid color"),
             Error::UnsupportedSchemaVersion(v) => {
                 write!(

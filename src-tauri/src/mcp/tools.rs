@@ -13,6 +13,7 @@ use crate::db::workspaces::{self, Workspace};
 use crate::markdown::{
     blocks_to_markdown, markdown_to_blocks, plain_text, refresh_page_link_titles,
 };
+use crate::media;
 
 /// Shown for a workspace without a name (the default one), as in the app.
 const UNNAMED_WORKSPACE: &str = "My workspace";
@@ -302,9 +303,11 @@ fn list_pages(conn: &mut Connection, args: &Value) -> ToolResult {
         lines: &mut Vec<String>,
     ) {
         for page in children.get(&parent).into_iter().flatten() {
+            // Uploaded image icons mean nothing as text, so only emoji are shown.
             let icon = page
                 .icon
                 .as_deref()
+                .filter(|i| !media::is_image_url(i))
                 .map(|i| format!("{i} "))
                 .unwrap_or_default();
             lines.push(format!(
@@ -366,8 +369,10 @@ fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
         format!("Workspace: {}", workspace_label(&workspace)),
         format!("Path: {}", page_path(conn, &page)),
     ];
-    if let Some(icon) = &page.icon {
-        header.push(format!("Icon: {icon}"));
+    match &page.icon {
+        Some(icon) if media::is_image_url(icon) => header.push("Icon: (uploaded image)".into()),
+        Some(icon) => header.push(format!("Icon: {icon}")),
+        None => {}
     }
     if !subpages.is_empty() {
         header.push(format!("Subpages: {}", subpages.join(", ")));

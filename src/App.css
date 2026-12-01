@@ -204,6 +204,16 @@ body.is-resizing-sidebar {
   font-size: 32px;
 }
 
+/* An uploaded image used as a page or workspace icon, sized like an emoji. */
+.icon-image {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border-radius: 0.15em;
+  object-fit: cover;
+  vertical-align: -0.125em;
+}
+
 /* --- Workspace dialog ---------------------------------------------------- */
 
 .workspace-name-field ~ .field {
@@ -730,6 +740,12 @@ body.is-resizing-sidebar {
 
 .emoji-grid button:hover {
   background: var(--bg-hover);
+}
+
+.emoji-picker-error {
+  margin: 0 10px 8px;
+  color: var(--danger);
+  font-size: 12px;
 }
 
 .emoji-picker-empty {

@@ -39,9 +39,11 @@ import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
 import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import { dataVersion } from "./api/app";
+import { cleanUpUnusedMedia } from "./api/media";
 import { printWithTitle } from "./print";
 import { useTheme } from "./theme";
 import { useConfirm } from "./ui/confirm";
+import { isImageIcon } from "./ui/IconContent";
 import { Toast, type Notice } from "./ui/Toast";
 import "./App.css";
 
@@ -49,6 +51,12 @@ import "./App.css";
 const EXTERNAL_CHANGES_POLL_MS = 1500;
 const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
 const WORKSPACE_KEY = "perai-anota.workspace";
+
+/** Deletes a replaced image icon's file, unless something else still uses it. */
+function releaseIconImage(previous: string | null | undefined, next: string | null): void {
+  if (!isImageIcon(previous) || previous === next) return;
+  cleanUpUnusedMedia([previous]).catch((err: unknown) => console.error("Media cleanup failed", err));
+}
 
 function App() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -113,6 +121,8 @@ function App() {
   const [editorRevision, setEditorRevision] = useState(0);
   const openPageRef = useRef(openPage);
   openPageRef.current = openPage;
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
   useEffect(() => {
     let lastVersion: number | null = null;
     const timer = setInterval(() => {
@@ -369,6 +379,7 @@ function App() {
     setWorkspaces((current) => current.map((w) => (w.id === id ? { ...w, ...fields } : w)));
     try {
       await updateWorkspace(id, fields);
+      releaseIconImage(previous.find((w) => w.id === id)?.icon, fields.icon);
     } catch (err) {
       setWorkspaces(previous);
       showError(err);
@@ -481,9 +492,11 @@ function App() {
 
   const handleIconChange = useCallback(
     async (id: number, icon: string | null) => {
+      const previous = pagesRef.current.find((p) => p.id === id)?.icon;
       setPages((current) => current.map((p) => (p.id === id ? { ...p, icon } : p)));
       try {
         await setPageIcon(id, icon);
+        releaseIconImage(previous, icon);
       } catch (err) {
         showError(err);
         reloadPages();

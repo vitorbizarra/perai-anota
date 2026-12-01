@@ -202,16 +202,17 @@ pub fn rename_page(conn: &mut Connection, id: i64, title: &str) -> Result<()> {
 /// (e.g. family emoji) use several code points.
 const MAX_ICON_CHARS: usize = 16;
 
-/// Trims an icon and checks its length; an empty icon becomes `None`.
+/// Trims an icon and checks it is an emoji or a stored image
+/// (`perai-media://` URL); an empty icon becomes `None`.
 pub fn normalize_icon(icon: Option<&str>) -> Result<Option<&str>> {
     let icon = icon.map(str::trim).filter(|i| !i.is_empty());
-    if icon.is_some_and(|i| i.chars().count() > MAX_ICON_CHARS) {
+    if icon.is_some_and(|i| i.chars().count() > MAX_ICON_CHARS && !crate::media::is_image_url(i)) {
         return Err(Error::InvalidIcon);
     }
     Ok(icon)
 }
 
-/// Sets the page icon (an emoji), or removes it with `None` or an empty string.
+/// Sets the page icon (an emoji or stored image), or removes it with `None` or an empty string.
 pub fn set_page_icon(conn: &Connection, id: i64, icon: Option<&str>) -> Result<()> {
     let icon = normalize_icon(icon)?;
     let updated = conn.execute(
@@ -536,6 +537,16 @@ pub(crate) mod tests {
         let page = create_page(&mut conn, 1, None, "P").unwrap();
         assert!(matches!(
             set_page_icon(&conn, page.id, Some(&"x".repeat(17))),
+            Err(Error::InvalidIcon)
+        ));
+        // Stored images are accepted; other stored files and long URLs are not.
+        set_page_icon(&conn, page.id, Some("perai-media://0123456789abcdef.png")).unwrap();
+        assert!(matches!(
+            set_page_icon(&conn, page.id, Some("perai-media://0123456789abcdef.pdf")),
+            Err(Error::InvalidIcon)
+        ));
+        assert!(matches!(
+            set_page_icon(&conn, page.id, Some("https://example.com/a.png")),
             Err(Error::InvalidIcon)
         ));
         assert!(matches!(
