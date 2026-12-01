@@ -43,6 +43,7 @@ export const en: Record<MessageKey, string> = {
   themeLight: "Light",
   themeDark: "Dark",
   themeSystem: "System",
+  themeDracula: "Dracula",
   themeDescription: "With “System”, the app follows your computer's light or dark theme.",
   dataActions: "Export and backup",
   export: "Export",

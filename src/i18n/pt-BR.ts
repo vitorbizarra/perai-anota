@@ -43,6 +43,7 @@ export const ptBR = {
   themeLight: "Claro",
   themeDark: "Escuro",
   themeSystem: "Sistema",
+  themeDracula: "Dracula",
   themeDescription: "Em “Sistema”, o app acompanha o tema claro ou escuro do computador.",
   dataActions: "Exportação e backup",
   export: "Exportar",

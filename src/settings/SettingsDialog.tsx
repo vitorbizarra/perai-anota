@@ -19,6 +19,7 @@ import {
   LockIcon,
   MonitorIcon,
   MoonIcon,
+  PaletteIcon,
   PlugIcon,
   SlidersIcon,
   SunIcon,
@@ -42,6 +43,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: MessageKey; icon: ReactNod
   { value: "light", label: "themeLight", icon: <SunIcon /> },
   { value: "dark", label: "themeDark", icon: <MoonIcon /> },
   { value: "system", label: "themeSystem", icon: <MonitorIcon /> },
+  { value: "dracula", label: "themeDracula", icon: <PaletteIcon /> },
 ];
 
 interface SettingsDialogProps {

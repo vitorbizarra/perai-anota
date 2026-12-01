@@ -25,7 +25,8 @@
   --backdrop: rgba(0, 0, 0, 0.35);
 }
 
-/* data-theme is set from the user's preference (light, dark or system) in theme.ts. */
+/* data-theme is set from the user's preference (light, dark or system) in theme.ts.
+   Palettes such as Dracula also set data-palette and only swap the colors. */
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #1f1f1f;
@@ -44,6 +45,60 @@
   --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45);
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.6);
   --backdrop: rgba(0, 0, 0, 0.55);
+}
+
+/* Dracula (draculatheme.com), built on the dark scheme. */
+:root[data-palette="dracula"] {
+  --bg: #282a36;
+  --bg-sidebar: #21222c;
+  --bg-hover: #343746;
+  --bg-selected: #44475a;
+  --text: #f8f8f2;
+  --text-muted: #a2a8c9;
+  --border: #383a4a;
+  --danger-bg: #4d2530;
+  --danger-text: #ffb8b8;
+  --accent: #bd93f9;
+  --accent-soft: rgba(189, 147, 249, 0.22);
+  --accent-contrast: #282a36;
+  --danger: #ff5555;
+  --danger-soft: rgba(255, 85, 85, 0.14);
+}
+
+/* On screen only: printing always uses the light colors (see the end of this file). */
+@media screen {
+  :root[data-palette="dracula"] .bn-root[data-color-scheme="dark"] {
+    --bn-colors-editor-text: #f8f8f2;
+    --bn-colors-editor-background: #282a36;
+    --bn-colors-menu-text: #f8f8f2;
+    --bn-colors-menu-background: #21222c;
+    --bn-colors-tooltip-text: #f8f8f2;
+    --bn-colors-tooltip-background: #191a21;
+    --bn-colors-hovered-text: #f8f8f2;
+    --bn-colors-hovered-background: #343746;
+    --bn-colors-selected-text: #f8f8f2;
+    --bn-colors-selected-background: #44475a;
+    --bn-colors-disabled-text: #6272a4;
+    --bn-colors-disabled-background: #21222c;
+    --bn-colors-shadow: #191a21;
+    --bn-colors-border: #191a21;
+    --bn-colors-side-menu: #6272a4;
+    --bn-colors-highlights-red-text: #ff5555;
+    --bn-colors-highlights-orange-text: #ffb86c;
+    --bn-colors-highlights-yellow-text: #f1fa8c;
+    --bn-colors-highlights-green-text: #50fa7b;
+    --bn-colors-highlights-blue-text: #8be9fd;
+    --bn-colors-highlights-purple-text: #bd93f9;
+    --bn-colors-highlights-pink-text: #ff79c6;
+  }
+
+  :root[data-palette="dracula"] .bn-block-content[data-content-type="codeBlock"] {
+    background-color: #21222c;
+  }
+
+  :root[data-palette="dracula"] .bn-block-content[data-content-type="codeBlock"] > pre {
+    --bn-suggestion-surface: #21222c;
+  }
 }
 
 * {
@@ -1049,7 +1104,7 @@ kbd {
 
 .theme-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-top: 14px;
 }
@@ -1096,6 +1151,13 @@ kbd {
   --preview-window: #1f1f1f;
   --preview-sidebar: #2a2a2a;
   --preview-line: #3d3d3d;
+}
+
+.theme-preview-dracula {
+  background: #191a21;
+  --preview-window: #282a36;
+  --preview-sidebar: #21222c;
+  --preview-line: #6272a4;
 }
 
 /* "System" shows both themes, split diagonally. */
