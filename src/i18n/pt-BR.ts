@@ -162,6 +162,8 @@ export const ptBR = {
   removeCover: "Remover capa",
   coverGallery: "Galeria",
   coverUpload: "Enviar imagem",
+  coverUploadHint: "Clique ou arraste aqui · PNG, JPG, GIF ou WebP, até 10 MB",
+  coverUploading: "Enviando…",
   coverPreset: "Capa {number}",
   coverDragHint: "Arraste a imagem para reposicionar",
   savePosition: "Salvar posição",

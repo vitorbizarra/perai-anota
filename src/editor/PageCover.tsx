@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from
 import { resolveMediaUrl, saveMedia } from "../api/media";
 import { format, t } from "../i18n";
 import { translateError } from "../i18n/errors";
+import { ImageIcon } from "../sidebar/icons";
 import { isImageIcon } from "../ui/IconContent";
 
 /** Backgrounds offered in the cover gallery, stored as `preset:<name>`. */
@@ -162,6 +163,7 @@ function CoverPicker({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
 
   useEffect(() => {
     const handlePointerDown = (event: globalThis.MouseEvent) => {
@@ -211,32 +213,7 @@ function CoverPicker({
       // Clicks here must not start repositioning or a block selection.
       onMouseDown={(event) => event.stopPropagation()}
     >
-      <div className="cover-picker-header">
-        <span className="cover-picker-title">{t("coverGallery")}</span>
-        <button
-          type="button"
-          className="button"
-          disabled={uploading}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          {t("coverUpload")}
-        </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
-          hidden
-          onChange={(event) => {
-            void upload(event.target.files?.[0]);
-            event.target.value = "";
-          }}
-        />
-      </div>
-      {error && (
-        <p className="cover-picker-error" role="alert">
-          {error}
-        </p>
-      )}
+      <span className="cover-picker-title">{t("coverGallery")}</span>
       <div className="cover-picker-grid">
         {Object.entries(COVER_PRESETS).map(([name, background], index) => {
           const value = `${PRESET_PREFIX}${name}`;
@@ -257,6 +234,47 @@ function CoverPicker({
           );
         })}
       </div>
+
+      {/* Click to choose an image, or drop one here. */}
+      <button
+        type="button"
+        className={dragOver ? "cover-upload is-drag-over" : "cover-upload"}
+        disabled={uploading}
+        onClick={() => fileInputRef.current?.click()}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragOver(false);
+          void upload(event.dataTransfer.files[0]);
+        }}
+      >
+        <span className="icon-tile">
+          <ImageIcon />
+        </span>
+        <span className="cover-upload-text">
+          <span className="cover-upload-title">{uploading ? t("coverUploading") : t("coverUpload")}</span>
+          <span className="settings-description">{t("coverUploadHint")}</span>
+        </span>
+      </button>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
+        hidden
+        onChange={(event) => {
+          void upload(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+      {error && (
+        <p className="cover-picker-error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
