@@ -98,6 +98,12 @@ export const ptBR = {
   expand: "Expandir",
   collapse: "Recolher",
   moveToTrash: "Mover para a lixeira",
+  confirmTrashTitle: "Mover para a lixeira?",
+  confirmTrash: "“{title}” irá para a lixeira. Você pode restaurá-la depois pela Lixeira.",
+  confirmTrashWithSubpage:
+    "“{title}” e 1 subpágina irão para a lixeira. Você pode restaurá-las depois pela Lixeira.",
+  confirmTrashWithSubpages:
+    "“{title}” e {count} subpáginas irão para a lixeira. Você pode restaurá-las depois pela Lixeira.",
   trash: "Lixeira",
   trashDescription: "Páginas excluídas do workspace “{workspace}”. Restaure-as ou exclua-as de vez.",
   trashFilterPlaceholder: "Filtrar páginas na lixeira…",

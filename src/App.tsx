@@ -212,6 +212,21 @@ function App() {
     const page = pages.find((p) => p.id === id);
     if (!page) return;
     const removed = new Set(collectSubtreeIds(buildChildrenMap(pages), id));
+    const title = page.title || t("untitledPage");
+    const subpages = removed.size - 1;
+    const confirmed = await confirm({
+      title: t("confirmTrashTitle"),
+      description:
+        subpages === 0
+          ? format("confirmTrash", { title })
+          : format(subpages === 1 ? "confirmTrashWithSubpage" : "confirmTrashWithSubpages", {
+              title,
+              count: String(subpages),
+            }),
+      confirmLabel: t("moveToTrash"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
     // Trashed pages keep their content, so write pending edits before trashing.
     await Promise.all([...removed].map((removedId) => autosaver.flush(removedId)));
     if (selectedId !== null && removed.has(selectedId)) setSelectedId(null);
