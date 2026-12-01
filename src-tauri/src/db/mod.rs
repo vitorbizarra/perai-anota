@@ -18,6 +18,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_init.sql"),
     include_str!("../../migrations/0002_workspaces.sql"),
     include_str!("../../migrations/0003_trash.sql"),
+    include_str!("../../migrations/0004_workspace_appearance.sql"),
 ];
 
 /// Opens (or creates) the database file and brings the schema up to date.

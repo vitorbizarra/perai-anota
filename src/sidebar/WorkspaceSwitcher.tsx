@@ -1,40 +1,71 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import type { Workspace } from "../api/workspaces";
+import { WORKSPACE_COLORS, workspaceColorKey, type Workspace } from "../api/workspaces";
+import { EmojiPicker } from "../editor/EmojiPicker";
 import { t } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { CheckIcon, ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
 
-export function workspaceLabel(workspace: Workspace | undefined): string {
+export function workspaceLabel(workspace: Pick<Workspace, "name"> | undefined): string {
   return workspace?.name || t("defaultWorkspaceName");
 }
 
-const AVATAR_COLORS = ["#2f80ed", "#9b51e0", "#27ae60", "#f2994a", "#eb5757", "#2d9cdb", "#bb6bd9"];
+/** Up to two initials: the first letters of the first two words of the name. */
+export function workspaceInitials(workspace: Pick<Workspace, "name"> | undefined): string {
+  const words = workspaceLabel(workspace).trim().split(/\s+/);
+  const initials = words
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0] ?? "")
+    .join("");
+  return initials.toUpperCase() || "?";
+}
 
-/** A colored tile with the first letter of the workspace name. */
-export function WorkspaceAvatar({ workspace }: { workspace: Workspace | undefined }) {
-  const initial = Array.from(workspaceLabel(workspace))[0]?.toUpperCase() ?? "?";
-  const color = AVATAR_COLORS[(workspace?.id ?? 0) % AVATAR_COLORS.length];
+/** What a workspace looks like, possibly with unsaved edits. */
+type Appearance = Pick<Workspace, "id" | "name" | "icon" | "color">;
+
+/** The workspace's emoji, or its initials on its background color. */
+export function WorkspaceAvatar({
+  workspace,
+  size = "small",
+}: {
+  workspace: Appearance | undefined;
+  size?: "small" | "large";
+}) {
+  const className = `workspace-avatar${size === "large" ? " workspace-avatar-large" : ""}`;
+  if (workspace?.icon) {
+    return (
+      <span className={`${className} has-icon`} aria-hidden="true">
+        {workspace.icon}
+      </span>
+    );
+  }
   return (
-    <span className="workspace-avatar" style={{ background: color }} aria-hidden="true">
-      {initial}
+    <span
+      className={className}
+      style={{ background: WORKSPACE_COLORS[workspaceColorKey(workspace)] }}
+      aria-hidden="true"
+    >
+      {workspaceInitials(workspace)}
     </span>
   );
 }
+
+/** Fields edited in the workspace dialog. */
+export type WorkspaceFields = Pick<Workspace, "name" | "icon" | "color">;
 
 interface WorkspaceSwitcherProps {
   workspaces: readonly Workspace[];
   currentId: number | null;
   onSwitch: (id: number) => void;
-  onCreate: (name: string) => void;
-  onRename: (id: number, name: string) => void;
+  onCreate: (fields: WorkspaceFields) => void;
+  onUpdate: (id: number, fields: WorkspaceFields) => void;
   onDelete: (id: number) => void;
 }
 
-type Editing = { kind: "create" } | { kind: "rename"; id: number; name: string };
+type Editing = { kind: "create" } | { kind: "edit"; workspace: Workspace };
 
 export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
-  const { workspaces, currentId, onSwitch, onCreate, onRename, onDelete } = props;
+  const { workspaces, currentId, onSwitch, onCreate, onUpdate, onDelete } = props;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -116,10 +147,10 @@ export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={() => startEditing({ kind: "rename", id: current.id, name: current.name })}
+                    onClick={() => startEditing({ kind: "edit", workspace: current })}
                   >
                     <PencilIcon />
-                    {t("renameWorkspace")}
+                    {t("editWorkspace")}
                   </button>
                 </li>
                 <li role="none">
@@ -145,12 +176,14 @@ export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
       )}
 
       {editing && (
-        <WorkspaceNameDialog
+        <WorkspaceDialog
           editing={editing}
+          // A new workspace gets the next id; preview it with that default color.
+          nextId={Math.max(0, ...workspaces.map((w) => w.id)) + 1}
           onCancel={() => setEditing(null)}
-          onSubmit={(name) => {
-            if (editing.kind === "create") onCreate(name);
-            else onRename(editing.id, name);
+          onSubmit={(fields) => {
+            if (editing.kind === "create") onCreate(fields);
+            else onUpdate(editing.workspace.id, fields);
             setEditing(null);
           }}
         />
@@ -159,32 +192,42 @@ export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
   );
 }
 
-interface WorkspaceNameDialogProps {
+interface WorkspaceDialogProps {
   editing: Editing;
+  nextId: number;
   onCancel: () => void;
-  onSubmit: (name: string) => void;
+  onSubmit: (fields: WorkspaceFields) => void;
 }
 
-function WorkspaceNameDialog({ editing, onCancel, onSubmit }: WorkspaceNameDialogProps) {
+/** Creates a workspace or edits its name, emoji icon and initials color. */
+function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialogProps) {
   const creating = editing.kind === "create";
-  const [name, setName] = useState(creating ? "" : editing.name);
+  const initial = creating ? null : editing.workspace;
+  const [name, setName] = useState(initial?.name ?? "");
+  const [icon, setIcon] = useState(initial?.icon ?? null);
+  const [color, setColor] = useState(initial?.color ?? null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const trimmed = name.trim();
+  const id = initial?.id ?? nextId;
+  const preview: Appearance = { id, name: trimmed, icon, color };
+  const shownColor = workspaceColorKey({ id, color });
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (creating && !trimmed) return;
-    onSubmit(trimmed);
+    onSubmit({ name: trimmed, icon, color });
   };
 
   return (
     <Dialog
-      title={creating ? t("newWorkspace") : t("renameWorkspace")}
+      title={creating ? t("newWorkspace") : t("editWorkspace")}
       description={creating ? t("newWorkspaceDescription") : undefined}
       icon={creating ? <PlusIcon /> : <PencilIcon />}
-      onClose={onCancel}
+      // Escape closes the emoji picker first, then the dialog.
+      onClose={() => (pickerOpen ? setPickerOpen(false) : onCancel())}
     >
       <form className="dialog-form" onSubmit={handleSubmit}>
-        <label className="field">
+        <label className="field workspace-name-field">
           <span className="field-label">{t("workspaceNameLabel")}</span>
           <input
             className="input"
@@ -195,6 +238,69 @@ function WorkspaceNameDialog({ editing, onCancel, onSubmit }: WorkspaceNameDialo
             onChange={(event) => setName(event.target.value)}
           />
         </label>
+        <div className="field">
+          <span className="field-label">{t("workspaceIconLabel")}</span>
+          <div className="workspace-appearance">
+            <button
+              type="button"
+              className="workspace-avatar-button"
+              onClick={() => setPickerOpen(true)}
+              aria-label={t("chooseEmoji")}
+              title={t("chooseEmoji")}
+            >
+              <WorkspaceAvatar workspace={preview} size="large" />
+            </button>
+            <div className="workspace-appearance-actions">
+              <button type="button" className="button" onClick={() => setPickerOpen(true)}>
+                {icon ? t("changeEmoji") : t("chooseEmoji")}
+              </button>
+              {icon && (
+                <button type="button" className="button" onClick={() => setIcon(null)}>
+                  {t("useInitials")}
+                </button>
+              )}
+            </div>
+            {pickerOpen && (
+              <div className="workspace-emoji-picker">
+                <EmojiPicker
+                  onSelect={(emoji) => {
+                    setIcon(emoji);
+                    setPickerOpen(false);
+                  }}
+                  onRemove={icon ? () => setIcon(null) : undefined}
+                  onClose={() => setPickerOpen(false)}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {!icon && (
+          <div className="field workspace-color-field">
+            <span className="field-label" id="workspace-color-label">
+              {t("workspaceColorLabel")}
+            </span>
+            <div className="color-swatches" role="radiogroup" aria-labelledby="workspace-color-label">
+              {Object.entries(WORKSPACE_COLORS).map(([key, value]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={key === shownColor}
+                  aria-label={t(`color_${key}` as Parameters<typeof t>[0])}
+                  title={t(`color_${key}` as Parameters<typeof t>[0])}
+                  className="color-swatch"
+                  style={{ background: value }}
+                  onClick={() => setColor(key)}
+                >
+                  {key === shownColor && <CheckIcon />}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+
         <div className="dialog-footer dialog-footer-inline">
           <button type="button" className="button" onClick={onCancel}>
             {t("cancel")}

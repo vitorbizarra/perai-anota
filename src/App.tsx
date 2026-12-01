@@ -18,7 +18,7 @@ import {
   createWorkspace,
   deleteWorkspace,
   listWorkspaces,
-  renameWorkspace,
+  updateWorkspace,
   type Workspace,
 } from "./api/workspaces";
 import { autosaver } from "./editor/autosave";
@@ -34,7 +34,7 @@ import { DownloadIcon, FileTextIcon, GearIcon, PanelLeftIcon, TrashIcon } from "
 import { TrashDialog } from "./trash/TrashDialog";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
-import { WorkspaceSwitcher, workspaceLabel } from "./sidebar/WorkspaceSwitcher";
+import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import { dataVersion } from "./api/app";
 import { printWithTitle } from "./print";
@@ -338,9 +338,11 @@ function App() {
     setWorkspaceId(id);
   };
 
-  const handleCreateWorkspace = async (name: string) => {
+  const handleCreateWorkspace = async (fields: WorkspaceFields) => {
     try {
-      const workspace = await createWorkspace(name);
+      const created = await createWorkspace(fields.name);
+      const workspace = { ...created, icon: fields.icon, color: fields.color };
+      if (fields.icon || fields.color) await updateWorkspace(created.id, fields);
       setWorkspaces((current) => [...current, workspace]);
       await switchWorkspace(workspace.id);
     } catch (err) {
@@ -348,11 +350,13 @@ function App() {
     }
   };
 
-  const handleRenameWorkspace = async (id: number, name: string) => {
-    setWorkspaces((current) => current.map((w) => (w.id === id ? { ...w, name } : w)));
+  const handleUpdateWorkspace = async (id: number, fields: WorkspaceFields) => {
+    const previous = workspaces;
+    setWorkspaces((current) => current.map((w) => (w.id === id ? { ...w, ...fields } : w)));
     try {
-      await renameWorkspace(id, name);
+      await updateWorkspace(id, fields);
     } catch (err) {
+      setWorkspaces(previous);
       showError(err);
     }
   };
@@ -488,7 +492,7 @@ function App() {
               currentId={workspaceId}
               onSwitch={switchWorkspace}
               onCreate={handleCreateWorkspace}
-              onRename={handleRenameWorkspace}
+              onUpdate={handleUpdateWorkspace}
               onDelete={handleDeleteWorkspace}
             />
           }

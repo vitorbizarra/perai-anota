@@ -5,6 +5,34 @@ export interface Workspace {
   id: number;
   name: string;
   position: number;
+  /** Emoji shown instead of the initials. */
+  icon: string | null;
+  /** Background color of the initials (a `WORKSPACE_COLORS` key); null uses the default. */
+  color: string | null;
+}
+
+/**
+ * Background colors for a workspace's initials. Keys mirror
+ * `db::workspaces::WORKSPACE_COLORS` in Rust; the order of the first seven is
+ * the default rotation by workspace id, so existing workspaces keep their color.
+ */
+export const WORKSPACE_COLORS: Record<string, string> = {
+  blue: "#2f80ed",
+  purple: "#9b51e0",
+  green: "#27ae60",
+  orange: "#f2994a",
+  red: "#eb5757",
+  sky: "#2d9cdb",
+  lilac: "#bb6bd9",
+  gray: "#7a7a78",
+};
+
+const DEFAULT_ROTATION = ["blue", "purple", "green", "orange", "red", "sky", "lilac"];
+
+/** The color key a workspace shows: its own, or the default for its id. */
+export function workspaceColorKey(workspace: Pick<Workspace, "id" | "color"> | undefined): string {
+  if (workspace?.color && workspace.color in WORKSPACE_COLORS) return workspace.color;
+  return DEFAULT_ROTATION[(workspace?.id ?? 0) % DEFAULT_ROTATION.length];
 }
 
 export function listWorkspaces(): Promise<Workspace[]> {
@@ -15,8 +43,12 @@ export function createWorkspace(name: string): Promise<Workspace> {
   return invoke("create_workspace", { name });
 }
 
-export function renameWorkspace(id: number, name: string): Promise<void> {
-  return invoke("rename_workspace", { id, name });
+/** Saves the name, emoji icon and initials color; null icon or color removes it. */
+export function updateWorkspace(
+  id: number,
+  fields: Pick<Workspace, "name" | "icon" | "color">,
+): Promise<void> {
+  return invoke("update_workspace", { id, ...fields });
 }
 
 export function deleteWorkspace(id: number): Promise<void> {

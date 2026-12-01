@@ -1,7 +1,14 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
+use super::pages::normalize_icon;
 use super::{Error, Result};
+
+/// Background colors for a workspace's initials, by key. The frontend maps
+/// each key to its shade; keep both lists in sync (`src/api/workspaces.ts`).
+pub const WORKSPACE_COLORS: &[&str] = &[
+    "blue", "purple", "green", "orange", "red", "sky", "lilac", "gray",
+];
 
 /// A separate set of pages. Every page belongs to exactly one workspace.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -10,6 +17,11 @@ pub struct Workspace {
     pub id: i64,
     pub name: String,
     pub position: f64,
+    /// Emoji shown instead of the initials.
+    pub icon: Option<String>,
+    /// Background color of the initials (a `WORKSPACE_COLORS` key); `None`
+    /// uses the default color for the workspace's id.
+    pub color: Option<String>,
 }
 
 pub(crate) fn workspace_exists(conn: &Connection, id: i64) -> Result<bool> {
@@ -20,13 +32,16 @@ pub(crate) fn workspace_exists(conn: &Connection, id: i64) -> Result<bool> {
 }
 
 pub fn list_workspaces(conn: &Connection) -> Result<Vec<Workspace>> {
-    let mut stmt = conn.prepare("SELECT id, name, position FROM workspaces ORDER BY position")?;
+    let mut stmt =
+        conn.prepare("SELECT id, name, position, icon, color FROM workspaces ORDER BY position")?;
     let workspaces = stmt
         .query_map([], |row| {
             Ok(Workspace {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 position: row.get(2)?,
+                icon: row.get(3)?,
+                color: row.get(4)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -48,7 +63,33 @@ pub fn create_workspace(conn: &Connection, name: &str) -> Result<Workspace> {
         id: conn.last_insert_rowid(),
         name: name.to_string(),
         position,
+        icon: None,
+        color: None,
     })
+}
+
+/// Changes a workspace's name, emoji icon and initials color at once. An
+/// empty icon or color removes it.
+pub fn update_workspace(
+    conn: &Connection,
+    id: i64,
+    name: &str,
+    icon: Option<&str>,
+    color: Option<&str>,
+) -> Result<()> {
+    let icon = normalize_icon(icon)?;
+    let color = color.map(str::trim).filter(|c| !c.is_empty());
+    if color.is_some_and(|c| !WORKSPACE_COLORS.contains(&c)) {
+        return Err(Error::InvalidColor);
+    }
+    let updated = conn.execute(
+        "UPDATE workspaces SET name = ?2, icon = ?3, color = ?4 WHERE id = ?1",
+        params![id, name, icon, color],
+    )?;
+    if updated == 0 {
+        return Err(Error::WorkspaceNotFound);
+    }
+    Ok(())
 }
 
 pub fn rename_workspace(conn: &Connection, id: i64, name: &str) -> Result<()> {
@@ -113,6 +154,32 @@ mod tests {
         assert_eq!(names, vec!["".to_string(), "Empresa".to_string()]);
         assert!(matches!(
             rename_workspace(&conn, 99, "x"),
+            Err(Error::WorkspaceNotFound)
+        ));
+    }
+
+    #[test]
+    fn update_sets_and_clears_the_icon_and_color() {
+        let conn = open_in_memory().unwrap();
+        let work = create_workspace(&conn, "Trabalho").unwrap();
+        assert_eq!((work.icon.as_deref(), work.color.as_deref()), (None, None));
+
+        update_workspace(&conn, work.id, "Empresa", Some("💼"), Some("green")).unwrap();
+        let saved = list_workspaces(&conn).unwrap().pop().unwrap();
+        assert_eq!(saved.name, "Empresa");
+        assert_eq!(saved.icon.as_deref(), Some("💼"));
+        assert_eq!(saved.color.as_deref(), Some("green"));
+
+        update_workspace(&conn, work.id, "Empresa", Some(""), None).unwrap();
+        let saved = list_workspaces(&conn).unwrap().pop().unwrap();
+        assert_eq!((saved.icon, saved.color), (None, None));
+
+        assert!(matches!(
+            update_workspace(&conn, work.id, "x", None, Some("#ff0000")),
+            Err(Error::InvalidColor)
+        ));
+        assert!(matches!(
+            update_workspace(&conn, 99, "x", None, None),
             Err(Error::WorkspaceNotFound)
         ));
     }

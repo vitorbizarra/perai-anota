@@ -44,8 +44,15 @@ pub async fn create_workspace(db: State<'_, Db>, name: String) -> Result<Workspa
 }
 
 #[tauri::command]
-pub async fn rename_workspace(db: State<'_, Db>, id: i64, name: String) -> Result<(), String> {
-    workspaces::rename_workspace(&*db.lock()?, id, &name).map_err(to_message)
+pub async fn update_workspace(
+    db: State<'_, Db>,
+    id: i64,
+    name: String,
+    icon: Option<String>,
+    color: Option<String>,
+) -> Result<(), String> {
+    workspaces::update_workspace(&*db.lock()?, id, &name, icon.as_deref(), color.as_deref())
+        .map_err(to_message)
 }
 
 #[tauri::command]
