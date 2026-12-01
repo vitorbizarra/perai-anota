@@ -1,0 +1,630 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+
+import {
+  createPage,
+  getPage,
+  listPages,
+  movePage,
+  movePageTo,
+  renamePage,
+  setPageIcon,
+  type Page,
+  type PageSummary,
+} from "./api/pages";
+import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
+import { restorePage, trashPage } from "./api/trash";
+import {
+  createWorkspace,
+  deleteWorkspace,
+  listWorkspaces,
+  updateWorkspace,
+  type Workspace,
+} from "./api/workspaces";
+import { autosaver } from "./editor/autosave";
+import { PageEditor } from "./editor/PageEditor";
+import { EmptyState } from "./editor/EmptyState";
+import { PageMenu } from "./editor/PageMenu";
+import { pageToMarkdown } from "./export/markdown";
+import { format, t, useLanguage, type MessageKey } from "./i18n";
+import { translateError } from "./i18n/errors";
+import { SearchDialog } from "./search/SearchDialog";
+import { SettingsDialog } from "./settings/SettingsDialog";
+import { DownloadIcon, FileTextIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
+import { TrashDialog } from "./trash/TrashDialog";
+import { MoveToDialog } from "./sidebar/MoveToDialog";
+import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
+import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
+import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
+import { dataVersion } from "./api/app";
+import { printWithTitle } from "./print";
+import { useTheme } from "./theme";
+import { useConfirm } from "./ui/confirm";
+import { Toast, type Notice } from "./ui/Toast";
+import "./App.css";
+
+/** How often to check for edits made outside the app (e.g. by the MCP server). */
+const EXTERNAL_CHANGES_POLL_MS = 1500;
+const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
+const WORKSPACE_KEY = "perai-anota.workspace";
+
+function App() {
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [workspaceId, setWorkspaceId] = useState<number | null>(null);
+  const [pages, setPages] = useState<PageSummary[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
+  const [openPage, setOpenPage] = useState<Page | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
+  /** Page being moved with the "move to" picker. */
+  const [moveTargetId, setMoveTargetId] = useState<number | null>(null);
+  const theme = useTheme();
+  const confirm = useConfirm();
+  // Re-render the whole app when the UI language changes.
+  const language = useLanguage();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
+  );
+
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
+  }, [sidebarCollapsed]);
+
+  const showError = useCallback((err: unknown) => {
+    console.error(err);
+    setNotice({ kind: "error", text: translateError(err) });
+  }, []);
+
+  // Load workspaces and reopen the last used one (or the first).
+  useEffect(() => {
+    listWorkspaces()
+      .then((found) => {
+        setWorkspaces(found);
+        const stored = Number(localStorage.getItem(WORKSPACE_KEY));
+        setWorkspaceId(found.some((w) => w.id === stored) ? stored : (found[0]?.id ?? null));
+      })
+      .catch(showError);
+  }, [showError]);
+
+  useEffect(() => {
+    if (workspaceId !== null) localStorage.setItem(WORKSPACE_KEY, String(workspaceId));
+  }, [workspaceId]);
+
+  const reloadPages = useCallback(() => {
+    if (workspaceId === null) return;
+    listPages(workspaceId).then(setPages).catch(showError);
+  }, [workspaceId, showError]);
+
+  useEffect(reloadPages, [reloadPages]);
+
+  // Follow edits made by another process, such as an AI assistant through the
+  // MCP server: refresh the tree, and the open page unless it has unsaved edits.
+  const [editorRevision, setEditorRevision] = useState(0);
+  const openPageRef = useRef(openPage);
+  openPageRef.current = openPage;
+  useEffect(() => {
+    let lastVersion: number | null = null;
+    const timer = setInterval(() => {
+      dataVersion()
+        .then(async (version) => {
+          const changed = lastVersion !== null && version !== lastVersion;
+          lastVersion = version;
+          if (!changed) return;
+          reloadPages();
+          listWorkspaces().then(setWorkspaces).catch(showError);
+          const current = openPageRef.current;
+          if (!current || autosaver.hasPending(current.id)) return;
+          const fresh = await getPage(current.id);
+          if (fresh.deletedAt !== null) {
+            setSelectedId(null);
+            return;
+          }
+          // Our own saves also change the page; only remount the editor when the
+          // stored content differs from what this app last wrote or loaded.
+          const known = autosaver.lastWrittenContent(current.id) ?? current.content;
+          if (fresh.content !== known) {
+            autosaver.rememberContent(fresh.id, fresh.content);
+            setOpenPage(fresh);
+            setEditorRevision((revision) => revision + 1);
+          }
+        })
+        .catch(() => {
+          // The page may have been deleted meanwhile; the next tick retries.
+        });
+    }, EXTERNAL_CHANGES_POLL_MS);
+    return () => clearInterval(timer);
+  }, [reloadPages, showError]);
+
+  useEffect(
+    () =>
+      autosaver.onError((err) => {
+        console.error(err);
+        setNotice({ kind: "error", text: t("errorSaveFailed") });
+      }),
+    [],
+  );
+
+  // Ctrl/Cmd+K toggles search. Capture phase, so the editor never sees it.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchOpen((open) => !open);
+      } else if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key === "\\") {
+        event.preventDefault();
+        event.stopPropagation();
+        setSidebarCollapsed((collapsed) => !collapsed);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, []);
+
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const closeTrash = useCallback(() => setTrashOpen(false), []);
+  const closeMoveTo = useCallback(() => setMoveTargetId(null), []);
+  const dismissNotice = useCallback(() => setNotice(null), []);
+
+  // Write pending edits before the window closes.
+  useEffect(() => {
+    const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
+      const saved = await autosaver.flushAll();
+      if (
+        !saved &&
+        !(await confirm({
+          title: t("confirmCloseTitle"),
+          description: t("confirmCloseUnsaved"),
+          confirmLabel: t("closeAnyway"),
+          tone: "danger",
+        }))
+      ) {
+        event.preventDefault();
+      }
+    });
+    return () => {
+      void unlisten.then((stop) => stop());
+    };
+  }, [confirm]);
+
+  // Load the selected page only after its pending edits are written, so quickly
+  // leaving and returning to a page never shows stale content. Also reloads on a
+  // language change, which recreates the editor with the new BlockNote locale.
+  useEffect(() => {
+    setOpenPage(null);
+    if (selectedId === null) return;
+    let cancelled = false;
+    (async () => {
+      await autosaver.flush(selectedId);
+      const page = await getPage(selectedId);
+      if (!cancelled) setOpenPage(page);
+    })().catch((err: unknown) => {
+      if (!cancelled) showError(err);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId, language, showError]);
+
+  const handleCreatePage = async (parentId: ParentId) => {
+    if (workspaceId === null) return;
+    try {
+      const { id, title, icon, position } = await createPage(workspaceId, parentId, "");
+      setPages((current) => [...current, { id, parentId, title, icon, position }]);
+      setSelectedId(id);
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleRenamePage = async (id: number, title: string) => {
+    setPages((current) => current.map((p) => (p.id === id ? { ...p, title } : p)));
+    // The open page saves its title through the editor's autosave.
+    if (id === openPage?.id) return;
+    try {
+      await autosaver.flush(id);
+      await renamePage(id, title);
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    }
+  };
+
+  const handleMovePage = async (id: number, parentId: ParentId, position: number) => {
+    setPages((current) => current.map((p) => (p.id === id ? { ...p, parentId, position } : p)));
+    try {
+      await movePage(id, parentId, position);
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    }
+  };
+
+  const handleRestorePage = useCallback(
+    async (id: number) => {
+      try {
+        await restorePage(id);
+        reloadPages();
+        setNotice({ kind: "info", text: t("pageRestored") });
+      } catch (err) {
+        showError(err);
+      }
+    },
+    [reloadPages, showError],
+  );
+
+  /** Moves a page and its subpages to the trash, offering to undo. */
+  const handleTrashPage = async (id: number) => {
+    const page = pages.find((p) => p.id === id);
+    if (!page) return;
+    const removed = new Set(collectSubtreeIds(buildChildrenMap(pages), id));
+    const title = page.title || t("untitledPage");
+    const subpages = removed.size - 1;
+    const confirmed = await confirm({
+      title: t("confirmTrashTitle"),
+      description:
+        subpages === 0
+          ? format("confirmTrash", { title })
+          : format(subpages === 1 ? "confirmTrashWithSubpage" : "confirmTrashWithSubpages", {
+              title,
+              count: String(subpages),
+            }),
+      confirmLabel: t("moveToTrash"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    // Trashed pages keep their content, so write pending edits before trashing.
+    await Promise.all([...removed].map((removedId) => autosaver.flush(removedId)));
+    if (selectedId !== null && removed.has(selectedId)) setSelectedId(null);
+    try {
+      await trashPage(id);
+      setPages((current) => current.filter((p) => !removed.has(p.id)));
+      setNotice({
+        kind: "info",
+        text: format("pageTrashed", { title: page.title || t("untitledPage") }),
+        action: { label: t("undo"), onAction: () => void handleRestorePage(id) },
+      });
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    }
+  };
+
+  /** Moves a page with its subpages under another page or workspace root. */
+  const handleMovePageTo = async (id: number, targetWorkspaceId: number, parentId: ParentId) => {
+    const page = pages.find((p) => p.id === id);
+    if (!page || workspaceId === null) return;
+    const moved = new Set(collectSubtreeIds(buildChildrenMap(pages), id));
+    await Promise.all([...moved].map((movedId) => autosaver.flush(movedId)));
+    const title = page.title || t("untitledPage");
+    try {
+      await movePageTo(id, targetWorkspaceId, parentId);
+      if (targetWorkspaceId === workspaceId) {
+        reloadPages();
+        setNotice({ kind: "info", text: format("pageMoved", { title }) });
+        return;
+      }
+      // The page left this workspace: drop it from the tree and offer to follow it.
+      if (selectedId !== null && moved.has(selectedId)) setSelectedId(null);
+      setPages((current) => current.filter((p) => !moved.has(p.id)));
+      const target = workspaces.find((w) => w.id === targetWorkspaceId);
+      setNotice({
+        kind: "info",
+        text: format("pageMovedToWorkspace", { title, workspace: workspaceLabel(target) }),
+        action: {
+          label: t("goToPage"),
+          onAction: () => {
+            void switchWorkspace(targetWorkspaceId).then(() => setSelectedId(id));
+          },
+        },
+      });
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    }
+  };
+
+  /** Saves pending edits, closes the open page and shows another workspace. */
+  const switchWorkspace = async (id: number) => {
+    if (id === workspaceId) return;
+    await autosaver.flushAll();
+    setSelectedId(null);
+    setPages([]);
+    setWorkspaceId(id);
+  };
+
+  const handleCreateWorkspace = async (fields: WorkspaceFields) => {
+    try {
+      const created = await createWorkspace(fields.name);
+      const workspace = { ...created, icon: fields.icon, color: fields.color };
+      if (fields.icon || fields.color) await updateWorkspace(created.id, fields);
+      setWorkspaces((current) => [...current, workspace]);
+      await switchWorkspace(workspace.id);
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleUpdateWorkspace = async (id: number, fields: WorkspaceFields) => {
+    const previous = workspaces;
+    setWorkspaces((current) => current.map((w) => (w.id === id ? { ...w, ...fields } : w)));
+    try {
+      await updateWorkspace(id, fields);
+    } catch (err) {
+      setWorkspaces(previous);
+      showError(err);
+    }
+  };
+
+  const handleDeleteWorkspace = async (id: number) => {
+    const workspace = workspaces.find((w) => w.id === id);
+    const remaining = workspaces.filter((w) => w.id !== id);
+    if (!workspace || remaining.length === 0) return;
+    const confirmed = await confirm({
+      title: t("confirmDeleteWorkspaceTitle"),
+      description: format("confirmDeleteWorkspace", { name: workspaceLabel(workspace) }),
+      confirmLabel: t("deleteWorkspace"),
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    if (id === workspaceId) {
+      // Drop pending edits of pages that are about to disappear.
+      for (const page of pages) autosaver.discard(page.id);
+      setSelectedId(null);
+      setPages([]);
+      setWorkspaceId(remaining[0].id);
+    }
+    try {
+      await deleteWorkspace(id);
+      setWorkspaces(remaining);
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  /** Runs an export or backup, one at a time, reporting where it was saved. */
+  const runFileTask = async (task: () => Promise<string | null>, successKey: MessageKey) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const path = await task();
+      if (path) setNotice({ kind: "info", text: format(successKey, { path }) });
+    } catch (err) {
+      showError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportPage = () =>
+    runFileTask(async () => {
+      if (selectedId === null) return null;
+      await autosaver.flush(selectedId);
+      const page = await getPage(selectedId);
+      return exportPageMarkdown(
+        t("exportPageDialogTitle"),
+        page.title,
+        t("untitledPage"),
+        pageToMarkdown(page.title, page.content, page.icon),
+      );
+    }, "exportPageDone");
+
+  /**
+   * Prints the open page, so it can be saved as PDF from the system dialog.
+   * The print stylesheet in App.css hides everything but the page.
+   */
+  const handleExportPdf = async () => {
+    if (!openPage) return;
+    await autosaver.flush(openPage.id);
+    const page = pages.find((p) => p.id === openPage.id);
+    try {
+      await printWithTitle(page?.title || t("untitledPage"));
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleExportAll = () =>
+    runFileTask(async () => {
+      await autosaver.flushAll();
+      // Siblings in position order; Rust keeps this order inside each folder.
+      const ordered = [...buildChildrenMap(pages).values()].flat();
+      const full = await Promise.all(ordered.map((p) => getPage(p.id)));
+      return exportAllMarkdown(
+        t("exportAllDialogTitle"),
+        t("untitledPage"),
+        full.map((page) => ({
+          id: page.id,
+          parentId: page.parentId,
+          title: page.title,
+          markdown: pageToMarkdown(page.title, page.content, page.icon),
+        })),
+      );
+    }, "exportAllDone");
+
+  const handleBackup = () =>
+    runFileTask(async () => {
+      await autosaver.flushAll();
+      return backupDatabase(t("backupDialogTitle"));
+    }, "backupDone");
+
+  const handleIconChange = useCallback(
+    async (id: number, icon: string | null) => {
+      setPages((current) => current.map((p) => (p.id === id ? { ...p, icon } : p)));
+      try {
+        await setPageIcon(id, icon);
+      } catch (err) {
+        showError(err);
+        reloadPages();
+      }
+    },
+    [showError, reloadPages],
+  );
+
+  const handleTitleChange = useCallback((id: number, title: string) => {
+    setPages((current) => current.map((p) => (p.id === id ? { ...p, title } : p)));
+  }, []);
+
+  const movingPage = pages.find((p) => p.id === moveTargetId);
+
+  return (
+    <div className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}>
+      {!sidebarCollapsed && (
+        <Sidebar
+          pages={pages}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onCreate={handleCreatePage}
+          onRename={handleRenamePage}
+          onDelete={handleTrashPage}
+          onMove={handleMovePage}
+          onMoveTo={setMoveTargetId}
+          onSearch={() => setSearchOpen(true)}
+          onCollapse={() => setSidebarCollapsed(true)}
+          header={
+            <WorkspaceSwitcher
+              workspaces={workspaces}
+              currentId={workspaceId}
+              onSwitch={switchWorkspace}
+              onCreate={handleCreateWorkspace}
+              onUpdate={handleUpdateWorkspace}
+              onDelete={handleDeleteWorkspace}
+            />
+          }
+          footer={
+            <div className="sidebar-actions">
+              <button type="button" className="sidebar-trash" onClick={() => setTrashOpen(true)}>
+                <TrashIcon /> {t("trash")}
+              </button>
+              <button type="button" onClick={() => setSettingsOpen(true)}>
+                <GearIcon /> {t("settings")}
+              </button>
+            </div>
+          }
+        />
+      )}
+
+      <main className="content">
+        {sidebarCollapsed && (
+          <button
+            type="button"
+            className="icon-button sidebar-expand"
+            onClick={() => setSidebarCollapsed(false)}
+            aria-label={t("expandSidebar")}
+            title={`${t("expandSidebar")} (${SIDEBAR_SHORTCUT_LABEL})`}
+          >
+            <PanelLeftIcon />
+          </button>
+        )}
+        {openPage && (
+          <div className="page-toolbar">
+            {/* PageEditor renders its undo and redo buttons here. */}
+            <div className="page-history" ref={setHistorySlot} />
+            <PageMenu
+              items={[
+                {
+                  label: "exportPage",
+                  icon: <DownloadIcon />,
+                  onSelect: handleExportPage,
+                  disabled: busy,
+                },
+                {
+                  label: "exportPdf",
+                  icon: <FileTextIcon />,
+                  onSelect: () => void handleExportPdf(),
+                  disabled: busy,
+                },
+                {
+                  label: "moveToTrash",
+                  icon: <TrashIcon />,
+                  danger: true,
+                  onSelect: () => void handleTrashPage(openPage.id),
+                },
+              ]}
+            />
+          </div>
+        )}
+        {openPage ? (
+          <PageEditor
+            // A new revision (an external edit) remounts the editor with the new content.
+            key={`${openPage.id}:${editorRevision}`}
+            page={openPage}
+            title={pages.find((p) => p.id === openPage.id)?.title ?? openPage.title}
+            onTitleChange={handleTitleChange}
+            icon={pages.find((p) => p.id === openPage.id)?.icon ?? openPage.icon}
+            onIconChange={handleIconChange}
+            theme={theme.resolved}
+            historySlot={historySlot}
+          />
+        ) : (
+          selectedId === null ? (
+            <EmptyState
+              workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+              searchShortcut={SEARCH_SHORTCUT_LABEL}
+              onCreatePage={() => void handleCreatePage(null)}
+              onSearch={() => setSearchOpen(true)}
+            />
+          ) : (
+            <div className="empty-state">
+              <p className="settings-description">{t("loadingPage")}</p>
+            </div>
+          )
+        )}
+      </main>
+
+      {notice && <Toast notice={notice} onDismiss={dismissNotice} />}
+
+      {settingsOpen && (
+        <SettingsDialog
+          theme={theme.preference}
+          onThemeChange={theme.setPreference}
+          workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+          canExportAll={pages.length > 0}
+          busy={busy}
+          onExportAll={handleExportAll}
+          onBackup={handleBackup}
+          onClose={closeSettings}
+        />
+      )}
+
+      {movingPage && workspaceId !== null && (
+        <MoveToDialog
+          page={movingPage}
+          currentWorkspaceId={workspaceId}
+          workspaces={workspaces}
+          onMove={(targetWorkspaceId, parentId) =>
+            void handleMovePageTo(movingPage.id, targetWorkspaceId, parentId)
+          }
+          onError={showError}
+          onClose={closeMoveTo}
+        />
+      )}
+
+      {trashOpen && workspaceId !== null && (
+        <TrashDialog
+          workspaceId={workspaceId}
+          workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+          onRestore={handleRestorePage}
+          onError={showError}
+          onClose={closeTrash}
+        />
+      )}
+
+      {searchOpen && workspaceId !== null && (
+        <SearchDialog
+          workspaceId={workspaceId}
+          onSelect={setSelectedId}
+          onClose={closeSearch}
+          onError={showError}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

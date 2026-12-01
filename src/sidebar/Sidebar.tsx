@@ -1,0 +1,475 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+
+import type { PageSummary } from "../api/pages";
+import { t } from "../i18n";
+import { PageGlyph } from "./PageGlyph";
+import { ContextMenu } from "../ui/ContextMenu";
+import {
+  ChevronIcon,
+  DotsIcon,
+  MoveIcon,
+  PanelLeftIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  TrashIcon,
+} from "./icons";
+import {
+  buildChildrenMap,
+  endPosition,
+  isInSubtree,
+  resolveDrop,
+  type ChildrenMap,
+  type DropTarget,
+  type DropZone,
+  type ParentId,
+} from "./tree";
+
+const EXPANDED_STORAGE_KEY = "perai-anota.sidebar.expanded";
+
+function loadExpanded(): Set<number> {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(EXPANDED_STORAGE_KEY) ?? "[]");
+    return new Set(Array.isArray(stored) ? stored.filter((v) => typeof v === "number") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export interface SidebarProps {
+  pages: readonly PageSummary[];
+  selectedId: number | null;
+  onSelect: (id: number) => void;
+  onCreate: (parentId: ParentId) => void;
+  onRename: (id: number, title: string) => void;
+  onDelete: (id: number) => void;
+  onMove: (id: number, parentId: ParentId, position: number) => void;
+  /** Opens the "move to" picker for a page. */
+  onMoveTo: (id: number) => void;
+  onSearch: () => void;
+  onCollapse: () => void;
+  /** Shown at the top of the sidebar, next to the collapse button. */
+  header?: ReactNode;
+  /** Extra controls shown at the bottom of the sidebar. */
+  footer?: ReactNode;
+}
+
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
+export const SEARCH_SHORTCUT_LABEL = IS_MAC ? "⌘K" : "Ctrl+K";
+export const SIDEBAR_SHORTCUT_LABEL = IS_MAC ? "⌘\\" : "Ctrl+\\";
+
+/** Where the dragged page would land; `id: null` means the end of the root level. */
+interface DropHint {
+  id: number | null;
+  zone: DropZone;
+}
+
+function zoneFromPointer(event: DragEvent<HTMLElement>): DropZone {
+  const rect = event.currentTarget.getBoundingClientRect();
+  const ratio = (event.clientY - rect.top) / rect.height;
+  if (ratio < 0.25) return "before";
+  if (ratio > 0.75) return "after";
+  return "inside";
+}
+
+export function Sidebar(props: SidebarProps) {
+  const {
+    pages,
+    selectedId,
+    onSelect,
+    onCreate,
+    onRename,
+    onDelete,
+    onMove,
+    onMoveTo,
+    onSearch,
+    onCollapse,
+    header,
+    footer,
+  } = props;
+  const children = useMemo(() => buildChildrenMap(pages), [pages]);
+  const pagesById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
+  const [draggedId, setDraggedId] = useState<number | null>(null);
+  const [dropHint, setDropHint] = useState<DropHint | null>(null);
+  const [expanded, setExpanded] = useState(loadExpanded);
+  const [renamingId, setRenamingId] = useState<number | null>(null);
+  /** Page whose "⋯" menu is open, and where to show it. */
+  const [rowMenu, setRowMenu] = useState<{ pageId: number; x: number; y: number } | null>(null);
+  const closeRowMenu = useCallback(() => setRowMenu(null), []);
+
+  useEffect(() => {
+    localStorage.setItem(EXPANDED_STORAGE_KEY, JSON.stringify([...expanded]));
+  }, [expanded]);
+
+  // Expand the ancestors of a newly selected page (e.g. opened from search) so it
+  // is visible. Runs on selection only, so collapsing a branch later sticks.
+  const pagesByIdRef = useRef(pagesById);
+  pagesByIdRef.current = pagesById;
+  useEffect(() => {
+    if (selectedId === null) return;
+    const byId = pagesByIdRef.current;
+    const ancestors: number[] = [];
+    let parentId = byId.get(selectedId)?.parentId ?? null;
+    while (parentId !== null && !ancestors.includes(parentId)) {
+      ancestors.push(parentId);
+      parentId = byId.get(parentId)?.parentId ?? null;
+    }
+    if (ancestors.length === 0) return;
+    setExpanded((current) => {
+      if (ancestors.every((id) => current.has(id))) return current;
+      return new Set([...current, ...ancestors]);
+    });
+  }, [selectedId]);
+
+  // Keep the selected row in view. Wait a frame so expanded ancestors have rendered.
+  useEffect(() => {
+    if (selectedId === null) return;
+    const frame = requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-page-id="${selectedId}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedId]);
+
+  const setExpandedFor = (id: number, value: boolean) => {
+    setExpanded((current) => {
+      if (current.has(id) === value) return current;
+      const next = new Set(current);
+      if (value) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const handleCreateChild = (parentId: number) => {
+    setExpandedFor(parentId, true);
+    onCreate(parentId);
+  };
+
+  const handleRenameCommit = (id: number, title: string) => {
+    setRenamingId(null);
+    const page = pages.find((p) => p.id === id);
+    if (page && page.title !== title) onRename(id, title);
+  };
+
+  const endDrag = () => {
+    setDraggedId(null);
+    setDropHint(null);
+  };
+
+  const commitMove = (id: number, target: DropTarget) => {
+    const page = pagesById.get(id);
+    if (!page || (page.parentId === target.parentId && page.position === target.position)) return;
+    onMove(id, target.parentId, target.position);
+  };
+
+  const canDropOn = (targetId: number) =>
+    draggedId !== null && !isInSubtree(pagesById, draggedId, targetId);
+
+  const handleRowDragOver = (event: DragEvent<HTMLElement>, page: PageSummary) => {
+    if (!canDropOn(page.id)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "move";
+    const zone = zoneFromPointer(event);
+    if (dropHint?.id !== page.id || dropHint.zone !== zone) setDropHint({ id: page.id, zone });
+  };
+
+  const handleRowDrop = (event: DragEvent<HTMLElement>, page: PageSummary) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (draggedId !== null && canDropOn(page.id)) {
+      const zone = zoneFromPointer(event);
+      if (zone === "inside") setExpandedFor(page.id, true);
+      commitMove(draggedId, resolveDrop(children, draggedId, page, zone));
+    }
+    endDrag();
+  };
+
+  // Dropping on empty space below the tree moves the page to the end of the root level.
+  const handleTreeDragOver = (event: DragEvent<HTMLElement>) => {
+    if (draggedId === null) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (dropHint?.id !== null) setDropHint({ id: null, zone: "after" });
+  };
+
+  const handleTreeDrop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    if (draggedId !== null) {
+      commitMove(draggedId, { parentId: null, position: endPosition(children, null, draggedId) });
+    }
+    endDrag();
+  };
+
+  const renderLevel = (parentId: ParentId, depth: number) =>
+    (children.get(parentId) ?? []).map((page) => (
+      <TreeItem
+        key={page.id}
+        page={page}
+        depth={depth}
+        childrenMap={children}
+        isExpanded={expanded.has(page.id)}
+        isSelected={page.id === selectedId}
+        isRenaming={page.id === renamingId}
+        onToggle={() => setExpandedFor(page.id, !expanded.has(page.id))}
+        onSelect={() => onSelect(page.id)}
+        onCreateChild={() => handleCreateChild(page.id)}
+        onStartRename={() => setRenamingId(page.id)}
+        onRenameCommit={(title) => handleRenameCommit(page.id, title)}
+        onRenameCancel={() => setRenamingId(null)}
+        onDelete={() => onDelete(page.id)}
+        isMenuOpen={rowMenu?.pageId === page.id}
+        onOpenMenu={(x, y) => setRowMenu({ pageId: page.id, x, y })}
+        dropZone={dropHint?.id === page.id ? dropHint.zone : null}
+        isDragging={page.id === draggedId}
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", String(page.id));
+          setDraggedId(page.id);
+        }}
+        onDragOver={(event) => handleRowDragOver(event, page)}
+        onDrop={(event) => handleRowDrop(event, page)}
+        onDragEnd={endDrag}
+        renderChildren={() => renderLevel(page.id, depth + 1)}
+      />
+    ));
+
+  return (
+    <aside className="sidebar">
+      <div className="sidebar-top">
+        <div className="sidebar-top-main">{header}</div>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onCollapse}
+          aria-label={t("collapseSidebar")}
+          title={`${t("collapseSidebar")} (${SIDEBAR_SHORTCUT_LABEL})`}
+        >
+          <PanelLeftIcon />
+        </button>
+      </div>
+      <button type="button" className="sidebar-search" onClick={onSearch}>
+        <SearchIcon />
+        <span className="sidebar-search-label">{t("search")}</span>
+        <kbd>{SEARCH_SHORTCUT_LABEL}</kbd>
+      </button>
+      <div className="sidebar-header">
+        <span className="sidebar-heading">{t("pagesHeading")}</span>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={() => onCreate(null)}
+          aria-label={t("newPage")}
+          title={t("newPage")}
+        >
+          <PlusIcon />
+        </button>
+      </div>
+      <ul
+        className={dropHint?.id === null ? "page-tree drop-root" : "page-tree"}
+        role="tree"
+        onDragOver={handleTreeDragOver}
+        onDrop={handleTreeDrop}
+      >
+        {renderLevel(null, 0)}
+      </ul>
+      {rowMenu && (
+        <ContextMenu
+          x={rowMenu.x}
+          y={rowMenu.y}
+          onClose={closeRowMenu}
+          entries={[
+            {
+              label: t("addSubpage"),
+              icon: <PlusIcon />,
+              onSelect: () => handleCreateChild(rowMenu.pageId),
+            },
+            {
+              label: t("rename"),
+              icon: <PencilIcon />,
+              onSelect: () => setRenamingId(rowMenu.pageId),
+            },
+            {
+              label: t("moveTo"),
+              icon: <MoveIcon />,
+              onSelect: () => onMoveTo(rowMenu.pageId),
+            },
+            "separator",
+            {
+              label: t("moveToTrash"),
+              icon: <TrashIcon />,
+              danger: true,
+              onSelect: () => onDelete(rowMenu.pageId),
+            },
+          ]}
+        />
+      )}
+      {footer}
+    </aside>
+  );
+}
+
+interface TreeItemProps {
+  page: PageSummary;
+  depth: number;
+  childrenMap: ChildrenMap;
+  isExpanded: boolean;
+  isSelected: boolean;
+  isRenaming: boolean;
+  onToggle: () => void;
+  onSelect: () => void;
+  onCreateChild: () => void;
+  onStartRename: () => void;
+  onRenameCommit: (title: string) => void;
+  onRenameCancel: () => void;
+  onDelete: () => void;
+  isMenuOpen: boolean;
+  /** Opens the row menu at viewport coordinates. */
+  onOpenMenu: (x: number, y: number) => void;
+  dropZone: DropZone | null;
+  isDragging: boolean;
+  onDragStart: (event: DragEvent<HTMLElement>) => void;
+  onDragOver: (event: DragEvent<HTMLElement>) => void;
+  onDrop: (event: DragEvent<HTMLElement>) => void;
+  onDragEnd: () => void;
+  renderChildren: () => ReactNode;
+}
+
+function TreeItem(props: TreeItemProps) {
+  const { page, depth, childrenMap, isExpanded, isSelected, isRenaming } = props;
+  const hasChildren = (childrenMap.get(page.id)?.length ?? 0) > 0;
+  const label = page.title || t("untitledPage");
+  const rowClass = [
+    "tree-row",
+    isSelected && "selected",
+    props.isMenuOpen && "menu-open",
+    props.isDragging && "dragging",
+    props.dropZone && `drop-${props.dropZone}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <li role="treeitem" aria-expanded={hasChildren ? isExpanded : undefined} aria-selected={isSelected}>
+      <div
+        className={rowClass}
+        data-page-id={page.id}
+        style={{ paddingLeft: 4 + depth * 16 }}
+        draggable={!isRenaming}
+        onDragStart={props.onDragStart}
+        onDragOver={props.onDragOver}
+        onDrop={props.onDrop}
+        onDragEnd={props.onDragEnd}
+        onContextMenu={(event) => {
+          if (isRenaming) return;
+          event.preventDefault();
+          props.onOpenMenu(event.clientX, event.clientY);
+        }}
+      >
+        <button
+          type="button"
+          className="tree-toggle"
+          style={{ visibility: hasChildren ? "visible" : "hidden" }}
+          onClick={props.onToggle}
+          aria-label={isExpanded ? t("collapse") : t("expand")}
+        >
+          <ChevronIcon expanded={isExpanded} />
+        </button>
+
+        {isRenaming ? (
+          <RenameInput
+            initialValue={page.title}
+            onCommit={props.onRenameCommit}
+            onCancel={props.onRenameCancel}
+          />
+        ) : (
+          <button
+            type="button"
+            className="tree-label"
+            onClick={props.onSelect}
+            onDoubleClick={props.onStartRename}
+            title={label}
+          >
+            <PageGlyph icon={page.icon} />
+            <span className="tree-label-text">{label}</span>
+          </button>
+        )}
+
+        {!isRenaming && (
+          <span className="tree-actions">
+            <button type="button" onClick={props.onCreateChild} aria-label={t("addSubpage")} title={t("addSubpage")}>
+              <PlusIcon />
+            </button>
+            <button
+              type="button"
+              aria-label={t("pageActions")}
+              title={t("pageActions")}
+              aria-haspopup="menu"
+              aria-expanded={props.isMenuOpen}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                props.onOpenMenu(rect.left, rect.bottom + 4);
+              }}
+            >
+              <DotsIcon />
+            </button>
+          </span>
+        )}
+      </div>
+
+      {hasChildren && isExpanded && <ul role="group">{props.renderChildren()}</ul>}
+    </li>
+  );
+}
+
+interface RenameInputProps {
+  initialValue: string;
+  onCommit: (value: string) => void;
+  onCancel: () => void;
+}
+
+function RenameInput({ initialValue, onCommit, onCancel }: RenameInputProps) {
+  const [value, setValue] = useState(initialValue);
+  // Enter or Escape unmounts the input, which also fires blur: handle only the first.
+  const doneRef = useRef(false);
+  const finish = (action: () => void) => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    action();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      finish(() => onCommit(value));
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      finish(onCancel);
+    }
+  };
+
+  return (
+    <input
+      className="input tree-rename"
+      value={value}
+      placeholder={t("untitledPage")}
+      aria-label={t("rename")}
+      autoFocus
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setValue(event.target.value)}
+      onKeyDown={handleKeyDown}
+      onBlur={() => finish(() => onCommit(value))}
+    />
+  );
+}

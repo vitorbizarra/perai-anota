@@ -1,0 +1,92 @@
+import { invoke } from "@tauri-apps/api/core";
+
+/** Mirrors `db::pages::PageSummary` in Rust. */
+export interface PageSummary {
+  id: number;
+  parentId: number | null;
+  title: string;
+  icon: string | null;
+  position: number;
+}
+
+/** Mirrors `db::pages::Page` in Rust. `content` is the BlockNote document as JSON. */
+export interface Page extends PageSummary {
+  workspaceId: number;
+  content: string;
+  archived: boolean;
+  createdAt: number;
+  updatedAt: number;
+  /** When the page was moved to the trash; null for active pages. */
+  deletedAt: number | null;
+}
+
+/** Mirrors `db::search::SearchResult` in Rust. */
+export interface SearchResult {
+  id: number;
+  title: string;
+  icon: string | null;
+  /** Matched terms are wrapped in MATCH_START / MATCH_END. */
+  snippet: string;
+}
+
+export const MATCH_START = "\u{E000}";
+export const MATCH_END = "\u{E001}";
+
+export function listPages(workspaceId: number): Promise<PageSummary[]> {
+  return invoke("list_pages", { workspaceId });
+}
+
+export function getPage(id: number): Promise<Page> {
+  return invoke("get_page", { id });
+}
+
+export function createPage(
+  workspaceId: number,
+  parentId: number | null,
+  title: string,
+): Promise<Page> {
+  return invoke("create_page", { workspaceId, parentId, title });
+}
+
+export function savePage(
+  id: number,
+  title: string,
+  content: string,
+  plainText: string,
+): Promise<void> {
+  return invoke("save_page", { id, title, content, plainText });
+}
+
+export function renamePage(id: number, title: string): Promise<void> {
+  return invoke("rename_page", { id, title });
+}
+
+/** Sets the page icon (an emoji), or removes it with null. */
+export function setPageIcon(id: number, icon: string | null): Promise<void> {
+  return invoke("set_page_icon", { id, icon });
+}
+
+export function movePage(
+  id: number,
+  newParentId: number | null,
+  newPosition: number,
+): Promise<void> {
+  return invoke("move_page", { id, newParentId, newPosition });
+}
+
+/** Moves a page with its subpages to the end of a parent (or the root) in any workspace. */
+export function movePageTo(
+  id: number,
+  workspaceId: number,
+  parentId: number | null,
+): Promise<void> {
+  return invoke("move_page_to", { id, workspaceId, parentId });
+}
+
+export function deletePage(id: number): Promise<void> {
+  return invoke("delete_page", { id });
+}
+
+export function searchPages(workspaceId: number, query: string): Promise<SearchResult[]> {
+  return invoke("search_pages", { workspaceId, query });
+}

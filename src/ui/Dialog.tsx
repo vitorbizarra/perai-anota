@@ -1,0 +1,63 @@
+import { useEffect, type ReactNode } from "react";
+
+import { t } from "../i18n";
+import { CloseIcon } from "../sidebar/icons";
+
+interface DialogProps {
+  title: string;
+  description?: ReactNode;
+  /** Icon shown in a tile next to the title. */
+  icon?: ReactNode;
+  tone?: "default" | "danger";
+  children?: ReactNode;
+  /** Buttons, right-aligned at the bottom. */
+  footer?: ReactNode;
+  onClose: () => void;
+}
+
+/** A centered modal in the style of the settings dialog. Escape closes it. */
+export function Dialog({ title, description, icon, tone = "default", children, footer, onClose }: DialogProps) {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [onClose]);
+
+  return (
+    <div className="modal-backdrop centered" onMouseDown={onClose}>
+      <div
+        className={`dialog dialog-${tone}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header className="dialog-header">
+          {icon && <span className="icon-tile">{icon}</span>}
+          <h2>{title}</h2>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            aria-label={t("dismiss")}
+            title={t("dismiss")}
+          >
+            <CloseIcon />
+          </button>
+        </header>
+        {(description || children) && (
+          <div className="dialog-body">
+            {description && <p className="settings-description">{description}</p>}
+            {children}
+          </div>
+        )}
+        {footer && <footer className="dialog-footer">{footer}</footer>}
+      </div>
+    </div>
+  );
+}
