@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import type { BlockNoteEditor, PartialBlock } from "@blocknote/core";
+import { filterSuggestionItems, type BlockNoteEditor, type PartialBlock } from "@blocknote/core";
 import { en as blockNoteEn, pt as blockNotePt } from "@blocknote/core/locales";
-import { useCreateBlockNote } from "@blocknote/react";
+import {
+  getDefaultReactSlashMenuItems,
+  SuggestionMenuController,
+  useCreateBlockNote,
+  type DefaultReactSuggestionItem,
+} from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
@@ -10,10 +15,11 @@ import "@blocknote/mantine/style.css";
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
-import { RedoIcon, UndoIcon } from "../sidebar/icons";
+import { PageIcon, RedoIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
-import { editorSchema, syntaxHighlighter } from "./codeBlocks";
+import { editorSchema, syntaxHighlighter } from "./schema";
 import { EmojiPicker } from "./EmojiPicker";
+import { withCurrentLinkTitles } from "./pageLinks";
 
 interface PageEditorProps {
   /** Mount with `key={page.id}`: the editor reads `page.content` only once. */
@@ -27,6 +33,10 @@ interface PageEditorProps {
   theme: "light" | "dark";
   /** Element in the page toolbar where the undo and redo buttons are shown. */
   historySlot: HTMLElement | null;
+  /** Creates an empty subpage of this page and resolves to its id. */
+  onCreateSubpage: () => Promise<number | null>;
+  /** Opens another page, such as a subpage just created from the slash menu. */
+  onOpenPage: (id: number) => void;
 }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -55,6 +65,7 @@ function parseContent(content: string): PartialBlock[] | undefined {
 
 export function PageEditor(props: PageEditorProps) {
   const { page, title, onTitleChange, icon, onIconChange, theme, historySlot } = props;
+  const { onCreateSubpage, onOpenPage } = props;
   const [pickerOpen, setPickerOpen] = useState(false);
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   // Stored files this page used while open, so the ones removed from it can be
@@ -84,7 +95,10 @@ export function PageEditor(props: PageEditorProps) {
 
   const scheduleSave = () => {
     editedRef.current = true;
-    autosaver.schedule(page.id, { title: titleRef.current, blocks: editor.document });
+    autosaver.schedule(page.id, {
+      title: titleRef.current,
+      blocks: withCurrentLinkTitles(editor.document),
+    });
   };
 
   // Whether the undo and redo buttons are enabled; history only changes along
@@ -110,6 +124,31 @@ export function PageEditor(props: PageEditorProps) {
   const handleRedo = () => {
     editor.redo();
     editor.focus();
+  };
+
+  /** "/página": creates a subpage, links to it where the cursor is and opens it. */
+  const createSubpageItem: DefaultReactSuggestionItem = {
+    title: t("slashPageTitle"),
+    subtext: t("slashPageSubtext"),
+    aliases: t("slashPageAliases").split(","),
+    group: editor.dictionary.slash_menu.paragraph.group,
+    icon: <PageIcon />,
+    onItemClick: () => {
+      void onCreateSubpage().then((id) => {
+        if (id === null) return;
+        editor.insertInlineContent([{ type: "pageLink", props: { pageId: id, title: "" } }, " "]);
+        onOpenPage(id);
+      });
+    },
+  };
+
+  const getSlashMenuItems = async (query: string) => {
+    const items = getDefaultReactSlashMenuItems(editor);
+    // Right after "Paragraph", inside the same group.
+    const paragraph = editor.dictionary.slash_menu.paragraph.title;
+    const index = items.findIndex((item) => item.title === paragraph) + 1;
+    items.splice(index, 0, createSubpageItem);
+    return filterSuggestionItems(items, query);
   };
 
   const handleTitleChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -204,7 +243,9 @@ export function PageEditor(props: PageEditorProps) {
         onKeyDown={handleTitleKeyDown}
         aria-label={t("titlePlaceholder")}
       />
-      <BlockNoteView editor={editor} theme={theme} onChange={handleEditorChange} />
+      <BlockNoteView editor={editor} theme={theme} onChange={handleEditorChange} slashMenu={false}>
+        <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
+      </BlockNoteView>
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { autosaver } from "./editor/autosave";
 import { PageEditor } from "./editor/PageEditor";
 import { EmptyState } from "./editor/EmptyState";
 import { PageMenu } from "./editor/PageMenu";
+import { setLinkedPages, setOpenPageHandler } from "./editor/pageLinks";
 import { pageToMarkdown } from "./export/markdown";
 import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
@@ -102,6 +103,10 @@ function App() {
   }, [workspaceId, showError]);
 
   useEffect(reloadPages, [reloadPages]);
+
+  // Links to other pages show their current title and open them when clicked.
+  useEffect(() => setLinkedPages(pages), [pages]);
+  useEffect(() => setOpenPageHandler(setSelectedId), []);
 
   // Follow edits made by another process, such as an AI assistant through the
   // MCP server: refresh the tree, and the open page unless it has unsaved edits.
@@ -213,15 +218,22 @@ function App() {
     };
   }, [selectedId, language, showError]);
 
-  const handleCreatePage = async (parentId: ParentId) => {
-    if (workspaceId === null) return;
+  /** Creates an empty page and resolves to its id, or null when it failed. */
+  const addPage = async (parentId: ParentId): Promise<number | null> => {
+    if (workspaceId === null) return null;
     try {
       const { id, title, icon, position } = await createPage(workspaceId, parentId, "");
       setPages((current) => [...current, { id, parentId, title, icon, position }]);
-      setSelectedId(id);
+      return id;
     } catch (err) {
       showError(err);
+      return null;
     }
+  };
+
+  const handleCreatePage = async (parentId: ParentId) => {
+    const id = await addPage(parentId);
+    if (id !== null) setSelectedId(id);
   };
 
   const handleRenamePage = async (id: number, title: string) => {
@@ -583,6 +595,8 @@ function App() {
             onIconChange={handleIconChange}
             theme={theme.resolved}
             historySlot={historySlot}
+            onCreateSubpage={() => addPage(openPage.id)}
+            onOpenPage={setSelectedId}
           />
         ) : (
           selectedId === null ? (

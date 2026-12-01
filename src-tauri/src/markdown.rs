@@ -8,6 +8,19 @@ use serde_json::{Map, Value, json};
 
 use crate::media;
 
+/// Links to other pages are `pageLink` inline content in BlockNote and
+/// `[title](perai-anota://page/<id>)` in Markdown. Mirrors `src/editor/pageLinks.tsx`.
+const PAGE_LINK_PREFIX: &str = "perai-anota://page/";
+
+/// The id of the page a Markdown link target points to, if it is a page link.
+fn page_link_id(href: &str) -> Option<i64> {
+    href.strip_prefix(PAGE_LINK_PREFIX)?.parse().ok()
+}
+
+fn page_link(id: i64, title: String) -> Value {
+    json!({ "type": "pageLink", "props": { "pageId": id, "title": title } })
+}
+
 // --- Markdown -> BlockNote ---------------------------------------------------
 
 #[derive(Default, Clone, Copy)]
@@ -269,9 +282,10 @@ impl Builder {
                         }
                         TagEnd::Link => {
                             if let Some((href, content)) = inline.link.take() {
-                                inline.items.push(
-                                    json!({ "type": "link", "href": href, "content": content }),
-                                );
+                                inline.items.push(match page_link_id(&href) {
+                                    Some(id) => page_link(id, inline_plain_text(&Value::Array(content))),
+                                    None => json!({ "type": "link", "href": href, "content": content }),
+                                });
                             }
                         }
                         TagEnd::Image => {
@@ -482,6 +496,12 @@ fn inline_item_to_markdown(item: &Value) -> String {
         let href = item["href"].as_str().unwrap_or("");
         return format!("[{}]({href})", inline_to_markdown(&item["content"]));
     }
+    if item["type"] == "pageLink" {
+        let title = item["props"]["title"].as_str().unwrap_or("");
+        let title = if title.is_empty() { "Untitled" } else { title };
+        let id = item["props"]["pageId"].as_i64().unwrap_or(0);
+        return format!("[{title}]({PAGE_LINK_PREFIX}{id})");
+    }
     let Some(text) = item["text"].as_str() else {
         // Custom inline content: keep whatever text it has.
         return inline_to_markdown(&item["content"]);
@@ -640,6 +660,43 @@ fn blocks_to_markdown_indented(blocks: &[Value], indent: &str) -> String {
     out
 }
 
+/// Replaces the title copied into each page link with the page's current one,
+/// as `title_of` reports it; links to pages it does not know keep their copy.
+pub fn refresh_page_link_titles(blocks: &mut [Value], title_of: &impl Fn(i64) -> Option<String>) {
+    fn refresh_inline(content: &mut Value, title_of: &impl Fn(i64) -> Option<String>) {
+        match content {
+            Value::Array(items) => {
+                for item in items {
+                    if item["type"] == "pageLink" {
+                        if let Some(title) = item["props"]["pageId"].as_i64().and_then(title_of) {
+                            item["props"]["title"] = Value::String(title);
+                        }
+                    } else {
+                        refresh_inline(&mut item["content"], title_of);
+                    }
+                }
+            }
+            Value::Object(table) if table.get("type") == Some(&json!("tableContent")) => {
+                for row in table.get_mut("rows").and_then(Value::as_array_mut).into_iter().flatten() {
+                    for cell in row["cells"].as_array_mut().into_iter().flatten() {
+                        match cell {
+                            Value::Object(_) => refresh_inline(&mut cell["content"], title_of),
+                            other => refresh_inline(other, title_of),
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    for block in blocks {
+        refresh_inline(&mut block["content"], title_of);
+        if let Some(children) = block["children"].as_array_mut() {
+            refresh_page_link_titles(children, title_of);
+        }
+    }
+}
+
 /// Renders BlockNote blocks as Markdown.
 pub fn blocks_to_markdown(blocks: &[Value]) -> String {
     blocks_to_markdown_indented(blocks, "")
@@ -654,6 +711,10 @@ fn inline_plain_text(content: &Value) -> String {
             .iter()
             .map(|item| match item["text"].as_str() {
                 Some(text) => text.to_string(),
+                // Links to other pages are searchable by the title they show.
+                None if item["type"] == "pageLink" => {
+                    item["props"]["title"].as_str().unwrap_or("").to_string()
+                }
                 None => inline_plain_text(&item["content"]),
             })
             .collect(),
@@ -829,6 +890,34 @@ mod tests {
     fn plain_text_includes_children_and_tables() {
         let blocks = markdown_to_blocks("- Pai\n  - Filho\n\n| a | b |\n| --- | --- |\n| c | d |");
         assert_eq!(plain_text(&blocks), "Pai\nFilho\na b\nc d");
+    }
+
+    #[test]
+    fn page_links_round_trip_through_markdown() {
+        let blocks = markdown_to_blocks("Veja [Livros](perai-anota://page/7) e [site](https://example.com)");
+        let content = &blocks[0]["content"];
+        assert_eq!(content[1]["type"], "pageLink");
+        assert_eq!(content[1]["props"]["pageId"], 7);
+        assert_eq!(content[1]["props"]["title"], "Livros");
+        assert_eq!(content[3]["type"], "link");
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "Veja [Livros](perai-anota://page/7) e [site](https://example.com)"
+        );
+        assert_eq!(plain_text(&blocks), "Veja Livros e site");
+    }
+
+    #[test]
+    fn refreshes_page_link_titles() {
+        let mut blocks =
+            markdown_to_blocks("- [Antigo](perai-anota://page/7)
+  - [Outra](perai-anota://page/8)");
+        refresh_page_link_titles(&mut blocks, &|id| (id == 7).then(|| "Novo".to_string()));
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "- [Novo](perai-anota://page/7)
+  - [Outra](perai-anota://page/8)"
+        );
     }
 
     #[test]

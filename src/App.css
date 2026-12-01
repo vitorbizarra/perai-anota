@@ -514,6 +514,38 @@ body.is-resizing-sidebar {
   padding: 56px 0 120px;
 }
 
+/* A link to another page, inside the text: its icon and current title. */
+.page-link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.page-link:hover {
+  background: var(--bg-hover);
+}
+
+.page-link .page-glyph {
+  align-self: center;
+}
+
+.page-link-title {
+  border-bottom: 1px solid var(--border);
+  font-weight: 500;
+}
+
+.page-link.is-missing {
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.page-link.is-missing .page-link-title {
+  text-decoration: line-through;
+}
+
 /* BlockNote draws code blocks dark in both themes; in the light theme they use
    the light surface and Shiki's light token colors instead. */
 .bn-container[data-color-scheme="light"] .bn-block-content[data-content-type="codeBlock"] {

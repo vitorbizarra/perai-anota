@@ -10,7 +10,7 @@ use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, MATCH_END, MATCH_START};
 use crate::db::trash;
 use crate::db::workspaces::{self, Workspace};
-use crate::markdown::{blocks_to_markdown, markdown_to_blocks, plain_text};
+use crate::markdown::{blocks_to_markdown, markdown_to_blocks, plain_text, refresh_page_link_titles};
 
 /// Shown for a workspace without a name (the default one), as in the app.
 const UNNAMED_WORKSPACE: &str = "My workspace";
@@ -370,7 +370,15 @@ fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
     if !subpages.is_empty() {
         header.push(format!("Subpages: {}", subpages.join(", ")));
     }
-    let body = blocks_to_markdown(&page_blocks(&page));
+    // Page links show the linked page's current title, as in the app.
+    let mut blocks = page_blocks(&page);
+    refresh_page_link_titles(&mut blocks, &|id| {
+        pages::get_page(conn, id)
+            .ok()
+            .filter(|p| p.deleted_at.is_none())
+            .map(|p| page_title(&p.title).to_string())
+    });
+    let body = blocks_to_markdown(&blocks);
     let body = if body.trim().is_empty() {
         "(empty page)".to_string()
     } else {
