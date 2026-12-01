@@ -69,6 +69,11 @@ class Autosaver {
     return this.lastWritten.get(id);
   }
 
+  /** Records content loaded from the database as already known (not an edit). */
+  rememberContent(id: number, content: string): void {
+    this.lastWritten.set(id, content);
+  }
+
   /** Drops pending edits of a page that no longer exists. */
   discard(id: number): void {
     clearTimeout(this.timers.get(id));

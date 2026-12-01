@@ -126,6 +126,7 @@ function App() {
           // stored content differs from what this app last wrote or loaded.
           const known = autosaver.lastWrittenContent(current.id) ?? current.content;
           if (fresh.content !== known) {
+            autosaver.rememberContent(fresh.id, fresh.content);
             setOpenPage(fresh);
             setEditorRevision((revision) => revision + 1);
           }
