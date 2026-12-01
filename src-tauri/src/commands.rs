@@ -12,6 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::db::backup;
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
+use crate::db::trash::{self, TrashedPage};
 use crate::db::workspaces::{self, Workspace};
 use crate::export::{self, ExportPage};
 
@@ -223,4 +224,31 @@ pub async fn app_info(app: AppHandle, db: State<'_, Db>) -> Result<AppInfo, Stri
         version: app.package_info().version.to_string(),
         database_path,
     })
+}
+
+// --- Trash -------------------------------------------------------------------
+
+#[tauri::command]
+pub async fn trash_page(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    trash::trash_page(&mut *db.lock()?, id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn restore_page(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    trash::restore_page(&mut *db.lock()?, id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn list_trash(db: State<'_, Db>, workspace_id: i64) -> Result<Vec<TrashedPage>, String> {
+    trash::list_trash(&*db.lock()?, workspace_id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn delete_from_trash(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    trash::delete_from_trash(&mut *db.lock()?, id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn empty_trash(db: State<'_, Db>, workspace_id: i64) -> Result<usize, String> {
+    trash::empty_trash(&mut *db.lock()?, workspace_id).map_err(to_message)
 }
