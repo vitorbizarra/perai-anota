@@ -1616,3 +1616,77 @@ kbd {
 .settings-group + .settings-group {
   margin-top: 28px;
 }
+
+/* --- Printing (export as PDF) -------------------------------------------- */
+/* Only the open page is printed, always in light colors. */
+
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --bg-sidebar: #f7f7f5;
+    --bg-hover: transparent;
+    --text: #1f1f1f;
+    --text-muted: #6b6b6b;
+    --border: #e5e5e3;
+  }
+
+  html,
+  body {
+    background: #ffffff;
+  }
+
+  .sidebar,
+  .sidebar-expand,
+  .page-toolbar,
+  .toast-region,
+  .modal-backdrop,
+  .add-icon,
+  .emoji-picker,
+  .bn-side-menu,
+  .bn-formatting-toolbar {
+    display: none !important;
+  }
+
+  .app,
+  .app.sidebar-collapsed {
+    display: block;
+    height: auto;
+  }
+
+  .content {
+    overflow: visible;
+  }
+
+  .page-editor {
+    max-width: none;
+    padding: 0;
+  }
+
+  .page-header,
+  .page-title {
+    padding: 0;
+  }
+
+  .page-icon {
+    margin: 0 0 8px;
+    padding: 0;
+    font-size: 48px;
+  }
+
+  .page-editor .bn-editor {
+    padding-inline: 0 !important;
+  }
+
+  /* BlockNote's dark palette, swapped for its light one. */
+  .bn-container[data-color-scheme] {
+    --bn-colors-editor-text: #3f3f3f;
+    --bn-colors-editor-background: #ffffff;
+    --bn-colors-border: #efefef;
+  }
+}

@@ -214,3 +214,12 @@ export function SlidersIcon() {
     </svg>
   );
 }
+
+export function FileTextIcon() {
+  return (
+    <svg {...common}>
+      <path d="M4 2h5.5L12.5 5v9h-8.5z" />
+      <path d="M9.5 2v3h3M6 8.5h4M6 11h4" />
+    </svg>
+  );
+}

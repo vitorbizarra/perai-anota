@@ -55,6 +55,7 @@ export const en: Record<MessageKey, string> = {
 
   exportPage: "Export page as Markdown",
   exportAll: "Export all pages",
+  exportPdf: "Export as PDF",
   pageActions: "Page actions",
   data: "Data",
   backup: "Database backup",
@@ -156,6 +157,7 @@ export const en: Record<MessageKey, string> = {
   errorUnsupportedVersion: "This database was created by a newer version of the app.",
   errorDatabase: "A database error occurred.",
   errorFile: "The file could not be written.",
+  errorPrint: "Could not open printing to create the PDF.",
   errorBackupTarget: "The backup cannot replace the open database itself.",
   errorUnknown: "An unexpected error occurred.",
   errorSaveFailed: "Your changes could not be saved.",

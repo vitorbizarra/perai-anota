@@ -55,6 +55,7 @@ export const ptBR = {
 
   exportPage: "Exportar página em Markdown",
   exportAll: "Exportar todas as páginas",
+  exportPdf: "Exportar como PDF",
   pageActions: "Ações da página",
   data: "Dados",
   backup: "Backup do banco de dados",
@@ -157,6 +158,7 @@ export const ptBR = {
     "Este banco de dados foi criado por uma versão mais nova do app.",
   errorDatabase: "Ocorreu um erro no banco de dados.",
   errorFile: "Não foi possível gravar o arquivo.",
+  errorPrint: "Não foi possível abrir a impressão para gerar o PDF.",
   errorBackupTarget: "O backup não pode substituir o próprio banco de dados aberto.",
   errorUnknown: "Ocorreu um erro inesperado.",
   errorSaveFailed: "Não foi possível salvar as alterações.",

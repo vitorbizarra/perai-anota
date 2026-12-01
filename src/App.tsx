@@ -12,6 +12,7 @@ import {
   type Page,
   type PageSummary,
 } from "./api/pages";
+import { printPage } from "./api/app";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { restorePage, trashPage } from "./api/trash";
 import {
@@ -30,7 +31,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { DownloadIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
+import { DownloadIcon, FileTextIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
@@ -367,6 +368,37 @@ function App() {
       );
     }, "exportPageDone");
 
+  /**
+   * Prints the open page, so it can be saved as PDF from the system dialog.
+   * The print stylesheet in App.css hides everything but the page.
+   */
+  const handleExportPdf = async () => {
+    if (!openPage) return;
+    await autosaver.flush(openPage.id);
+    // No caret or "type /" placeholder in the printed page.
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    // The print dialog suggests the document title as the PDF file name.
+    const previousTitle = document.title;
+    const page = pages.find((p) => p.id === openPage.id);
+    document.title = page?.title || t("untitledPage");
+    const restoreTitle = () => {
+      document.title = previousTitle;
+      window.removeEventListener("afterprint", restoreTitle);
+      window.removeEventListener("pointerdown", restoreTitle);
+      window.removeEventListener("keydown", restoreTitle);
+    };
+    // Not every webview fires afterprint, so also restore on the next interaction.
+    window.addEventListener("afterprint", restoreTitle);
+    window.addEventListener("pointerdown", restoreTitle);
+    window.addEventListener("keydown", restoreTitle);
+    try {
+      await printPage();
+    } catch (err) {
+      restoreTitle();
+      showError(err);
+    }
+  };
+
   const handleExportAll = () =>
     runFileTask(async () => {
       await autosaver.flushAll();
@@ -467,6 +499,12 @@ function App() {
                   label: "exportPage",
                   icon: <DownloadIcon />,
                   onSelect: handleExportPage,
+                  disabled: busy,
+                },
+                {
+                  label: "exportPdf",
+                  icon: <FileTextIcon />,
+                  onSelect: () => void handleExportPdf(),
                   disabled: busy,
                 },
                 {

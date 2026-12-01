@@ -16,6 +16,7 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["invalid backup target", "errorBackupTarget"],
   ["invalid path", "errorFile"],
   ["file error", "errorFile"],
+  ["print error", "errorPrint"],
   ["database lock poisoned", "errorDatabase"],
 ];
 
