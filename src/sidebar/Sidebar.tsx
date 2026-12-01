@@ -217,8 +217,14 @@ export function Sidebar(props: SidebarProps) {
       </button>
       <div className="sidebar-header">
         <span className="sidebar-heading">{t("pagesHeading")}</span>
-        <button type="button" onClick={() => onCreate(null)}>
-          {t("newPage")}
+        <button
+          type="button"
+          className="icon-button"
+          onClick={() => onCreate(null)}
+          aria-label={t("newPage")}
+          title={t("newPage")}
+        >
+          <PlusIcon />
         </button>
       </div>
       <ul
