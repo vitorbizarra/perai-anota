@@ -2,6 +2,7 @@ pub mod backup;
 mod error;
 pub mod pages;
 pub mod search;
+pub mod trash;
 pub mod workspaces;
 
 use std::path::Path;
@@ -15,6 +16,7 @@ pub use error::{Error, Result};
 const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0001_init.sql"),
     include_str!("../../migrations/0002_workspaces.sql"),
+    include_str!("../../migrations/0003_trash.sql"),
 ];
 
 /// Opens (or creates) the database file and brings the schema up to date.

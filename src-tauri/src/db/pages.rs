@@ -29,10 +29,12 @@ pub struct Page {
     pub archived: bool,
     pub created_at: i64,
     pub updated_at: i64,
+    /// When the page was moved to the trash; `None` for active pages.
+    pub deleted_at: Option<i64>,
 }
 
-const PAGE_COLUMNS: &str =
-    "id, workspace_id, parent_id, title, icon, content, position, archived, created_at, updated_at";
+const PAGE_COLUMNS: &str = "id, workspace_id, parent_id, title, icon, content, position, archived, \
+     created_at, updated_at, deleted_at";
 
 fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
     Ok(Page {
@@ -46,7 +48,19 @@ fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
         archived: row.get(7)?,
         created_at: row.get(8)?,
         updated_at: row.get(9)?,
+        deleted_at: row.get(10)?,
     })
+}
+
+/// Workspace of an active (not trashed) page, used to validate parents.
+fn active_page_workspace(conn: &Connection, id: i64) -> Result<Option<i64>> {
+    Ok(conn
+        .query_row(
+            "SELECT workspace_id FROM pages WHERE id = ?1 AND deleted_at IS NULL",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?)
 }
 
 fn page_workspace(conn: &Connection, id: i64) -> Result<Option<i64>> {
@@ -59,12 +73,12 @@ fn page_workspace(conn: &Connection, id: i64) -> Result<Option<i64>> {
         .optional()?)
 }
 
-/// Pages of one workspace, without archived ones.
+/// Pages of one workspace, without archived or trashed ones.
 pub fn list_pages(conn: &Connection, workspace_id: i64) -> Result<Vec<PageSummary>> {
     let mut stmt = conn.prepare(
         "SELECT id, parent_id, title, icon, position
          FROM pages
-         WHERE workspace_id = ?1 AND archived = 0
+         WHERE workspace_id = ?1 AND archived = 0 AND deleted_at IS NULL
          ORDER BY parent_id, position",
     )?;
     let pages = stmt
@@ -92,7 +106,7 @@ pub fn get_page(conn: &Connection, id: i64) -> Result<Page> {
 }
 
 /// Creates a page as the last child of `parent_id` (or of the workspace root
-/// when `None`). The parent must belong to the same workspace.
+/// when `None`). The parent must be an active page of the same workspace.
 pub fn create_page(
     conn: &mut Connection,
     workspace_id: i64,
@@ -104,7 +118,7 @@ pub fn create_page(
         return Err(Error::WorkspaceNotFound);
     }
     if let Some(parent) = parent_id
-        && page_workspace(&tx, parent)? != Some(workspace_id)
+        && active_page_workspace(&tx, parent)? != Some(workspace_id)
     {
         return Err(Error::ParentNotFound);
     }
@@ -206,7 +220,7 @@ pub fn set_page_icon(conn: &Connection, id: i64, icon: Option<&str>) -> Result<(
 
 /// Moves a page under `new_parent_id` (root when `None`) at `new_position`.
 /// Rejects moving a page into itself, into one of its descendants, or under a
-/// page of another workspace.
+/// trashed page or a page of another workspace.
 pub fn move_page(
     conn: &mut Connection,
     id: i64,
@@ -221,7 +235,7 @@ pub fn move_page(
         return Err(Error::PageNotFound);
     };
     if let Some(parent) = new_parent_id {
-        if page_workspace(&tx, parent)? != Some(workspace_id) {
+        if active_page_workspace(&tx, parent)? != Some(workspace_id) {
             return Err(Error::ParentNotFound);
         }
         // Walk up from the new parent; finding `id` means the move would create a cycle.

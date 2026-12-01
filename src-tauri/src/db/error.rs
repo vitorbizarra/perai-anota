@@ -8,6 +8,7 @@ pub enum Error {
     ParentNotFound,
     WorkspaceNotFound,
     LastWorkspace,
+    NotInTrash,
     InvalidMove,
     InvalidContent,
     InvalidIcon,
@@ -26,6 +27,7 @@ impl fmt::Display for Error {
             Error::ParentNotFound => write!(f, "parent page not found"),
             Error::WorkspaceNotFound => write!(f, "workspace not found"),
             Error::LastWorkspace => write!(f, "cannot delete the last workspace"),
+            Error::NotInTrash => write!(f, "page is not in the trash"),
             Error::InvalidMove => {
                 write!(
                     f,

@@ -44,7 +44,7 @@ pub fn to_fts_query(input: &str) -> Option<String> {
 
 /// Full-text search over page titles and bodies, best matches first.
 /// Searches one workspace. Title matches weigh more than body matches.
-/// Archived pages are skipped.
+/// Archived and trashed pages are skipped.
 pub fn search_pages(
     conn: &Connection,
     workspace_id: i64,
@@ -58,7 +58,7 @@ pub fn search_pages(
                 snippet(pages_fts, -1, ?2, ?3, '…', ?4)
          FROM pages_fts
          JOIN pages ON pages.id = pages_fts.rowid
-         WHERE pages_fts MATCH ?1 AND pages.workspace_id = ?6 AND pages.archived = 0
+         WHERE pages_fts MATCH ?1 AND pages.workspace_id = ?6 AND pages.archived = 0 AND pages.deleted_at IS NULL
          ORDER BY bm25(pages_fts, 5.0, 1.0)
          LIMIT ?5",
     )?;
