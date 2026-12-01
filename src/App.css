@@ -1668,6 +1668,14 @@ kbd {
     padding: 0;
   }
 
+  /* Where @page has no margin (see print.ts), the page content provides it,
+     repeated at the top and bottom of every printed sheet. */
+  :root[data-print-margins="padding"] .page-editor {
+    padding: 16mm 14mm;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+
   .page-header,
   .page-title {
     padding: 0;

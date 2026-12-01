@@ -4,10 +4,12 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import App from "./App";
 import { ConfirmProvider } from "./ui/confirm";
 import { getLanguage, t } from "./i18n";
+import { setupPrinting } from "./print";
 import { applyTheme, loadThemePreference } from "./theme";
 
 // Apply the saved theme before the first render to avoid a flash of the wrong one.
 applyTheme(loadThemePreference());
+setupPrinting();
 
 document.documentElement.lang = getLanguage();
 document.title = t("appName");

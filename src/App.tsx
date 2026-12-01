@@ -12,7 +12,6 @@ import {
   type Page,
   type PageSummary,
 } from "./api/pages";
-import { printPage } from "./api/app";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { restorePage, trashPage } from "./api/trash";
 import {
@@ -37,6 +36,7 @@ import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { WorkspaceSwitcher, workspaceLabel } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
+import { printWithTitle } from "./print";
 import { useTheme } from "./theme";
 import { useConfirm } from "./ui/confirm";
 import { Toast, type Notice } from "./ui/Toast";
@@ -375,26 +375,10 @@ function App() {
   const handleExportPdf = async () => {
     if (!openPage) return;
     await autosaver.flush(openPage.id);
-    // No caret or "type /" placeholder in the printed page.
-    (document.activeElement as HTMLElement | null)?.blur?.();
-    // The print dialog suggests the document title as the PDF file name.
-    const previousTitle = document.title;
     const page = pages.find((p) => p.id === openPage.id);
-    document.title = page?.title || t("untitledPage");
-    const restoreTitle = () => {
-      document.title = previousTitle;
-      window.removeEventListener("afterprint", restoreTitle);
-      window.removeEventListener("pointerdown", restoreTitle);
-      window.removeEventListener("keydown", restoreTitle);
-    };
-    // Not every webview fires afterprint, so also restore on the next interaction.
-    window.addEventListener("afterprint", restoreTitle);
-    window.addEventListener("pointerdown", restoreTitle);
-    window.addEventListener("keydown", restoreTitle);
     try {
-      await printPage();
+      await printWithTitle(page?.title || t("untitledPage"));
     } catch (err) {
-      restoreTitle();
       showError(err);
     }
   };
