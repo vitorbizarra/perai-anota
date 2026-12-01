@@ -1,5 +1,6 @@
 mod error;
 pub mod pages;
+pub mod search;
 
 use std::path::Path;
 
