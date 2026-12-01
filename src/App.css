@@ -514,6 +514,26 @@ body.is-resizing-sidebar {
   padding: 56px 0 120px;
 }
 
+/* BlockNote draws code blocks dark in both themes; in the light theme they use
+   the light surface and Shiki's light token colors instead. */
+.bn-container[data-color-scheme="light"] .bn-block-content[data-content-type="codeBlock"] {
+  background-color: var(--bg-sidebar);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+}
+
+.bn-container[data-color-scheme="light"] .bn-block-content[data-content-type="codeBlock"] > pre {
+  --bn-suggestion-surface: var(--bg-sidebar);
+}
+
+.bn-container[data-color-scheme="light"] .bn-block-content[data-content-type="codeBlock"] .shiki {
+  color: var(--bn-suggestion-token-color, var(--shiki-light));
+}
+
+.bn-container[data-color-scheme="light"] .bn-block-content[data-content-type="codeBlock"] > div > select {
+  color: var(--text);
+}
+
 .page-header {
   position: relative;
   min-height: 32px;
@@ -1875,6 +1895,21 @@ kbd {
     --bn-colors-editor-text: #3f3f3f;
     --bn-colors-editor-background: #ffffff;
     --bn-colors-border: #efefef;
+  }
+
+  /* Code blocks print on the light surface, like in the light theme. */
+  .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] {
+    background-color: #f7f7f5;
+    box-shadow: inset 0 0 0 1px #e5e5e3;
+    color: #1f1f1f;
+  }
+
+  .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] .shiki {
+    color: var(--shiki-light);
+  }
+
+  .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] > div > select {
+    display: none;
   }
 }
 

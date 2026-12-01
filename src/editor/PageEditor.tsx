@@ -12,6 +12,7 @@ import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
 import { RedoIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
+import { editorSchema, syntaxHighlighter } from "./codeBlocks";
 import { EmojiPicker } from "./EmojiPicker";
 
 interface PageEditorProps {
@@ -62,6 +63,8 @@ export function PageEditor(props: PageEditorProps) {
   mediaUrlsRef.current ??= new Set(mediaUrlsIn(page.content));
   // The parent remounts the editor when the language changes (see App).
   const editor = useCreateBlockNote({
+    schema: editorSchema,
+    extensions: [syntaxHighlighter],
     dictionary: getLanguage() === "pt-BR" ? blockNotePt : blockNoteEn,
     initialContent,
     // Images, videos, audio and files are copied into the app's media folder.
