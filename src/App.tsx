@@ -6,6 +6,7 @@ import {
   getPage,
   listPages,
   movePage,
+  movePageTo,
   renamePage,
   setPageIcon,
   type Page,
@@ -31,6 +32,7 @@ import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
 import { DownloadIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
+import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { WorkspaceSwitcher, workspaceLabel } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
@@ -53,6 +55,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  /** Page being moved with the "move to" picker. */
+  const [moveTargetId, setMoveTargetId] = useState<number | null>(null);
   const theme = useTheme();
   const confirm = useConfirm();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
@@ -119,6 +123,7 @@ function App() {
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const closeTrash = useCallback(() => setTrashOpen(false), []);
+  const closeMoveTo = useCallback(() => setMoveTargetId(null), []);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
   // Write pending edits before the window closes.
@@ -237,6 +242,40 @@ function App() {
         kind: "info",
         text: format("pageTrashed", { title: page.title || t("untitledPage") }),
         action: { label: t("undo"), onAction: () => void handleRestorePage(id) },
+      });
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    }
+  };
+
+  /** Moves a page with its subpages under another page or workspace root. */
+  const handleMovePageTo = async (id: number, targetWorkspaceId: number, parentId: ParentId) => {
+    const page = pages.find((p) => p.id === id);
+    if (!page || workspaceId === null) return;
+    const moved = new Set(collectSubtreeIds(buildChildrenMap(pages), id));
+    await Promise.all([...moved].map((movedId) => autosaver.flush(movedId)));
+    const title = page.title || t("untitledPage");
+    try {
+      await movePageTo(id, targetWorkspaceId, parentId);
+      if (targetWorkspaceId === workspaceId) {
+        reloadPages();
+        setNotice({ kind: "info", text: format("pageMoved", { title }) });
+        return;
+      }
+      // The page left this workspace: drop it from the tree and offer to follow it.
+      if (selectedId !== null && moved.has(selectedId)) setSelectedId(null);
+      setPages((current) => current.filter((p) => !moved.has(p.id)));
+      const target = workspaces.find((w) => w.id === targetWorkspaceId);
+      setNotice({
+        kind: "info",
+        text: format("pageMovedToWorkspace", { title, workspace: workspaceLabel(target) }),
+        action: {
+          label: t("goToPage"),
+          onAction: () => {
+            void switchWorkspace(targetWorkspaceId).then(() => setSelectedId(id));
+          },
+        },
       });
     } catch (err) {
       showError(err);
@@ -366,6 +405,8 @@ function App() {
     setPages((current) => current.map((p) => (p.id === id ? { ...p, title } : p)));
   }, []);
 
+  const movingPage = pages.find((p) => p.id === moveTargetId);
+
   return (
     <div className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}>
       {!sidebarCollapsed && (
@@ -377,6 +418,7 @@ function App() {
           onRename={handleRenamePage}
           onDelete={handleTrashPage}
           onMove={handleMovePage}
+          onMoveTo={setMoveTargetId}
           onSearch={() => setSearchOpen(true)}
           onCollapse={() => setSidebarCollapsed(true)}
           header={
@@ -466,6 +508,19 @@ function App() {
           onExportAll={handleExportAll}
           onBackup={handleBackup}
           onClose={closeSettings}
+        />
+      )}
+
+      {movingPage && workspaceId !== null && (
+        <MoveToDialog
+          page={movingPage}
+          currentWorkspaceId={workspaceId}
+          workspaces={workspaces}
+          onMove={(targetWorkspaceId, parentId) =>
+            void handleMovePageTo(movingPage.id, targetWorkspaceId, parentId)
+          }
+          onError={showError}
+          onClose={closeMoveTo}
         />
       )}
 

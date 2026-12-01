@@ -195,3 +195,12 @@ export function RestoreIcon() {
     </svg>
   );
 }
+
+export function MoveIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 8h8M7.5 5l3 3-3 3" />
+      <path d="M10 2.5h2.2a1.3 1.3 0 0 1 1.3 1.3v8.4a1.3 1.3 0 0 1-1.3 1.3H10" />
+    </svg>
+  );
+}

@@ -1521,3 +1521,52 @@ kbd {
   z-index: 150;
   width: 230px;
 }
+
+/* --- Move to ------------------------------------------------------------ */
+
+.move-destination {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.move-destination.is-workspace {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.move-destination.is-workspace:first-child {
+  margin-top: 0;
+}
+
+.move-destination.active {
+  background: var(--bg-hover);
+}
+
+.move-destination.current {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.move-destination .page-glyph {
+  width: 22px;
+  font-size: 16px;
+}
+
+.move-destination-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.move-destination-hint {
+  flex: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}

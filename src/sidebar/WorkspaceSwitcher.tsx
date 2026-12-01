@@ -12,7 +12,7 @@ export function workspaceLabel(workspace: Workspace | undefined): string {
 const AVATAR_COLORS = ["#2f80ed", "#9b51e0", "#27ae60", "#f2994a", "#eb5757", "#2d9cdb", "#bb6bd9"];
 
 /** A colored tile with the first letter of the workspace name. */
-function WorkspaceAvatar({ workspace }: { workspace: Workspace | undefined }) {
+export function WorkspaceAvatar({ workspace }: { workspace: Workspace | undefined }) {
   const initial = Array.from(workspaceLabel(workspace))[0]?.toUpperCase() ?? "?";
   const color = AVATAR_COLORS[(workspace?.id ?? 0) % AVATAR_COLORS.length];
   return (

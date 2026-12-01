@@ -16,6 +16,7 @@ import { ContextMenu } from "../ui/ContextMenu";
 import {
   ChevronIcon,
   DotsIcon,
+  MoveIcon,
   PanelLeftIcon,
   PencilIcon,
   PlusIcon,
@@ -52,6 +53,8 @@ export interface SidebarProps {
   onRename: (id: number, title: string) => void;
   onDelete: (id: number) => void;
   onMove: (id: number, parentId: ParentId, position: number) => void;
+  /** Opens the "move to" picker for a page. */
+  onMoveTo: (id: number) => void;
   onSearch: () => void;
   onCollapse: () => void;
   /** Shown at the top of the sidebar, next to the collapse button. */
@@ -87,6 +90,7 @@ export function Sidebar(props: SidebarProps) {
     onRename,
     onDelete,
     onMove,
+    onMoveTo,
     onSearch,
     onCollapse,
     header,
@@ -295,6 +299,11 @@ export function Sidebar(props: SidebarProps) {
               label: t("rename"),
               icon: <PencilIcon />,
               onSelect: () => setRenamingId(rowMenu.pageId),
+            },
+            {
+              label: t("moveTo"),
+              icon: <MoveIcon />,
+              onSelect: () => onMoveTo(rowMenu.pageId),
             },
             "separator",
             {
