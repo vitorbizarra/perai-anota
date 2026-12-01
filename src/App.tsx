@@ -8,6 +8,7 @@ import {
   listPages,
   movePage,
   renamePage,
+  setPageIcon,
   type Page,
   type PageSummary,
 } from "./api/pages";
@@ -302,6 +303,19 @@ function App() {
       return backupDatabase(t("backupDialogTitle"));
     }, "backupDone");
 
+  const handleIconChange = useCallback(
+    async (id: number, icon: string | null) => {
+      setPages((current) => current.map((p) => (p.id === id ? { ...p, icon } : p)));
+      try {
+        await setPageIcon(id, icon);
+      } catch (err) {
+        showError(err);
+        reloadPages();
+      }
+    },
+    [showError, reloadPages],
+  );
+
   const handleTitleChange = useCallback((id: number, title: string) => {
     setPages((current) => current.map((p) => (p.id === id ? { ...p, title } : p)));
   }, []);
@@ -372,6 +386,8 @@ function App() {
             page={openPage}
             title={pages.find((p) => p.id === openPage.id)?.title ?? openPage.title}
             onTitleChange={handleTitleChange}
+            icon={pages.find((p) => p.id === openPage.id)?.icon ?? openPage.icon}
+            onIconChange={handleIconChange}
             theme={theme.resolved}
           />
         ) : (

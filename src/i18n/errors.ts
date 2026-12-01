@@ -9,6 +9,7 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["cannot delete the last workspace", "errorLastWorkspace"],
   ["invalid move", "errorInvalidMove"],
   ["invalid content", "errorInvalidContent"],
+  ["invalid icon", "errorInvalidIcon"],
   ["unsupported database version", "errorUnsupportedVersion"],
   ["database error", "errorDatabase"],
   ["invalid backup target", "errorBackupTarget"],

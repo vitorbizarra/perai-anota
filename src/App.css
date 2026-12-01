@@ -327,6 +327,121 @@ button {
   padding: 56px 0 120px;
 }
 
+.page-header {
+  position: relative;
+  min-height: 32px;
+  padding: 0 54px;
+}
+
+.page-icon {
+  display: block;
+  margin: 0 0 8px -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 64px;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.page-icon:hover {
+  background: var(--bg-hover);
+}
+
+.add-icon {
+  padding: 4px 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.page-editor:hover .add-icon,
+.add-icon:focus-visible {
+  opacity: 1;
+}
+
+.add-icon:hover {
+  background: var(--bg-hover);
+}
+
+.emoji-picker {
+  position: absolute;
+  top: 100%;
+  left: 48px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  height: 380px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.emoji-picker-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.emoji-picker-header input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.emoji-picker-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 10px 10px;
+}
+
+.emoji-picker-body h4 {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+}
+
+.emoji-grid button {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emoji-grid button:hover {
+  background: var(--bg-hover);
+}
+
+.emoji-picker-empty {
+  margin: 16px 0;
+  color: var(--text-muted);
+}
+
 .page-title {
   display: block;
   width: 100%;

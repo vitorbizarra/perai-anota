@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ChangeEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import type { PartialBlock } from "@blocknote/core";
 import { pt } from "@blocknote/core/locales";
 import { useCreateBlockNote } from "@blocknote/react";
@@ -9,6 +9,7 @@ import "@blocknote/mantine/style.css";
 import type { Page } from "../api/pages";
 import { t } from "../i18n";
 import { autosaver } from "./autosave";
+import { EmojiPicker } from "./EmojiPicker";
 
 interface PageEditorProps {
   /** Mount with `key={page.id}`: the editor reads `page.content` only once. */
@@ -16,6 +17,9 @@ interface PageEditorProps {
   /** Current title, owned by the parent so the sidebar can rename the open page. */
   title: string;
   onTitleChange: (id: number, title: string) => void;
+  /** Current emoji icon, owned by the parent like the title. */
+  icon: string | null;
+  onIconChange: (id: number, icon: string | null) => void;
   theme: "light" | "dark";
 }
 
@@ -30,7 +34,9 @@ function parseContent(content: string): PartialBlock[] | undefined {
   }
 }
 
-export function PageEditor({ page, title, onTitleChange, theme }: PageEditorProps) {
+export function PageEditor(props: PageEditorProps) {
+  const { page, title, onTitleChange, icon, onIconChange, theme } = props;
+  const [pickerOpen, setPickerOpen] = useState(false);
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   const editor = useCreateBlockNote({ dictionary: pt, initialContent });
   const titleRef = useRef(title);
@@ -76,6 +82,30 @@ export function PageEditor({ page, title, onTitleChange, theme }: PageEditorProp
 
   return (
     <div className="page-editor">
+      <div className={icon ? "page-header has-icon" : "page-header"}>
+        {icon ? (
+          <button
+            type="button"
+            className="page-icon"
+            onClick={() => setPickerOpen(true)}
+            aria-label={t("changeIcon")}
+            title={t("changeIcon")}
+          >
+            {icon}
+          </button>
+        ) : (
+          <button type="button" className="add-icon" onClick={() => setPickerOpen(true)}>
+            {t("addIcon")}
+          </button>
+        )}
+        {pickerOpen && (
+          <EmojiPicker
+            onSelect={(emoji) => onIconChange(page.id, emoji)}
+            onRemove={icon ? () => onIconChange(page.id, null) : undefined}
+            onClose={() => setPickerOpen(false)}
+          />
+        )}
+      </div>
       <input
         className="page-title"
         value={title}

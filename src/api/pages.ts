@@ -59,6 +59,11 @@ export function renamePage(id: number, title: string): Promise<void> {
   return invoke("rename_page", { id, title });
 }
 
+/** Sets the page icon (an emoji), or removes it with null. */
+export function setPageIcon(id: number, icon: string | null): Promise<void> {
+  return invoke("set_page_icon", { id, icon });
+}
+
 export function movePage(
   id: number,
   newParentId: number | null,
