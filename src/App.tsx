@@ -633,6 +633,8 @@ function App() {
         <SettingsDialog
           theme={theme.preference}
           onThemeChange={theme.setPreference}
+          customTheme={theme.custom}
+          onCustomThemeChange={theme.setCustomTheme}
           workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
           canExportAll={pages.length > 0}
           busy={busy}

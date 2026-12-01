@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import { appInfo, type AppInfo } from "../api/app";
 import {
@@ -20,10 +20,12 @@ import {
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
+  PencilIcon,
   PlugIcon,
   SlidersIcon,
   SunIcon,
 } from "../sidebar/icons";
+import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import type { ThemePreference } from "../theme";
 import { SettingRow } from "../ui/SettingRow";
 import { IntegrationsSection } from "./IntegrationsSection";
@@ -54,11 +56,14 @@ const THEME_OPTIONS: { value: ThemePreference; label: MessageKey; icon: ReactNod
   { value: "tokyo-night", label: "themeTokyoNight", icon: <PaletteIcon /> },
   { value: "sakura", label: "themeSakura", icon: <PaletteIcon /> },
   { value: "sakura-night", label: "themeSakuraNight", icon: <PaletteIcon /> },
+  { value: "custom", label: "themeCustom", icon: <PencilIcon /> },
 ];
 
 interface SettingsDialogProps {
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
+  customTheme: CustomTheme;
+  onCustomThemeChange: (theme: CustomTheme) => void;
   /** Name of the current workspace, used to describe what gets exported. */
   workspaceName: string;
   canExportAll: boolean;
@@ -189,7 +194,93 @@ function LanguageGroup() {
   );
 }
 
-function ThemeGroup({ theme, onThemeChange }: SettingsDialogProps) {
+/** The preview card of the custom theme, in its current colors. */
+function customPreviewStyle(theme: CustomTheme): CSSProperties {
+  return {
+    background: theme.sidebar,
+    "--preview-window": theme.background,
+    "--preview-sidebar": theme.sidebar,
+    "--preview-line": theme.accent,
+  } as CSSProperties;
+}
+
+const CUSTOM_COLORS: {
+  key: "background" | "sidebar" | "text" | "accent";
+  label: MessageKey;
+  description: MessageKey;
+}[] = [
+  { key: "background", label: "customColorBackground", description: "customColorBackgroundDescription" },
+  { key: "sidebar", label: "customColorSidebar", description: "customColorSidebarDescription" },
+  { key: "text", label: "customColorText", description: "customColorTextDescription" },
+  { key: "accent", label: "customColorAccent", description: "customColorAccentDescription" },
+];
+
+/** Base scheme and colors of the custom theme; changes apply as they are made. */
+function CustomThemeEditor({
+  theme,
+  onChange,
+}: {
+  theme: CustomTheme;
+  onChange: (theme: CustomTheme) => void;
+}) {
+  return (
+    <div className="custom-theme">
+      <div className="setting-rows">
+        <SettingRow
+          icon={theme.base === "dark" ? <MoonIcon /> : <SunIcon />}
+          title={t("customBase")}
+          description={t("customBaseDescription")}
+          action={
+            <div className="segmented" role="radiogroup" aria-label={t("customBase")}>
+              {(["light", "dark"] as const).map((base) => (
+                <button
+                  key={base}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme.base === base}
+                  className={theme.base === base ? "selected" : undefined}
+                  // A new base starts from its own colors and keeps the accent.
+                  onClick={() =>
+                    base !== theme.base &&
+                    onChange({ ...CUSTOM_THEME_DEFAULTS[base], accent: theme.accent })
+                  }
+                >
+                  {t(base === "light" ? "themeLight" : "themeDark")}
+                </button>
+              ))}
+            </div>
+          }
+        />
+        {CUSTOM_COLORS.map((color) => (
+          <SettingRow
+            key={color.key}
+            icon={<span className="color-dot" style={{ background: theme[color.key] }} />}
+            title={t(color.label)}
+            description={t(color.description)}
+            action={
+              <input
+                type="color"
+                className="color-input"
+                value={theme[color.key]}
+                aria-label={t(color.label)}
+                onChange={(event) => onChange({ ...theme, [color.key]: event.target.value })}
+              />
+            }
+          />
+        ))}
+      </div>
+      <button
+        type="button"
+        className="button custom-theme-reset"
+        onClick={() => onChange({ ...CUSTOM_THEME_DEFAULTS[theme.base] })}
+      >
+        {t("customReset")}
+      </button>
+    </div>
+  );
+}
+
+function ThemeGroup({ theme, onThemeChange, customTheme, onCustomThemeChange }: SettingsDialogProps) {
   return (
     <section className="settings-group">
       <h3>{t("theme")}</h3>
@@ -206,7 +297,11 @@ function ThemeGroup({ theme, onThemeChange }: SettingsDialogProps) {
               className={selected ? "theme-option selected" : "theme-option"}
               onClick={() => onThemeChange(option.value)}
             >
-              <span className={`theme-preview theme-preview-${option.value}`} aria-hidden="true">
+              <span
+                className={`theme-preview theme-preview-${option.value}`}
+                style={option.value === "custom" ? customPreviewStyle(customTheme) : undefined}
+                aria-hidden="true"
+              >
                 <span className="theme-preview-window">
                   <span className="theme-preview-sidebar" />
                   <span className="theme-preview-lines">
@@ -229,6 +324,9 @@ function ThemeGroup({ theme, onThemeChange }: SettingsDialogProps) {
           );
         })}
       </div>
+      {theme === "custom" && (
+        <CustomThemeEditor theme={customTheme} onChange={onCustomThemeChange} />
+      )}
     </section>
   );
 }

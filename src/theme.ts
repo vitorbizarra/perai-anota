@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-/** Light and dark, plus color palettes built on one of them. */
+import { injectCustomTheme, loadCustomTheme, saveCustomTheme, type CustomTheme } from "./customTheme";
+
+/** Light and dark, color palettes built on one of them, and the user's own theme. */
 export type ThemePreference =
   | "light"
   | "dark"
   | "system"
+  | "custom"
   | "dracula"
   | "nord"
   | "gruvbox"
@@ -42,13 +45,17 @@ const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
 export function loadThemePreference(): ThemePreference {
   const stored = localStorage.getItem(STORAGE_KEY);
-  return stored === "light" || stored === "dark" || (stored !== null && stored in PALETTES)
+  return stored === "light" ||
+    stored === "dark" ||
+    stored === "custom" ||
+    (stored !== null && stored in PALETTES)
     ? (stored as ThemePreference)
     : "system";
 }
 
 export function resolveTheme(preference: ThemePreference): ResolvedTheme {
   if (preference === "system") return darkQuery.matches ? "dark" : "light";
+  if (preference === "custom") return loadCustomTheme().base;
   return PALETTES[preference] ?? (preference as ResolvedTheme);
 }
 
@@ -57,17 +64,27 @@ export function applyTheme(preference: ThemePreference): ResolvedTheme {
   const resolved = resolveTheme(preference);
   const root = document.documentElement;
   root.dataset.theme = resolved;
-  if (preference in PALETTES) root.dataset.palette = preference;
-  else delete root.dataset.palette;
+  if (preference === "custom") {
+    injectCustomTheme(loadCustomTheme());
+    root.dataset.palette = "custom";
+  } else if (preference in PALETTES) {
+    root.dataset.palette = preference;
+  } else {
+    delete root.dataset.palette;
+  }
   getCurrentWindow()
     .setTheme(preference === "system" ? null : resolved)
     .catch((error: unknown) => console.error("Failed to set window theme", error));
   return resolved;
 }
 
-/** The user's theme preference, persisted locally, and the scheme it resolves to. */
+/**
+ * The user's theme preference and custom theme, persisted locally, and the
+ * scheme the preference resolves to.
+ */
 export function useTheme() {
   const [preference, setPreference] = useState(loadThemePreference);
+  const [custom, setCustom] = useState(loadCustomTheme);
   const [resolved, setResolved] = useState(() => resolveTheme(preference));
 
   useEffect(() => {
@@ -77,7 +94,13 @@ export function useTheme() {
     const handleChange = () => setResolved(applyTheme("system"));
     darkQuery.addEventListener("change", handleChange);
     return () => darkQuery.removeEventListener("change", handleChange);
-  }, [preference]);
+  }, [preference, custom]);
 
-  return { preference, setPreference, resolved };
+  const setCustomTheme = (theme: CustomTheme) => {
+    // Saved first: applyTheme reads the custom theme from storage.
+    saveCustomTheme(theme);
+    setCustom(theme);
+  };
+
+  return { preference, setPreference, resolved, custom, setCustomTheme };
 }
