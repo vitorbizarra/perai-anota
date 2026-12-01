@@ -192,6 +192,28 @@ pub fn move_page(
     Ok(())
 }
 
+/// Deletes a page and all of its descendants, including their search index entries.
+pub fn delete_page(conn: &mut Connection, id: i64) -> Result<()> {
+    let tx = conn.transaction()?;
+    // The FTS table has no foreign key, so clear the whole subtree from it
+    // before `ON DELETE CASCADE` removes the descendant rows from `pages`.
+    tx.execute(
+        "WITH RECURSIVE subtree (id) AS (
+             SELECT ?1
+             UNION
+             SELECT pages.id FROM pages JOIN subtree ON pages.parent_id = subtree.id
+         )
+         DELETE FROM pages_fts WHERE rowid IN (SELECT id FROM subtree)",
+        [id],
+    )?;
+    let deleted = tx.execute("DELETE FROM pages WHERE id = ?1", [id])?;
+    if deleted == 0 {
+        return Err(Error::PageNotFound);
+    }
+    tx.commit()?;
+    Ok(())
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -351,6 +373,37 @@ pub(crate) mod tests {
             move_page(&mut conn, page.id, None, f64::NAN),
             Err(Error::InvalidMove)
         ));
+    }
+
+    #[test]
+    fn delete_page_removes_subtree_from_pages_and_index() {
+        let mut conn = open_in_memory().unwrap();
+        let root = create_page(&mut conn, None, "Root").unwrap();
+        let child = create_page(&mut conn, Some(root.id), "Child").unwrap();
+        let grandchild = create_page(&mut conn, Some(child.id), "Grandchild").unwrap();
+        let sibling = create_page(&mut conn, None, "Sibling").unwrap();
+        save_page(&mut conn, grandchild.id, "Grandchild", "[]", "deep text").unwrap();
+
+        delete_page(&mut conn, root.id).unwrap();
+
+        let ids: Vec<i64> = list_pages(&conn).unwrap().iter().map(|p| p.id).collect();
+        assert_eq!(ids, vec![sibling.id]);
+        for id in [root.id, child.id, grandchild.id] {
+            assert!(matches!(get_page(&conn, id), Err(Error::PageNotFound)));
+            assert_eq!(fts_row(&conn, id), None);
+        }
+        assert!(fts_row(&conn, sibling.id).is_some());
+    }
+
+    #[test]
+    fn delete_page_returns_not_found() {
+        let mut conn = open_in_memory().unwrap();
+        let page = create_page(&mut conn, None, "Keep").unwrap();
+        assert!(matches!(
+            delete_page(&mut conn, 99),
+            Err(Error::PageNotFound)
+        ));
+        assert!(fts_row(&conn, page.id).is_some());
     }
 
     #[test]
