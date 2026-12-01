@@ -575,8 +575,19 @@ button {
   color: var(--text-muted);
 }
 
-.empty-state h1 {
+.empty-card {
   color: var(--text);
+  width: min(520px, calc(100% - 48px));
+}
+
+.empty-card .setting-rows {
+  margin-top: 20px;
+}
+
+.empty-card .button kbd {
+  border: 0;
+  padding: 0;
+  font-size: 12px;
 }
 
 .sidebar-search {

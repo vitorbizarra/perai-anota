@@ -51,7 +51,7 @@ export interface SidebarProps {
 }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
-const SEARCH_SHORTCUT_LABEL = IS_MAC ? "⌘K" : "Ctrl+K";
+export const SEARCH_SHORTCUT_LABEL = IS_MAC ? "⌘K" : "Ctrl+K";
 export const SIDEBAR_SHORTCUT_LABEL = IS_MAC ? "⌘\\" : "Ctrl+\\";
 
 /** Where the dragged page would land; `id: null` means the end of the root level. */

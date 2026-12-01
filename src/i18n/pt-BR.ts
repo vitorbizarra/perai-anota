@@ -99,7 +99,9 @@ export const ptBR = {
   collapse: "Recolher",
   confirmDeleteTitle: "Excluir página?",
   confirmDelete: "“{title}” e todas as suas subpáginas serão excluídas. Esta ação não pode ser desfeita.",
-  noPageSelected: "Selecione ou crie uma página.",
+  noPageSelected: "Selecione uma página na barra lateral ou comece uma nova.",
+  emptyNewPageDescription: "Crie uma página em branco no workspace “{workspace}”.",
+  emptySearchDescription: "Encontre qualquer página pelo título ou pelo texto.",
   loadingPage: "Carregando…",
 
   errorPageNotFound: "A página não foi encontrada.",

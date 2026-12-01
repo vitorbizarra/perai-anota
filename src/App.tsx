@@ -22,6 +22,7 @@ import {
 } from "./api/workspaces";
 import { autosaver } from "./editor/autosave";
 import { PageEditor } from "./editor/PageEditor";
+import { EmptyState } from "./editor/EmptyState";
 import { PageMenu } from "./editor/PageMenu";
 import { pageToMarkdown } from "./export/markdown";
 import { format, t, type MessageKey } from "./i18n";
@@ -29,7 +30,7 @@ import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
 import { DownloadIcon, GearIcon, PanelLeftIcon } from "./sidebar/icons";
-import { Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
+import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { WorkspaceSwitcher, workspaceLabel } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import { useTheme } from "./theme";
@@ -405,16 +406,18 @@ function App() {
             theme={theme.resolved}
           />
         ) : (
-          <div className="empty-state">
-            {selectedId === null ? (
-              <>
-                <h1>{t("appName")}</h1>
-                <p>{t("noPageSelected")}</p>
-              </>
-            ) : (
-              <p>{t("loadingPage")}</p>
-            )}
-          </div>
+          selectedId === null ? (
+            <EmptyState
+              workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+              searchShortcut={SEARCH_SHORTCUT_LABEL}
+              onCreatePage={() => void handleCreatePage(null)}
+              onSearch={() => setSearchOpen(true)}
+            />
+          ) : (
+            <div className="empty-state">
+              <p className="settings-description">{t("loadingPage")}</p>
+            </div>
+          )
         )}
       </main>
 
