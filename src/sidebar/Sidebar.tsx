@@ -41,7 +41,10 @@ export interface SidebarProps {
   onRename: (id: number, title: string) => void;
   onDelete: (id: number) => void;
   onMove: (id: number, parentId: ParentId, position: number) => void;
+  onSearch: () => void;
 }
+
+const SEARCH_SHORTCUT_LABEL = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl+K";
 
 /** Where the dragged page would land; `id: null` means the end of the root level. */
 interface DropHint {
@@ -58,7 +61,7 @@ function zoneFromPointer(event: DragEvent<HTMLElement>): DropZone {
 }
 
 export function Sidebar(props: SidebarProps) {
-  const { pages, selectedId, onSelect, onCreate, onRename, onDelete, onMove } = props;
+  const { pages, selectedId, onSelect, onCreate, onRename, onDelete, onMove, onSearch } = props;
   const children = useMemo(() => buildChildrenMap(pages), [pages]);
   const pagesById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
   const [draggedId, setDraggedId] = useState<number | null>(null);
@@ -174,6 +177,10 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside className="sidebar">
+      <button type="button" className="sidebar-search" onClick={onSearch}>
+        <span>{t("search")}</span>
+        <kbd>{SEARCH_SHORTCUT_LABEL}</kbd>
+      </button>
       <div className="sidebar-header">
         <span className="sidebar-heading">{t("pagesHeading")}</span>
         <button type="button" onClick={() => onCreate(null)}>

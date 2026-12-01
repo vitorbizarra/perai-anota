@@ -15,6 +15,7 @@ import { autosaver } from "./editor/autosave";
 import { PageEditor } from "./editor/PageEditor";
 import { format, t } from "./i18n";
 import { translateError } from "./i18n/errors";
+import { SearchDialog } from "./search/SearchDialog";
 import { Sidebar } from "./sidebar/Sidebar";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import "./App.css";
@@ -24,6 +25,7 @@ function App() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [openPage, setOpenPage] = useState<Page | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const showError = useCallback((err: unknown) => {
     console.error(err);
@@ -44,6 +46,21 @@ function App() {
       }),
     [],
   );
+
+  // Ctrl/Cmd+K toggles search. Capture phase, so the editor never sees it.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, []);
+
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
 
   // Write pending edits before the window closes.
   useEffect(() => {
@@ -142,6 +159,7 @@ function App() {
         onRename={handleRenamePage}
         onDelete={handleDeletePage}
         onMove={handleMovePage}
+        onSearch={() => setSearchOpen(true)}
       />
 
       <main className="content">
@@ -173,6 +191,10 @@ function App() {
           </div>
         )}
       </main>
+
+      {searchOpen && (
+        <SearchDialog onSelect={setSelectedId} onClose={closeSearch} onError={showError} />
+      )}
     </div>
   );
 }

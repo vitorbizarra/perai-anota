@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+
+import { MATCH_END, MATCH_START, searchPages, type SearchResult } from "../api/pages";
+import { t } from "../i18n";
+import { Highlighted } from "./Highlighted";
+
+const SEARCH_DEBOUNCE_MS = 150;
+
+/** A snippet taken from the title alone would only repeat it, so hide it. */
+function snippetRepeatsTitle(result: SearchResult): boolean {
+  const plain = result.snippet.split(MATCH_START).join("").split(MATCH_END).join("");
+  return plain === result.title;
+}
+
+interface SearchDialogProps {
+  onSelect: (id: number) => void;
+  onClose: () => void;
+  onError: (error: unknown) => void;
+}
+
+export function SearchDialog({ onSelect, onClose, onError }: SearchDialogProps) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [searched, setSearched] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
+
+  // Debounced search; responses for outdated queries are ignored.
+  useEffect(() => {
+    if (!query.trim()) {
+      setResults([]);
+      setSearched(false);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      searchPages(query)
+        .then((found) => {
+          if (cancelled) return;
+          setResults(found);
+          setActiveIndex(0);
+          setSearched(true);
+        })
+        .catch((error: unknown) => {
+          if (!cancelled) onError(error);
+        });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, onError]);
+
+  useEffect(() => {
+    listRef.current
+      ?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
+
+  const choose = (result: SearchResult | undefined) => {
+    if (!result) return;
+    onSelect(result.id);
+    onClose();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        setActiveIndex((i) => Math.max(i - 1, 0));
+        break;
+      case "Enter":
+        event.preventDefault();
+        choose(results[activeIndex]);
+        break;
+      case "Escape":
+        event.preventDefault();
+        onClose();
+        break;
+    }
+  };
+
+  return (
+    <div className="search-backdrop" onMouseDown={onClose}>
+      <div
+        className="search-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("searchTitle")}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <input
+          className="search-input"
+          value={query}
+          placeholder={t("searchPlaceholder")}
+          aria-label={t("searchPlaceholder")}
+          autoFocus
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={handleKeyDown}
+        />
+        {results.length > 0 ? (
+          <ul className="search-results" role="listbox" ref={listRef}>
+            {results.map((result, index) => (
+              <li
+                key={result.id}
+                data-index={index}
+                role="option"
+                aria-selected={index === activeIndex}
+                className={index === activeIndex ? "search-result active" : "search-result"}
+                onMouseMove={() => setActiveIndex(index)}
+                onClick={() => choose(result)}
+              >
+                <div className="search-result-title">{result.title || t("untitledPage")}</div>
+                {!snippetRepeatsTitle(result) && (
+                  <div className="search-result-snippet">
+                    <Highlighted text={result.snippet} />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          searched && <p className="search-empty">{t("searchNoResults")}</p>
+        )}
+      </div>
+    </div>
+  );
+}
