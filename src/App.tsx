@@ -550,6 +550,7 @@ function App() {
           onMove={handleMovePage}
           onMoveTo={setMoveTargetId}
           onSearch={() => setSearchOpen(true)}
+          onHome={() => setSelectedId(null)}
           onCollapse={() => setSidebarCollapsed(true)}
           header={
             <WorkspaceSwitcher

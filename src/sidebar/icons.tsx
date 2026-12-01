@@ -72,6 +72,15 @@ export function DotsIcon() {
   );
 }
 
+export function HomeIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 7.2 8 2.5l5.5 4.7" />
+      <path d="M4 6v7.5h3V10h2v3.5h3V6" />
+    </svg>
+  );
+}
+
 export function PageIcon() {
   return (
     <svg {...common}>

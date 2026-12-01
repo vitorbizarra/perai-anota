@@ -181,6 +181,7 @@ export const en: Record<MessageKey, string> = {
   resizeSidebar: "Resize sidebar",
   expandSidebar: "Show sidebar",
   search: "Search",
+  home: "Home",
   searchTitle: "Search pages",
   searchPlaceholder: "Search pages…",
   searchNoResults: "No pages found",

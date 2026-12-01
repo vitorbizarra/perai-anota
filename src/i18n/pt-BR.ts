@@ -182,6 +182,7 @@ export const ptBR = {
   resizeSidebar: "Redimensionar barra lateral",
   expandSidebar: "Mostrar barra lateral",
   search: "Buscar",
+  home: "Início",
   searchTitle: "Buscar páginas",
   searchPlaceholder: "Buscar páginas…",
   searchNoResults: "Nenhuma página encontrada",

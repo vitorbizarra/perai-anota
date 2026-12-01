@@ -2116,6 +2116,34 @@ kbd {
   color: var(--text);
 }
 
+/* "Home": back to the start screen, highlighted while it is showing. */
+.sidebar-home {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  margin: 8px 12px 0;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-home:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.sidebar-home.selected {
+  background: var(--bg-selected);
+  color: var(--text);
+  font-weight: 500;
+}
+
 .sidebar-search-label {
   flex: 1;
   text-align: left;
