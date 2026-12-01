@@ -252,3 +252,13 @@ pub async fn delete_from_trash(db: State<'_, Db>, id: i64) -> Result<(), String>
 pub async fn empty_trash(db: State<'_, Db>, workspace_id: i64) -> Result<usize, String> {
     trash::empty_trash(&mut *db.lock()?, workspace_id).map_err(to_message)
 }
+
+#[tauri::command]
+pub async fn move_page_to(
+    db: State<'_, Db>,
+    id: i64,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+) -> Result<(), String> {
+    pages::move_page_to(&mut *db.lock()?, id, workspace_id, parent_id).map_err(to_message)
+}

@@ -33,6 +33,7 @@ pub fn run() {
             commands::rename_page,
             commands::set_page_icon,
             commands::move_page,
+            commands::move_page_to,
             commands::delete_page,
             commands::search_pages,
             commands::trash_page,

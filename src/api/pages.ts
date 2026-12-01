@@ -72,6 +72,15 @@ export function movePage(
   return invoke("move_page", { id, newParentId, newPosition });
 }
 
+/** Moves a page with its subpages to the end of a parent (or the root) in any workspace. */
+export function movePageTo(
+  id: number,
+  workspaceId: number,
+  parentId: number | null,
+): Promise<void> {
+  return invoke("move_page_to", { id, workspaceId, parentId });
+}
+
 export function deletePage(id: number): Promise<void> {
   return invoke("delete_page", { id });
 }

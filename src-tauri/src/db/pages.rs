@@ -266,6 +266,68 @@ pub fn move_page(
     Ok(())
 }
 
+/// Moves a page, with all of its subpages, to the end of `parent_id`'s children
+/// (or of the root) in `workspace_id`, which may be a different workspace.
+/// The target parent must be an active page of that workspace and must not be
+/// the page itself or one of its subpages.
+pub fn move_page_to(
+    conn: &mut Connection,
+    id: i64,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+) -> Result<()> {
+    let tx = conn.transaction()?;
+    if page_workspace(&tx, id)?.is_none() {
+        return Err(Error::PageNotFound);
+    }
+    if !workspace_exists(&tx, workspace_id)? {
+        return Err(Error::WorkspaceNotFound);
+    }
+    let subtree: Vec<i64> = tx
+        .prepare(
+            "WITH RECURSIVE subtree (id) AS (
+                 SELECT ?1
+                 UNION
+                 SELECT pages.id FROM pages JOIN subtree ON pages.parent_id = subtree.id
+             )
+             SELECT id FROM subtree",
+        )?
+        .query_map([id], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    if let Some(parent) = parent_id {
+        if subtree.contains(&parent) {
+            return Err(Error::InvalidMove);
+        }
+        if active_page_workspace(&tx, parent)? != Some(workspace_id) {
+            return Err(Error::ParentNotFound);
+        }
+    }
+    let position: f64 = tx.query_row(
+        "SELECT COALESCE(MAX(position), 0) + 1
+         FROM pages
+         WHERE workspace_id = ?1 AND parent_id IS ?2 AND id <> ?3",
+        params![workspace_id, parent_id, id],
+        |row| row.get(0),
+    )?;
+    // The whole subtree changes workspace, including subpages in the trash, so
+    // a page and its descendants always share a workspace.
+    tx.execute(
+        "WITH RECURSIVE subtree (id) AS (
+             SELECT ?1
+             UNION
+             SELECT pages.id FROM pages JOIN subtree ON pages.parent_id = subtree.id
+         )
+         UPDATE pages SET workspace_id = ?2 WHERE id IN (SELECT id FROM subtree)",
+        params![id, workspace_id],
+    )?;
+    tx.execute(
+        "UPDATE pages SET parent_id = ?2, position = ?3 WHERE id = ?1",
+        params![id, parent_id, position],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Deletes a page and all of its descendants, including their search index entries.
 pub fn delete_page(conn: &mut Connection, id: i64) -> Result<()> {
     let tx = conn.transaction()?;
@@ -511,6 +573,95 @@ pub(crate) mod tests {
             ));
         }
         assert_eq!(get_page(&conn, root.id).unwrap(), root);
+    }
+
+    #[test]
+    fn move_page_to_moves_subtree_to_another_workspace() {
+        let mut conn = open_in_memory().unwrap();
+        let work = crate::db::workspaces::create_workspace(&conn, "Trabalho").unwrap();
+        let existing = create_page(&mut conn, work.id, None, "Existente").unwrap();
+        let page = create_page(&mut conn, 1, None, "Projeto").unwrap();
+        let child = create_page(&mut conn, 1, Some(page.id), "Tarefa").unwrap();
+        save_page(&mut conn, child.id, "Tarefa", "[]", "revisar contrato").unwrap();
+
+        move_page_to(&mut conn, page.id, work.id, None).unwrap();
+
+        assert!(list_pages(&conn, 1).unwrap().is_empty());
+        let moved: Vec<i64> = list_pages(&conn, work.id)
+            .unwrap()
+            .iter()
+            .map(|p| p.id)
+            .collect();
+        assert_eq!(moved, vec![existing.id, page.id, child.id]);
+        let moved_page = get_page(&conn, page.id).unwrap();
+        assert_eq!(moved_page.parent_id, None);
+        assert!(moved_page.position > existing.position, "placed at the end");
+        assert_eq!(get_page(&conn, child.id).unwrap().parent_id, Some(page.id));
+        assert_eq!(
+            crate::db::search::search_pages(&conn, work.id, "contrato").unwrap()[0].id,
+            child.id
+        );
+        assert!(
+            crate::db::search::search_pages(&conn, 1, "contrato")
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn move_page_to_nests_under_a_page_and_keeps_trashed_subpages_together() {
+        let mut conn = open_in_memory().unwrap();
+        let work = crate::db::workspaces::create_workspace(&conn, "Trabalho").unwrap();
+        let target = create_page(&mut conn, work.id, None, "Destino").unwrap();
+        let page = create_page(&mut conn, 1, None, "Projeto").unwrap();
+        let trashed = create_page(&mut conn, 1, Some(page.id), "Antiga").unwrap();
+        crate::db::trash::trash_page(&mut conn, trashed.id).unwrap();
+
+        move_page_to(&mut conn, page.id, work.id, Some(target.id)).unwrap();
+
+        assert_eq!(get_page(&conn, page.id).unwrap().parent_id, Some(target.id));
+        assert_eq!(get_page(&conn, trashed.id).unwrap().workspace_id, work.id);
+        assert_eq!(
+            crate::db::trash::list_trash(&conn, work.id).unwrap()[0].id,
+            trashed.id
+        );
+    }
+
+    #[test]
+    fn move_page_to_validates_target() {
+        let mut conn = open_in_memory().unwrap();
+        let work = crate::db::workspaces::create_workspace(&conn, "Trabalho").unwrap();
+        let page = create_page(&mut conn, 1, None, "Projeto").unwrap();
+        let child = create_page(&mut conn, 1, Some(page.id), "Tarefa").unwrap();
+        let elsewhere = create_page(&mut conn, 1, None, "Outra").unwrap();
+        let trashed = create_page(&mut conn, work.id, None, "Lixo").unwrap();
+        crate::db::trash::trash_page(&mut conn, trashed.id).unwrap();
+
+        // Into itself or a subpage.
+        for target in [page.id, child.id] {
+            assert!(matches!(
+                move_page_to(&mut conn, page.id, 1, Some(target)),
+                Err(Error::InvalidMove)
+            ));
+        }
+        // Parent in a different workspace than the target workspace, or trashed.
+        assert!(matches!(
+            move_page_to(&mut conn, page.id, work.id, Some(elsewhere.id)),
+            Err(Error::ParentNotFound)
+        ));
+        assert!(matches!(
+            move_page_to(&mut conn, page.id, work.id, Some(trashed.id)),
+            Err(Error::ParentNotFound)
+        ));
+        assert!(matches!(
+            move_page_to(&mut conn, page.id, 99, None),
+            Err(Error::WorkspaceNotFound)
+        ));
+        assert!(matches!(
+            move_page_to(&mut conn, 99, 1, None),
+            Err(Error::PageNotFound)
+        ));
+        assert_eq!(get_page(&conn, page.id).unwrap().workspace_id, 1);
     }
 
     #[test]
