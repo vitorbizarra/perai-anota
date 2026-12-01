@@ -30,7 +30,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { DownloadIcon, FileTextIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
+import { CopyIcon, DownloadIcon, FileTextIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
@@ -414,6 +414,18 @@ function App() {
       );
     }, "exportPageDone");
 
+  const handleCopyMarkdown = async () => {
+    if (selectedId === null) return;
+    try {
+      await autosaver.flush(selectedId);
+      const page = await getPage(selectedId);
+      await navigator.clipboard.writeText(pageToMarkdown(page.title, page.content, page.icon));
+      setNotice({ kind: "info", text: t("copyMarkdownDone") });
+    } catch (err) {
+      showError(err);
+    }
+  };
+
   /**
    * Prints the open page, so it can be saved as PDF from the system dialog.
    * The print stylesheet in App.css hides everything but the page.
@@ -527,6 +539,11 @@ function App() {
             <div className="page-history" ref={setHistorySlot} />
             <PageMenu
               items={[
+                {
+                  label: "copyMarkdown",
+                  icon: <CopyIcon />,
+                  onSelect: () => void handleCopyMarkdown(),
+                },
                 {
                   label: "exportPage",
                   icon: <DownloadIcon />,
