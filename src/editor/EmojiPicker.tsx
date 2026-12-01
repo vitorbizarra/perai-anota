@@ -7,6 +7,7 @@ import {
 } from "@blocknote/core/emoji-data";
 
 import { t, type MessageKey } from "../i18n";
+import { supportedEmojiVersion } from "./emojiSupport";
 
 // Emoji names, keywords and categories in Portuguese, bundled with BlockNote
 // (no network). Loaded once, on first use.
@@ -107,7 +108,14 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
   }, [onClose]);
 
   const emojis = useMemo(
-    () => (data?.emojis ?? []).filter((e) => !(HIDE_COUNTRY_FLAGS && e.countryFlag)),
+    () => {
+      if (!data) return [];
+      // Hide emojis newer than the system font can draw (shown as boxes otherwise).
+      const maxVersion = supportedEmojiVersion();
+      return data.emojis.filter(
+        (e) => e.version <= maxVersion && !(HIDE_COUNTRY_FLAGS && e.countryFlag),
+      );
+    },
     [data],
   );
 
