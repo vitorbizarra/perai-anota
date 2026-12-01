@@ -4,6 +4,8 @@ import { invoke } from "@tauri-apps/api/core";
 export interface AppInfo {
   version: string;
   databasePath: string;
+  /** This executable; AI assistants run it with `--mcp`. */
+  executablePath: string;
 }
 
 export function appInfo(): Promise<AppInfo> {

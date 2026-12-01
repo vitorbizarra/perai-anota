@@ -19,16 +19,19 @@ import {
   LockIcon,
   MonitorIcon,
   MoonIcon,
+  PlugIcon,
   SlidersIcon,
   SunIcon,
 } from "../sidebar/icons";
 import type { ThemePreference } from "../theme";
 import { SettingRow } from "../ui/SettingRow";
+import { IntegrationsSection } from "./IntegrationsSection";
 
-type SectionId = "general" | "data" | "about";
+type SectionId = "general" | "data" | "integrations" | "about";
 
 const SECTIONS: { id: SectionId; label: MessageKey; icon: ReactNode }[] = [
   { id: "general", label: "general", icon: <SlidersIcon /> },
+  { id: "integrations", label: "integrations", icon: <PlugIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
   { id: "about", label: "about", icon: <InfoIcon /> },
 ];
@@ -114,6 +117,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
           <div className="settings-content">
             {section === "general" && <GeneralSection {...props} />}
             {section === "data" && <DataSection {...props} info={info} />}
+            {section === "integrations" && <IntegrationsSection info={info} />}
             {section === "about" && <AboutSection info={info} />}
           </div>
         </div>

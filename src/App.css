@@ -1698,3 +1698,51 @@ kbd {
     --bn-colors-border: #efefef;
   }
 }
+
+/* --- Integrations (MCP) --------------------------------------------------- */
+
+.mcp-examples {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.snippet {
+  position: relative;
+  margin-top: 10px;
+}
+
+.snippet pre {
+  margin: 0;
+  padding: 12px 14px;
+  padding-right: 96px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-sidebar);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+.snippet code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  user-select: all;
+}
+
+.snippet-copy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.mcp-privacy > svg {
+  color: var(--accent);
+}
+
+.mcp-path-hint {
+  margin-top: 8px;
+}

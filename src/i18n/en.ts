@@ -45,6 +45,25 @@ export const en: Record<MessageKey, string> = {
   storage: "Storage",
   storageTitle: "Your data stays on this computer",
   storageDescription: "The app uses no internet, accounts or servers. All pages are kept in this file:",
+  integrations: "Integrations",
+  mcpTitle: "Connect AI assistants (MCP)",
+  mcpDescription:
+    "Connect Peraí, Anota! to Claude or another MCP-compatible assistant. Then just ask in the chat, for example:",
+  mcpExample1: "“Note this down in Perai.”",
+  mcpExample2: "“Update my book list: I finished Dune.”",
+  mcpExample3: "“What did I write about yesterday's meeting?”",
+  mcpClaudeDesktop: "Claude Desktop",
+  mcpClaudeDesktopSteps:
+    "In Claude Desktop, open Settings → Developer → Edit Config, paste the snippet below into the file and restart Claude. If the file already has “mcpServers”, add just the “perai-anota” entry.",
+  mcpClaudeCode: "Claude Code",
+  mcpClaudeCodeSteps: "Run this command in a terminal:",
+  mcpPrivacyTitle: "What the assistant can do",
+  mcpPrivacyDescription:
+    "The app still never goes online, but whatever the assistant reads or writes in your pages goes through its servers, like any conversation. It can search, read, create and edit pages and move them to the trash, but never delete permanently.",
+  mcpPathHint:
+    "The configuration points to this executable. If you move or reinstall the app elsewhere, copy the configuration again.",
+  copy: "Copy",
+  copied: "Copied",
   about: "About",
   aboutVersion: "Version {version}",
   aboutDescription: "A notes and pages app, made to run entirely on your computer.",

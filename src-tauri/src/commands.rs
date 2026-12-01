@@ -209,20 +209,26 @@ pub async fn backup_database(
 
 // --- App information ---------------------------------------------------------
 
-/// Version and data location, shown in the settings dialog.
+/// Version, data location and executable path, shown in the settings dialog.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppInfo {
     pub version: String,
     pub database_path: String,
+    /// This executable, which AI assistants run with `--mcp`.
+    pub executable_path: String,
 }
 
 #[tauri::command]
 pub async fn app_info(app: AppHandle, db: State<'_, Db>) -> Result<AppInfo, String> {
     let database_path = db.lock()?.path().unwrap_or_default().to_string();
+    let executable_path = std::env::current_exe()
+        .map(|path| path.to_string_lossy().into_owned())
+        .unwrap_or_default();
     Ok(AppInfo {
         version: app.package_info().version.to_string(),
         database_path,
+        executable_path,
     })
 }
 

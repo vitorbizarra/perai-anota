@@ -45,6 +45,25 @@ export const ptBR = {
   storageTitle: "Seus dados ficam só neste computador",
   storageDescription:
     "O app não usa internet, contas nem servidores. Todas as páginas ficam neste arquivo:",
+  integrations: "Integrações",
+  mcpTitle: "Conectar a assistentes de IA (MCP)",
+  mcpDescription:
+    "Conecte o Peraí, Anota! ao Claude ou a outro assistente compatível com MCP. Depois, é só pedir na conversa, por exemplo:",
+  mcpExample1: "“Anote isso no Peraí.”",
+  mcpExample2: "“Atualize minha lista de livros: terminei Duna.”",
+  mcpExample3: "“O que eu anotei sobre a reunião de ontem?”",
+  mcpClaudeDesktop: "Claude Desktop",
+  mcpClaudeDesktopSteps:
+    "No Claude Desktop, abra Configurações → Desenvolvedor → Editar configuração, cole o trecho abaixo no arquivo e reinicie o Claude. Se o arquivo já tiver “mcpServers”, adicione só a entrada “perai-anota”.",
+  mcpClaudeCode: "Claude Code",
+  mcpClaudeCodeSteps: "Rode este comando no terminal:",
+  mcpPrivacyTitle: "O que o assistente pode fazer",
+  mcpPrivacyDescription:
+    "O app continua sem acessar a internet, mas o que o assistente ler ou escrever nas suas páginas passa pelos servidores dele, como qualquer conversa. Ele pode buscar, ler, criar e editar páginas e movê-las para a lixeira, mas nunca excluir permanentemente.",
+  mcpPathHint:
+    "A configuração aponta para este executável. Se você mover ou reinstalar o app em outro lugar, copie a configuração de novo.",
+  copy: "Copiar",
+  copied: "Copiado",
   about: "Sobre",
   aboutVersion: "Versão {version}",
   aboutDescription: "Um app de notas e páginas, feito para funcionar inteiramente no seu computador.",

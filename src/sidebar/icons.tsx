@@ -223,3 +223,20 @@ export function FileTextIcon() {
     </svg>
   );
 }
+
+export function CopyIcon() {
+  return (
+    <svg {...common}>
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+      <path d="M10.5 5.5V3.8a1.3 1.3 0 0 0-1.3-1.3H3.8a1.3 1.3 0 0 0-1.3 1.3v5.4a1.3 1.3 0 0 0 1.3 1.3h1.7" />
+    </svg>
+  );
+}
+
+export function PlugIcon() {
+  return (
+    <svg {...common}>
+      <path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0zM8 11v3" />
+    </svg>
+  );
+}
