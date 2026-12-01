@@ -14,3 +14,8 @@ export function appInfo(): Promise<AppInfo> {
 export function printPage(): Promise<void> {
   return invoke("print_page");
 }
+
+/** Changes when another process (e.g. the MCP server) writes to the database. */
+export function dataVersion(): Promise<number> {
+  return invoke("data_version");
+}

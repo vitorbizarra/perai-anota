@@ -272,3 +272,13 @@ pub async fn move_page_to(
 pub async fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
     window.print().map_err(|e| format!("print error: {e}"))
 }
+
+/// SQLite's `data_version` for the app's connection. It changes only when
+/// another connection (the MCP server) writes, so the frontend polls it to
+/// refresh after external edits.
+#[tauri::command]
+pub async fn data_version(db: State<'_, Db>) -> Result<i64, String> {
+    db.lock()?
+        .pragma_query_value(None, "data_version", |row| row.get(0))
+        .map_err(|e| format!("database error: {e}"))
+}

@@ -57,6 +57,11 @@ class Autosaver {
     return results.every(Boolean);
   }
 
+  /** True while page `id` has edits not yet written to the database. */
+  hasPending(id: number): boolean {
+    return this.pending.has(id) || this.inflight.has(id);
+  }
+
   /** Drops pending edits of a page that no longer exists. */
   discard(id: number): void {
     clearTimeout(this.timers.get(id));

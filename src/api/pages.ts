@@ -16,6 +16,8 @@ export interface Page extends PageSummary {
   archived: boolean;
   createdAt: number;
   updatedAt: number;
+  /** When the page was moved to the trash; null for active pages. */
+  deletedAt: number | null;
 }
 
 /** Mirrors `db::search::SearchResult` in Rust. */

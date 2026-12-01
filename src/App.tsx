@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
@@ -36,12 +36,15 @@ import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { WorkspaceSwitcher, workspaceLabel } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
+import { dataVersion } from "./api/app";
 import { printWithTitle } from "./print";
 import { useTheme } from "./theme";
 import { useConfirm } from "./ui/confirm";
 import { Toast, type Notice } from "./ui/Toast";
 import "./App.css";
 
+/** How often to check for edits made outside the app (e.g. by the MCP server). */
+const EXTERNAL_CHANGES_POLL_MS = 1500;
 const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
 const WORKSPACE_KEY = "perai-anota.workspace";
 
@@ -96,6 +99,36 @@ function App() {
   }, [workspaceId, showError]);
 
   useEffect(reloadPages, [reloadPages]);
+
+  // Follow edits made by another process, such as an AI assistant through the
+  // MCP server: refresh the tree, and the open page unless it has unsaved edits.
+  const openPageRef = useRef(openPage);
+  openPageRef.current = openPage;
+  useEffect(() => {
+    let lastVersion: number | null = null;
+    const timer = setInterval(() => {
+      dataVersion()
+        .then(async (version) => {
+          const changed = lastVersion !== null && version !== lastVersion;
+          lastVersion = version;
+          if (!changed) return;
+          reloadPages();
+          listWorkspaces().then(setWorkspaces).catch(showError);
+          const current = openPageRef.current;
+          if (!current || autosaver.hasPending(current.id)) return;
+          const fresh = await getPage(current.id);
+          if (fresh.deletedAt !== null) {
+            setSelectedId(null);
+          } else if (fresh.updatedAt !== current.updatedAt || fresh.icon !== current.icon) {
+            setOpenPage(fresh);
+          }
+        })
+        .catch(() => {
+          // The page may have been deleted meanwhile; the next tick retries.
+        });
+    }, EXTERNAL_CHANGES_POLL_MS);
+    return () => clearInterval(timer);
+  }, [reloadPages, showError]);
 
   useEffect(
     () =>
@@ -503,7 +536,8 @@ function App() {
         )}
         {openPage ? (
           <PageEditor
-            key={openPage.id}
+            // A new updatedAt (an external edit) remounts the editor with the new content.
+            key={`${openPage.id}:${openPage.updatedAt}`}
             page={openPage}
             title={pages.find((p) => p.id === openPage.id)?.title ?? openPage.title}
             onTitleChange={handleTitleChange}
