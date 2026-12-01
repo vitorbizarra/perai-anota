@@ -43,6 +43,8 @@ export interface SidebarProps {
   onMove: (id: number, parentId: ParentId, position: number) => void;
   onSearch: () => void;
   onCollapse: () => void;
+  /** Shown at the top of the sidebar, next to the collapse button. */
+  header?: ReactNode;
   /** Extra controls shown at the bottom of the sidebar. */
   footer?: ReactNode;
 }
@@ -76,6 +78,7 @@ export function Sidebar(props: SidebarProps) {
     onMove,
     onSearch,
     onCollapse,
+    header,
     footer,
   } = props;
   const children = useMemo(() => buildChildrenMap(pages), [pages]);
@@ -225,7 +228,7 @@ export function Sidebar(props: SidebarProps) {
   return (
     <aside className="sidebar">
       <div className="sidebar-top">
-        <span className="sidebar-top-spacer" />
+        <div className="sidebar-top-main">{header}</div>
         <button
           type="button"
           className="icon-button"

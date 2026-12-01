@@ -63,8 +63,99 @@ button {
   padding: 10px 10px 0 12px;
 }
 
-.sidebar-top-spacer {
+.sidebar-top-main {
   flex: 1;
+  min-width: 0;
+}
+
+.workspace-switcher {
+  position: relative;
+}
+
+.workspace-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.workspace-button:hover {
+  background: var(--bg-hover);
+}
+
+.workspace-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspace-chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.workspace-menu {
+  left: 0;
+  right: auto;
+  z-index: 20;
+  min-width: 240px;
+}
+
+.workspace-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-check {
+  display: inline-block;
+  width: 18px;
+}
+
+.menu-separator {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
+}
+
+.workspace-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px;
+}
+
+.workspace-form input {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+
+.workspace-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.workspace-form-actions button {
+  width: auto;
+}
+
+.workspace-form-actions button[type="submit"] {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-selected);
 }
 
 .sidebar-expand {

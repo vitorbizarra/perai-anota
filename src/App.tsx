@@ -12,7 +12,13 @@ import {
   type PageSummary,
 } from "./api/pages";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
-import { listWorkspaces } from "./api/workspaces";
+import {
+  createWorkspace,
+  deleteWorkspace,
+  listWorkspaces,
+  renameWorkspace,
+  type Workspace,
+} from "./api/workspaces";
 import { autosaver } from "./editor/autosave";
 import { PageEditor } from "./editor/PageEditor";
 import { PageMenu } from "./editor/PageMenu";
@@ -23,6 +29,7 @@ import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
 import { GearIcon, PanelLeftIcon } from "./sidebar/icons";
 import { Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
+import { WorkspaceSwitcher, workspaceLabel } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import { useTheme } from "./theme";
 import "./App.css";
@@ -36,6 +43,7 @@ interface Notice {
 }
 
 function App() {
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState<number | null>(null);
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -62,6 +70,7 @@ function App() {
   useEffect(() => {
     listWorkspaces()
       .then((found) => {
+        setWorkspaces(found);
         const stored = Number(localStorage.getItem(WORKSPACE_KEY));
         setWorkspaceId(found.some((w) => w.id === stored) ? stored : (found[0]?.id ?? null));
       })
@@ -192,6 +201,56 @@ function App() {
     }
   };
 
+  /** Saves pending edits, closes the open page and shows another workspace. */
+  const switchWorkspace = async (id: number) => {
+    if (id === workspaceId) return;
+    await autosaver.flushAll();
+    setSelectedId(null);
+    setPages([]);
+    setWorkspaceId(id);
+  };
+
+  const handleCreateWorkspace = async (name: string) => {
+    try {
+      const workspace = await createWorkspace(name);
+      setWorkspaces((current) => [...current, workspace]);
+      await switchWorkspace(workspace.id);
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleRenameWorkspace = async (id: number, name: string) => {
+    setWorkspaces((current) => current.map((w) => (w.id === id ? { ...w, name } : w)));
+    try {
+      await renameWorkspace(id, name);
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleDeleteWorkspace = async (id: number) => {
+    const workspace = workspaces.find((w) => w.id === id);
+    const remaining = workspaces.filter((w) => w.id !== id);
+    if (!workspace || remaining.length === 0) return;
+    if (!window.confirm(format("confirmDeleteWorkspace", { name: workspaceLabel(workspace) }))) {
+      return;
+    }
+    if (id === workspaceId) {
+      // Drop pending edits of pages that are about to disappear.
+      for (const page of pages) autosaver.discard(page.id);
+      setSelectedId(null);
+      setPages([]);
+      setWorkspaceId(remaining[0].id);
+    }
+    try {
+      await deleteWorkspace(id);
+      setWorkspaces(remaining);
+    } catch (err) {
+      showError(err);
+    }
+  };
+
   /** Runs an export or backup, one at a time, reporting where it was saved. */
   const runFileTask = async (task: () => Promise<string | null>, successKey: MessageKey) => {
     if (busy) return;
@@ -260,6 +319,16 @@ function App() {
           onMove={handleMovePage}
           onSearch={() => setSearchOpen(true)}
           onCollapse={() => setSidebarCollapsed(true)}
+          header={
+            <WorkspaceSwitcher
+              workspaces={workspaces}
+              currentId={workspaceId}
+              onSwitch={switchWorkspace}
+              onCreate={handleCreateWorkspace}
+              onRename={handleRenameWorkspace}
+              onDelete={handleDeleteWorkspace}
+            />
+          }
           footer={
             <div className="sidebar-actions">
               <button type="button" onClick={() => setSettingsOpen(true)}>

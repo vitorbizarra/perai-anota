@@ -4,6 +4,18 @@ export const ptBR = {
 
   untitledPage: "Sem título",
 
+  defaultWorkspaceName: "Meu workspace",
+  switchWorkspace: "Trocar de workspace",
+  newWorkspace: "Novo workspace",
+  renameWorkspace: "Renomear workspace",
+  deleteWorkspace: "Excluir workspace",
+  workspaceNamePlaceholder: "Nome do workspace",
+  confirmDeleteWorkspace:
+    "Excluir o workspace “{name}” e todas as suas páginas? Esta ação não pode ser desfeita.",
+  create: "Criar",
+  save: "Salvar",
+  cancel: "Cancelar",
+
   settings: "Configurações",
   appearance: "Aparência",
   theme: "Tema",
