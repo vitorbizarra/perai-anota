@@ -90,11 +90,11 @@ button {
 .workspace-button {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 100%;
-  padding: 4px 6px;
+  padding: 4px 6px 4px 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: transparent;
   font-weight: 600;
   cursor: pointer;
@@ -120,7 +120,58 @@ button {
   left: 0;
   right: auto;
   z-index: 20;
-  min-width: 240px;
+  width: 260px;
+}
+
+.workspace-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.menu-label {
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+.menu-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-item-check {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.menu button > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.menu button.menu-item-danger,
+.menu button.menu-item-danger > svg {
+  color: var(--danger);
+}
+
+.menu button.menu-item-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
 }
 
 .workspace-menu ul {
@@ -129,48 +180,10 @@ button {
   list-style: none;
 }
 
-.menu-check {
-  display: inline-block;
-  width: 18px;
-}
-
 .menu-separator {
   height: 1px;
   margin: 4px 0;
   background: var(--border);
-}
-
-.workspace-form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 6px;
-}
-
-.workspace-form input {
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  color: inherit;
-  font: inherit;
-}
-
-.workspace-form-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 12px;
-}
-
-.workspace-form-actions button {
-  width: auto;
-}
-
-.workspace-form-actions button[type="submit"] {
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  background: var(--bg-selected);
 }
 
 .sidebar-expand {
@@ -1306,4 +1319,25 @@ kbd {
   justify-content: flex-end;
   gap: 8px;
   padding: 16px 20px 18px;
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Footer rendered inside a form in the dialog body. */
+.dialog-footer-inline {
+  padding: 18px 0 14px;
 }

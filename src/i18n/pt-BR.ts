@@ -9,7 +9,11 @@ export const ptBR = {
   newWorkspace: "Novo workspace",
   renameWorkspace: "Renomear workspace",
   deleteWorkspace: "Excluir workspace",
-  workspaceNamePlaceholder: "Nome do workspace",
+  workspaceNamePlaceholder: "Ex.: Trabalho, Estudos, Pessoal",
+  workspaceNameLabel: "Nome",
+  workspaces: "Workspaces",
+  newWorkspaceDescription:
+    "Um workspace guarda um conjunto separado de páginas. A busca e a exportação mostram só o workspace atual.",
   confirmDeleteWorkspaceTitle: "Excluir workspace?",
   confirmDeleteWorkspace:
     "O workspace “{name}” e todas as suas páginas serão excluídos. Esta ação não pode ser desfeita.",
