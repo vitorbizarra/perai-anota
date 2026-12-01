@@ -899,6 +899,7 @@ body.is-selecting-blocks {
   position: absolute;
   right: 24px;
   bottom: 12px;
+  z-index: 2;
   display: flex;
   overflow: hidden;
   border-radius: var(--radius-sm);
@@ -1037,6 +1038,14 @@ body.is-selecting-blocks {
 .page.has-cover .page-header.has-icon {
   margin-top: -52px;
   padding-top: 0;
+  /* The header overlaps the banner's bottom (across the whole window with
+     "Full width"): only its icon and buttons take the mouse, so the cover's
+     controls under it stay reachable. */
+  pointer-events: none;
+}
+
+.page.has-cover .page-header.has-icon > * {
+  pointer-events: auto;
 }
 
 /* "Full width": the page uses the whole window instead of a centered column. */
