@@ -132,6 +132,7 @@ export const ptBR = {
   aboutCredits: "Créditos",
   aboutIconCredit: "Ícone do app: pera do Fluent Emoji, © Microsoft Corporation, sob a licença MIT.",
 
+  fullWidth: "Largura total",
   copyMarkdown: "Copiar como Markdown",
   copyMarkdownDone: "Página copiada como Markdown.",
   exportPage: "Exportar página em Markdown",

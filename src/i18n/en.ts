@@ -131,6 +131,7 @@ export const en: Record<MessageKey, string> = {
   aboutCredits: "Credits",
   aboutIconCredit: "App icon: pear from Fluent Emoji, © Microsoft Corporation, under the MIT license.",
 
+  fullWidth: "Full width",
   copyMarkdown: "Copy as Markdown",
   copyMarkdownDone: "Page copied as Markdown.",
   exportPage: "Export page as Markdown",

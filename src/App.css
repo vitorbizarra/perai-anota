@@ -851,6 +851,12 @@ body.is-selecting-blocks {
   color: var(--text);
 }
 
+/* "Full width": the page uses the whole window instead of a centered column. */
+.page-editor.full-width {
+  max-width: none;
+  padding-inline: 32px;
+}
+
 .page-header {
   position: relative;
   min-height: 32px;

@@ -109,6 +109,15 @@ pub async fn set_page_icon(db: State<'_, Db>, id: i64, icon: Option<String>) -> 
 }
 
 #[tauri::command]
+pub async fn set_page_full_width(
+    db: State<'_, Db>,
+    id: i64,
+    full_width: bool,
+) -> Result<(), String> {
+    pages::set_page_full_width(&*db.lock()?, id, full_width).map_err(to_message)
+}
+
+#[tauri::command]
 pub async fn move_page(
     db: State<'_, Db>,
     id: i64,

@@ -18,6 +18,8 @@ export interface Page extends PageSummary {
   updatedAt: number;
   /** When the page was moved to the trash; null for active pages. */
   deletedAt: number | null;
+  /** Whether the page spans the window's width instead of a centered column. */
+  fullWidth: boolean;
 }
 
 /** Mirrors `db::search::SearchResult` in Rust. */
@@ -64,6 +66,10 @@ export function renamePage(id: number, title: string): Promise<void> {
 /** Sets the page icon (an emoji), or removes it with null. */
 export function setPageIcon(id: number, icon: string | null): Promise<void> {
   return invoke("set_page_icon", { id, icon });
+}
+
+export function setPageFullWidth(id: number, fullWidth: boolean): Promise<void> {
+  return invoke("set_page_full_width", { id, fullWidth });
 }
 
 export function movePage(

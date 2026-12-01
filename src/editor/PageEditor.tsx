@@ -206,7 +206,7 @@ export function PageEditor(props: PageEditorProps) {
   }, [page.id]);
 
   return (
-    <div className="page-editor" ref={rootRef}>
+    <div className={page.fullWidth ? "page-editor full-width" : "page-editor"} ref={rootRef}>
       {historySlot &&
         createPortal(
           <>

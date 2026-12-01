@@ -31,10 +31,12 @@ pub struct Page {
     pub updated_at: i64,
     /// When the page was moved to the trash; `None` for active pages.
     pub deleted_at: Option<i64>,
+    /// Whether the page spans the window's width instead of a centered column.
+    pub full_width: bool,
 }
 
 const PAGE_COLUMNS: &str = "id, workspace_id, parent_id, title, icon, content, position, archived, \
-     created_at, updated_at, deleted_at";
+     created_at, updated_at, deleted_at, full_width";
 
 fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
     Ok(Page {
@@ -49,6 +51,7 @@ fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
         created_at: row.get(8)?,
         updated_at: row.get(9)?,
         deleted_at: row.get(10)?,
+        full_width: row.get(11)?,
     })
 }
 
@@ -218,6 +221,18 @@ pub fn set_page_icon(conn: &Connection, id: i64, icon: Option<&str>) -> Result<(
     let updated = conn.execute(
         "UPDATE pages SET icon = ?2 WHERE id = ?1",
         params![id, icon],
+    )?;
+    if updated == 0 {
+        return Err(Error::PageNotFound);
+    }
+    Ok(())
+}
+
+/// Sets whether the page uses the window's full width.
+pub fn set_page_full_width(conn: &Connection, id: i64, full_width: bool) -> Result<()> {
+    let updated = conn.execute(
+        "UPDATE pages SET full_width = ?2 WHERE id = ?1",
+        params![id, full_width],
     )?;
     if updated == 0 {
         return Err(Error::PageNotFound);
@@ -529,6 +544,21 @@ pub(crate) mod tests {
         set_page_icon(&conn, page.id, Some("🍰")).unwrap();
         set_page_icon(&conn, page.id, None).unwrap();
         assert_eq!(get_page(&conn, page.id).unwrap().icon, None);
+    }
+
+    #[test]
+    fn set_page_full_width_toggles_the_option() {
+        let mut conn = open_in_memory().unwrap();
+        let page = create_page(&mut conn, 1, None, "P").unwrap();
+        assert!(!page.full_width);
+        set_page_full_width(&conn, page.id, true).unwrap();
+        assert!(get_page(&conn, page.id).unwrap().full_width);
+        set_page_full_width(&conn, page.id, false).unwrap();
+        assert!(!get_page(&conn, page.id).unwrap().full_width);
+        assert!(matches!(
+            set_page_full_width(&conn, 99, true),
+            Err(Error::PageNotFound)
+        ));
     }
 
     #[test]

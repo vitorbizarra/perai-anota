@@ -9,6 +9,7 @@ import {
   movePageTo,
   renamePage,
   savePage,
+  setPageFullWidth,
   setPageIcon,
   type Page,
   type PageSummary,
@@ -34,7 +35,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { CopyIcon, DownloadIcon, FileTextIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
+import { CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
@@ -473,6 +474,18 @@ function App() {
     }
   };
 
+  const handleToggleFullWidth = async () => {
+    if (!openPage) return;
+    const fullWidth = !openPage.fullWidth;
+    setOpenPage({ ...openPage, fullWidth });
+    try {
+      await setPageFullWidth(openPage.id, fullWidth);
+    } catch (err) {
+      setOpenPage((current) => (current?.id === openPage.id ? { ...current, fullWidth: !fullWidth } : current));
+      showError(err);
+    }
+  };
+
   /**
    * Prints the open page, so it can be saved as PDF from the system dialog.
    * The print stylesheet in App.css hides everything but the page.
@@ -593,6 +606,12 @@ function App() {
             <div className="page-history" ref={setHistorySlot} />
             <PageMenu
               items={[
+                {
+                  label: "fullWidth",
+                  icon: <FullWidthIcon />,
+                  checked: openPage.fullWidth,
+                  onSelect: () => void handleToggleFullWidth(),
+                },
                 {
                   label: "copyMarkdown",
                   icon: <CopyIcon />,
