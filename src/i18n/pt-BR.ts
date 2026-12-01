@@ -97,6 +97,7 @@ export const ptBR = {
   exportAll: "Exportar todas as páginas",
   exportPdf: "Exportar como PDF",
   pageActions: "Ações da página",
+  redo: "Refazer",
   data: "Dados",
   backup: "Backup do banco de dados",
   exportPageDialogTitle: "Exportar página em Markdown",

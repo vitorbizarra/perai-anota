@@ -53,6 +53,7 @@ function App() {
   const [workspaceId, setWorkspaceId] = useState<number | null>(null);
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
   const [openPage, setOpenPage] = useState<Page | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -518,6 +519,8 @@ function App() {
         )}
         {openPage && (
           <div className="page-toolbar">
+            {/* PageEditor renders its undo and redo buttons here. */}
+            <div className="page-history" ref={setHistorySlot} />
             <PageMenu
               items={[
                 {
@@ -552,6 +555,7 @@ function App() {
             icon={pages.find((p) => p.id === openPage.id)?.icon ?? openPage.icon}
             onIconChange={handleIconChange}
             theme={theme.resolved}
+            historySlot={historySlot}
           />
         ) : (
           selectedId === null ? (

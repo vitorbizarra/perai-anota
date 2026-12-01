@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
-import type { PartialBlock } from "@blocknote/core";
+import { createPortal } from "react-dom";
+import type { BlockNoteEditor, PartialBlock } from "@blocknote/core";
 import { en as blockNoteEn, pt as blockNotePt } from "@blocknote/core/locales";
 import { useCreateBlockNote } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
@@ -9,6 +10,7 @@ import "@blocknote/mantine/style.css";
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
+import { RedoIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { EmojiPicker } from "./EmojiPicker";
 
@@ -22,6 +24,21 @@ interface PageEditorProps {
   icon: string | null;
   onIconChange: (id: number, icon: string | null) => void;
   theme: "light" | "dark";
+  /** Element in the page toolbar where the undo and redo buttons are shown. */
+  historySlot: HTMLElement | null;
+}
+
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
+const UNDO_SHORTCUT = IS_MAC ? "⌘Z" : "Ctrl+Z";
+// BlockNote also accepts Ctrl+Shift+Z; Ctrl+Y is the usual one on Windows and Linux.
+const REDO_SHORTCUT = IS_MAC ? "⇧⌘Z" : "Ctrl+Y";
+
+type Command = Parameters<BlockNoteEditor["canExec"]>[0];
+
+/** Commands of BlockNote's undo history extension (prosemirror-history). */
+interface HistoryExtension {
+  undoCommand: Command;
+  redoCommand: Command;
 }
 
 function parseContent(content: string): PartialBlock[] | undefined {
@@ -36,7 +53,7 @@ function parseContent(content: string): PartialBlock[] | undefined {
 }
 
 export function PageEditor(props: PageEditorProps) {
-  const { page, title, onTitleChange, icon, onIconChange, theme } = props;
+  const { page, title, onTitleChange, icon, onIconChange, theme, historySlot } = props;
   const [pickerOpen, setPickerOpen] = useState(false);
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   // Stored files this page used while open, so the ones removed from it can be
@@ -67,9 +84,29 @@ export function PageEditor(props: PageEditorProps) {
     autosaver.schedule(page.id, { title: titleRef.current, blocks: editor.document });
   };
 
+  // Whether the undo and redo buttons are enabled; history only changes along
+  // with the document, so it is re-read on every change.
+  const history = editor.getExtension("history") as HistoryExtension | undefined;
+  const readHistory = () => ({
+    canUndo: history ? editor.canExec(history.undoCommand) : false,
+    canRedo: history ? editor.canExec(history.redoCommand) : false,
+  });
+  const [historyState, setHistoryState] = useState(readHistory);
+
   const handleEditorChange = () => {
+    setHistoryState(readHistory());
     if (!editedRef.current && JSON.stringify(editor.document) === initialDocument) return;
     scheduleSave();
+  };
+
+  const handleUndo = () => {
+    editor.undo();
+    editor.focus();
+  };
+
+  const handleRedo = () => {
+    editor.redo();
+    editor.focus();
   };
 
   const handleTitleChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -106,6 +143,32 @@ export function PageEditor(props: PageEditorProps) {
 
   return (
     <div className="page-editor">
+      {historySlot &&
+        createPortal(
+          <>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={handleUndo}
+              disabled={!historyState.canUndo}
+              aria-label={t("undo")}
+              title={`${t("undo")} (${UNDO_SHORTCUT})`}
+            >
+              <UndoIcon />
+            </button>
+            <button
+              type="button"
+              className="icon-button"
+              onClick={handleRedo}
+              disabled={!historyState.canRedo}
+              aria-label={t("redo")}
+              title={`${t("redo")} (${REDO_SHORTCUT})`}
+            >
+              <RedoIcon />
+            </button>
+          </>,
+          historySlot,
+        )}
       <div className={icon ? "page-header has-icon" : "page-header"}>
         {icon ? (
           <button

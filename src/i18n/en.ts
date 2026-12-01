@@ -97,6 +97,7 @@ export const en: Record<MessageKey, string> = {
   exportAll: "Export all pages",
   exportPdf: "Export as PDF",
   pageActions: "Page actions",
+  redo: "Redo",
   data: "Data",
   backup: "Database backup",
   exportPageDialogTitle: "Export page as Markdown",

@@ -240,3 +240,21 @@ export function PlugIcon() {
     </svg>
   );
 }
+
+export function UndoIcon() {
+  return (
+    <svg {...common}>
+      <path d="M5.5 3.5L2.5 6.5l3 3" />
+      <path d="M2.5 6.5h7a3.5 3.5 0 010 7H7" />
+    </svg>
+  );
+}
+
+export function RedoIcon() {
+  return (
+    <svg {...common}>
+      <path d="M10.5 3.5l3 3-3 3" />
+      <path d="M13.5 6.5h-7a3.5 3.5 0 000 7H9" />
+    </svg>
+  );
+}
