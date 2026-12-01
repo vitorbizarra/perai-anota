@@ -6,6 +6,7 @@ import {
   deletePage,
   getPage,
   listPages,
+  movePage,
   renamePage,
   type Page,
   type PageSummary,
@@ -98,6 +99,16 @@ function App() {
     }
   };
 
+  const handleMovePage = async (id: number, parentId: ParentId, position: number) => {
+    setPages((current) => current.map((p) => (p.id === id ? { ...p, parentId, position } : p)));
+    try {
+      await movePage(id, parentId, position);
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    }
+  };
+
   const handleDeletePage = async (id: number) => {
     const page = pages.find((p) => p.id === id);
     if (!page) return;
@@ -130,6 +141,7 @@ function App() {
         onCreate={handleCreatePage}
         onRename={handleRenamePage}
         onDelete={handleDeletePage}
+        onMove={handleMovePage}
       />
 
       <main className="content">

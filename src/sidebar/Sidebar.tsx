@@ -1,9 +1,26 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 import type { PageSummary } from "../api/pages";
 import { t } from "../i18n";
 import { ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
-import { buildChildrenMap, type ChildrenMap, type ParentId } from "./tree";
+import {
+  buildChildrenMap,
+  endPosition,
+  isInSubtree,
+  resolveDrop,
+  type ChildrenMap,
+  type DropTarget,
+  type DropZone,
+  type ParentId,
+} from "./tree";
 
 const EXPANDED_STORAGE_KEY = "perai-anota.sidebar.expanded";
 
@@ -23,10 +40,29 @@ export interface SidebarProps {
   onCreate: (parentId: ParentId) => void;
   onRename: (id: number, title: string) => void;
   onDelete: (id: number) => void;
+  onMove: (id: number, parentId: ParentId, position: number) => void;
 }
 
-export function Sidebar({ pages, selectedId, onSelect, onCreate, onRename, onDelete }: SidebarProps) {
+/** Where the dragged page would land; `id: null` means the end of the root level. */
+interface DropHint {
+  id: number | null;
+  zone: DropZone;
+}
+
+function zoneFromPointer(event: DragEvent<HTMLElement>): DropZone {
+  const rect = event.currentTarget.getBoundingClientRect();
+  const ratio = (event.clientY - rect.top) / rect.height;
+  if (ratio < 0.25) return "before";
+  if (ratio > 0.75) return "after";
+  return "inside";
+}
+
+export function Sidebar(props: SidebarProps) {
+  const { pages, selectedId, onSelect, onCreate, onRename, onDelete, onMove } = props;
   const children = useMemo(() => buildChildrenMap(pages), [pages]);
+  const pagesById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
+  const [draggedId, setDraggedId] = useState<number | null>(null);
+  const [dropHint, setDropHint] = useState<DropHint | null>(null);
   const [expanded, setExpanded] = useState(loadExpanded);
   const [renamingId, setRenamingId] = useState<number | null>(null);
 
@@ -55,6 +91,56 @@ export function Sidebar({ pages, selectedId, onSelect, onCreate, onRename, onDel
     if (page && page.title !== title) onRename(id, title);
   };
 
+  const endDrag = () => {
+    setDraggedId(null);
+    setDropHint(null);
+  };
+
+  const commitMove = (id: number, target: DropTarget) => {
+    const page = pagesById.get(id);
+    if (!page || (page.parentId === target.parentId && page.position === target.position)) return;
+    onMove(id, target.parentId, target.position);
+  };
+
+  const canDropOn = (targetId: number) =>
+    draggedId !== null && !isInSubtree(pagesById, draggedId, targetId);
+
+  const handleRowDragOver = (event: DragEvent<HTMLElement>, page: PageSummary) => {
+    if (!canDropOn(page.id)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "move";
+    const zone = zoneFromPointer(event);
+    if (dropHint?.id !== page.id || dropHint.zone !== zone) setDropHint({ id: page.id, zone });
+  };
+
+  const handleRowDrop = (event: DragEvent<HTMLElement>, page: PageSummary) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (draggedId !== null && canDropOn(page.id)) {
+      const zone = zoneFromPointer(event);
+      if (zone === "inside") setExpandedFor(page.id, true);
+      commitMove(draggedId, resolveDrop(children, draggedId, page, zone));
+    }
+    endDrag();
+  };
+
+  // Dropping on empty space below the tree moves the page to the end of the root level.
+  const handleTreeDragOver = (event: DragEvent<HTMLElement>) => {
+    if (draggedId === null) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (dropHint?.id !== null) setDropHint({ id: null, zone: "after" });
+  };
+
+  const handleTreeDrop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    if (draggedId !== null) {
+      commitMove(draggedId, { parentId: null, position: endPosition(children, null, draggedId) });
+    }
+    endDrag();
+  };
+
   const renderLevel = (parentId: ParentId, depth: number) =>
     (children.get(parentId) ?? []).map((page) => (
       <TreeItem
@@ -72,6 +158,16 @@ export function Sidebar({ pages, selectedId, onSelect, onCreate, onRename, onDel
         onRenameCommit={(title) => handleRenameCommit(page.id, title)}
         onRenameCancel={() => setRenamingId(null)}
         onDelete={() => onDelete(page.id)}
+        dropZone={dropHint?.id === page.id ? dropHint.zone : null}
+        isDragging={page.id === draggedId}
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", String(page.id));
+          setDraggedId(page.id);
+        }}
+        onDragOver={(event) => handleRowDragOver(event, page)}
+        onDrop={(event) => handleRowDrop(event, page)}
+        onDragEnd={endDrag}
         renderChildren={() => renderLevel(page.id, depth + 1)}
       />
     ));
@@ -84,7 +180,12 @@ export function Sidebar({ pages, selectedId, onSelect, onCreate, onRename, onDel
           {t("newPage")}
         </button>
       </div>
-      <ul className="page-tree" role="tree">
+      <ul
+        className={dropHint?.id === null ? "page-tree drop-root" : "page-tree"}
+        role="tree"
+        onDragOver={handleTreeDragOver}
+        onDrop={handleTreeDrop}
+      >
         {renderLevel(null, 0)}
       </ul>
     </aside>
@@ -105,6 +206,12 @@ interface TreeItemProps {
   onRenameCommit: (title: string) => void;
   onRenameCancel: () => void;
   onDelete: () => void;
+  dropZone: DropZone | null;
+  isDragging: boolean;
+  onDragStart: (event: DragEvent<HTMLElement>) => void;
+  onDragOver: (event: DragEvent<HTMLElement>) => void;
+  onDrop: (event: DragEvent<HTMLElement>) => void;
+  onDragEnd: () => void;
   renderChildren: () => ReactNode;
 }
 
@@ -112,12 +219,25 @@ function TreeItem(props: TreeItemProps) {
   const { page, depth, childrenMap, isExpanded, isSelected, isRenaming } = props;
   const hasChildren = (childrenMap.get(page.id)?.length ?? 0) > 0;
   const label = page.title || t("untitledPage");
+  const rowClass = [
+    "tree-row",
+    isSelected && "selected",
+    props.isDragging && "dragging",
+    props.dropZone && `drop-${props.dropZone}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <li role="treeitem" aria-expanded={hasChildren ? isExpanded : undefined} aria-selected={isSelected}>
       <div
-        className={isSelected ? "tree-row selected" : "tree-row"}
+        className={rowClass}
         style={{ paddingLeft: 4 + depth * 16 }}
+        draggable={!isRenaming}
+        onDragStart={props.onDragStart}
+        onDragOver={props.onDragOver}
+        onDrop={props.onDrop}
+        onDragEnd={props.onDragEnd}
       >
         <button
           type="button"

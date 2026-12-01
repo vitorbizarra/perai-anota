@@ -11,6 +11,8 @@
   --border: #e5e5e3;
   --danger-bg: #fdecea;
   --danger-text: #8a1c12;
+  --accent: #2f80ed;
+  --accent-soft: rgba(47, 128, 237, 0.16);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -24,6 +26,8 @@
     --border: #333333;
     --danger-bg: #4a1d19;
     --danger-text: #ffc9c2;
+    --accent: #5a9cf2;
+    --accent-soft: rgba(90, 156, 242, 0.22);
   }
 }
 
@@ -154,6 +158,26 @@ button {
 .tree-row:hover .tree-actions,
 .tree-row:focus-within .tree-actions {
   display: inline-flex;
+}
+
+.tree-row.dragging {
+  opacity: 0.4;
+}
+
+.tree-row.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.tree-row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.tree-row.drop-inside {
+  background: var(--accent-soft);
+}
+
+.page-tree.drop-root {
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .tree-rename {
