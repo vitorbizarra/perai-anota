@@ -262,3 +262,13 @@ pub async fn move_page_to(
 ) -> Result<(), String> {
     pages::move_page_to(&mut *db.lock()?, id, workspace_id, parent_id).map_err(to_message)
 }
+
+// --- PDF ---------------------------------------------------------------------
+
+/// Opens the system print dialog for the window, where the page can be saved as
+/// PDF. Uses the webview's native printing, since `window.print()` does not
+/// work in every platform's webview (e.g. macOS).
+#[tauri::command]
+pub async fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.print().map_err(|e| format!("print error: {e}"))
+}

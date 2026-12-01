@@ -45,6 +45,7 @@ pub fn run() {
             commands::export_all_markdown,
             commands::backup_database,
             commands::app_info,
+            commands::print_page,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
