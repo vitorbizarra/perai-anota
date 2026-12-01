@@ -145,6 +145,27 @@ pub fn save_page(
     Ok(())
 }
 
+/// Changes only the title of a page, in both `pages` and the search index.
+pub fn rename_page(conn: &mut Connection, id: i64, title: &str) -> Result<()> {
+    let tx = conn.transaction()?;
+    let updated = tx.execute(
+        "UPDATE pages
+         SET title = ?2,
+             updated_at = MAX(updated_at + 1, CAST(unixepoch('subsec') * 1000 AS INTEGER))
+         WHERE id = ?1",
+        params![id, title],
+    )?;
+    if updated == 0 {
+        return Err(Error::PageNotFound);
+    }
+    tx.execute(
+        "UPDATE pages_fts SET title = ?2 WHERE rowid = ?1",
+        params![id, title],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Moves a page under `new_parent_id` (root when `None`) at `new_position`.
 /// Rejects moving a page into itself or into one of its descendants.
 pub fn move_page(
@@ -318,6 +339,27 @@ pub(crate) mod tests {
             Err(Error::InvalidContent)
         ));
         assert_eq!(get_page(&conn, page.id).unwrap(), page);
+    }
+
+    #[test]
+    fn rename_page_updates_title_and_index_but_keeps_body() {
+        let mut conn = open_in_memory().unwrap();
+        let page = create_page(&mut conn, None, "Old").unwrap();
+        save_page(&mut conn, page.id, "Old", "[]", "body text").unwrap();
+
+        rename_page(&mut conn, page.id, "New").unwrap();
+
+        let renamed = get_page(&conn, page.id).unwrap();
+        assert_eq!(renamed.title, "New");
+        assert_eq!(renamed.content, "[]");
+        assert_eq!(
+            fts_row(&conn, page.id),
+            Some(("New".into(), "body text".into()))
+        );
+        assert!(matches!(
+            rename_page(&mut conn, 99, "X"),
+            Err(Error::PageNotFound)
+        ));
     }
 
     #[test]

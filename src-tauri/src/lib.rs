@@ -24,6 +24,7 @@ pub fn run() {
             commands::get_page,
             commands::create_page,
             commands::save_page,
+            commands::rename_page,
             commands::move_page,
             commands::delete_page,
             commands::search_pages,

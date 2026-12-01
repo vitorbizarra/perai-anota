@@ -50,6 +50,10 @@ export function savePage(
   return invoke("save_page", { id, title, content, plainText });
 }
 
+export function renamePage(id: number, title: string): Promise<void> {
+  return invoke("rename_page", { id, title });
+}
+
 export function movePage(
   id: number,
   newParentId: number | null,

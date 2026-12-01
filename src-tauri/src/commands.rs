@@ -55,6 +55,11 @@ pub async fn save_page(
 }
 
 #[tauri::command]
+pub async fn rename_page(db: State<'_, Db>, id: i64, title: String) -> Result<(), String> {
+    pages::rename_page(&mut *db.lock()?, id, &title).map_err(to_message)
+}
+
+#[tauri::command]
 pub async fn move_page(
     db: State<'_, Db>,
     id: i64,
