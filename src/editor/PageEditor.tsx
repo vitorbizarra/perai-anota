@@ -6,7 +6,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 
-import { resolveMediaUrl, saveMedia } from "../api/media";
+import { cleanUpUnusedMedia, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
 import { autosaver } from "./autosave";
@@ -82,10 +82,16 @@ export function PageEditor(props: PageEditorProps) {
     }
   };
 
-  // Write pending edits as soon as the user leaves this page.
+  // Write pending edits as soon as the user leaves this page. Then delete the
+  // files of images, videos and audio removed from it: undo could restore them
+  // only while the page was open.
   useEffect(() => {
     const id = page.id;
-    return () => void autosaver.flush(id);
+    return () => {
+      void autosaver.flush(id).then((saved) => {
+        if (saved) cleanUpUnusedMedia().catch((e) => console.error("Media cleanup failed", e));
+      });
+    };
   }, [page.id]);
 
   return (

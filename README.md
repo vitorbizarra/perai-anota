@@ -9,9 +9,9 @@ Built with [Tauri 2](https://tauri.app), React, TypeScript, [BlockNote](https://
 
 Add them with the `/` menu (Image, Video, Audio, File), or by pasting or dropping a file into a
 page. Files are copied into a `media` folder next to `notes.db` and shown from there; links to files
-on the internet are not loaded, since the app never goes online. Files no page uses any more
-(counting pages in the trash) are deleted when the app starts or the trash is emptied, once they
-are more than a day old. A backup writes `<name>.db` plus a
+on the internet are not loaded, since the app never goes online. A removed file is deleted from
+the folder when you leave the page (until then, undo can bring it back), unless another page or a
+page in the trash still uses it. A backup writes `<name>.db` plus a
 `<name>-media` folder with the files its pages use: to restore one, put both back as `notes.db`
 and `media`.
 

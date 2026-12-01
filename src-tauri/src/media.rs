@@ -25,9 +25,10 @@ pub const MEDIA_DIR: &str = "media";
 /// Largest file accepted, in bytes.
 pub const MAX_FILE_SIZE: usize = 200 * 1024 * 1024;
 
-/// Unreferenced files younger than this are kept: they may belong to an edit
-/// that has not been saved yet, or to a deletion the user may still undo.
-pub const GARBAGE_GRACE: Duration = Duration::from_secs(24 * 60 * 60);
+/// Unreferenced files younger than this are kept: they may have just been
+/// added to a page whose edit is not saved yet. Removed files are otherwise
+/// deleted when the user leaves the page, once undo can no longer bring them back.
+pub const GARBAGE_GRACE: Duration = Duration::from_secs(5 * 60);
 
 /// The media folder for a database file.
 pub fn media_dir(database: &Path) -> PathBuf {

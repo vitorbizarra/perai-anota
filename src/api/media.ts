@@ -16,6 +16,11 @@ export async function saveMedia(file: File): Promise<string> {
   });
 }
 
+/** Deletes stored files that no page (including those in the trash) uses any more. */
+export function cleanUpUnusedMedia(): Promise<void> {
+  return invoke("clean_up_unused_media");
+}
+
 /**
  * The URL the webview loads a stored file from. The scheme's URL differs per
  * platform (`http://perai-media.localhost/` on Windows), so pages keep the

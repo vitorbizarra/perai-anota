@@ -400,3 +400,15 @@ fn clean_up_media(conn: &Connection, media: &MediaDir) {
         eprintln!("perai-anota: media cleanup failed: {e}");
     }
 }
+
+/// Deletes media removed from pages. The editor calls it after saving a page
+/// it is leaving, since its undo history (which could restore a removed
+/// image) goes away with it.
+#[tauri::command]
+pub async fn clean_up_unused_media(
+    db: State<'_, Db>,
+    media: State<'_, MediaDir>,
+) -> Result<(), String> {
+    clean_up_media(&*db.lock()?, &media);
+    Ok(())
+}

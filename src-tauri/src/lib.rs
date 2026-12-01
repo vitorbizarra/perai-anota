@@ -107,6 +107,7 @@ pub fn run() {
             commands::print_page,
             commands::data_version,
             commands::save_media,
+            commands::clean_up_unused_media,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
