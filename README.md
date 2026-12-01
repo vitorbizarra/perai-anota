@@ -9,7 +9,6 @@
 
 [English](#english) · [Português](#português)
 
-<!-- Screenshot: save it as docs/screenshots/main-window.png (PNG, about 1600×1000). -->
 <img src="docs/screenshots/main-window.png" alt="Peraí, Anota! showing a page in the editor, with the page tree in the sidebar" width="900">
 
 </div>
@@ -36,6 +35,10 @@ single SQLite file that you can back up or move whenever you want.
   database in one click.
 - **AI assistants (MCP)**: let Claude and other assistants read and write your pages.
 - Light, dark or system theme; interface in English or Brazilian Portuguese.
+
+<p align="center">
+  <img src="docs/screenshots/general-settings.png" alt="General settings, with the language and theme options" width="720">
+</p>
 
 ### Download
 
@@ -74,6 +77,10 @@ Open **Settings → Integrations** in the app for ready-to-paste setup for Claud
 Code, Codex, Gemini CLI, VS Code (Copilot) and other apps that support local (stdio) MCP servers,
 with the path of your installed executable. Apps that only connect to remote MCP servers by URL
 (ChatGPT on the web, the Gemini app) cannot use it, since the server never leaves your computer.
+
+<p align="center">
+  <img src="docs/screenshots/integration-settings.png" alt="Integrations settings, with setup instructions for each AI assistant" width="720">
+</p>
 
 Tools: `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`,
 `append_to_page`, `update_page` and `move_page_to_trash`. Pages are exchanged as Markdown. The
@@ -142,6 +149,10 @@ arquivo SQLite, que você pode copiar ou mover quando quiser.
   páginas.
 - Tema claro, escuro ou do sistema; interface em português do Brasil ou inglês.
 
+<p align="center">
+  <img src="docs/screenshots/general-settings.png" alt="Configurações gerais, com as opções de idioma e tema" width="720">
+</p>
+
 ### Download
 
 Os instaladores para Windows, macOS (Apple Silicon e Intel) e Linux estão na página de
@@ -180,6 +191,10 @@ Desktop, Claude Code, Codex, Gemini CLI, VS Code (Copilot) e outros apps compat�
 MCP locais (stdio), já com o caminho do executável instalado. Apps que só se conectam a servidores
 MCP remotos por URL (o ChatGPT na web, o app do Gemini) não conseguem usá-lo, já que o servidor
 nunca sai do seu computador.
+
+<p align="center">
+  <img src="docs/screenshots/integration-settings.png" alt="Configurações de integrações, com as instruções para cada assistente de IA" width="720">
+</p>
 
 Ferramentas: `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`,
 `append_to_page`, `update_page` e `move_page_to_trash`. As páginas trafegam em Markdown. O
