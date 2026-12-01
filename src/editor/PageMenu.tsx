@@ -6,6 +6,8 @@ import { DotsIcon } from "../sidebar/icons";
 export interface PageMenuItem {
   label: MessageKey;
   icon?: ReactNode;
+  /** Destructive action: shown in red, after a separator. */
+  danger?: boolean;
   onSelect: () => void;
   disabled?: boolean;
 }
@@ -48,9 +50,11 @@ export function PageMenu({ items }: { items: PageMenuItem[] }) {
         <ul className="menu" role="menu">
           {items.map((item) => (
             <li key={item.label} role="none">
+              {item.danger && <div role="separator" className="menu-separator" />}
               <button
                 type="button"
                 role="menuitem"
+                className={item.danger ? "menu-item-danger" : undefined}
                 disabled={item.disabled}
                 onClick={() => {
                   setOpen(false);

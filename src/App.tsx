@@ -469,6 +469,12 @@ function App() {
                   onSelect: handleExportPage,
                   disabled: busy,
                 },
+                {
+                  label: "moveToTrash",
+                  icon: <TrashIcon />,
+                  danger: true,
+                  onSelect: () => void handleTrashPage(openPage.id),
+                },
               ]}
             />
           </div>
