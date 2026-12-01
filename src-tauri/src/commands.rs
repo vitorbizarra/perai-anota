@@ -205,3 +205,22 @@ pub async fn backup_database(
     backup::backup_to(&*db.lock()?, &path).map_err(to_message)?;
     Ok(Some(display_path(&path)))
 }
+
+// --- App information ---------------------------------------------------------
+
+/// Version and data location, shown in the settings dialog.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub version: String,
+    pub database_path: String,
+}
+
+#[tauri::command]
+pub async fn app_info(app: AppHandle, db: State<'_, Db>) -> Result<AppInfo, String> {
+    let database_path = db.lock()?.path().unwrap_or_default().to_string();
+    Ok(AppInfo {
+        version: app.package_info().version.to_string(),
+        database_path,
+    })
+}
