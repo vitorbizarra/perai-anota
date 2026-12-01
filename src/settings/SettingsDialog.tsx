@@ -17,7 +17,6 @@ import {
   DownloadIcon,
   InfoIcon,
   LockIcon,
-  MonitorIcon,
   MoonIcon,
   PlugIcon,
   SlidersIcon,
@@ -40,10 +39,10 @@ const SECTIONS: { id: SectionId; label: MessageKey; icon: ReactNode }[] = [
 ];
 
 /** Light, dark or following the system: the app's own colors. */
-const MODE_OPTIONS: { value: ThemePreference; label: MessageKey; icon: ReactNode }[] = [
-  { value: "light", label: "themeLight", icon: <SunIcon /> },
-  { value: "dark", label: "themeDark", icon: <MoonIcon /> },
-  { value: "system", label: "themeSystem", icon: <MonitorIcon /> },
+const MODE_OPTIONS: { value: ThemePreference; label: MessageKey }[] = [
+  { value: "light", label: "themeLight" },
+  { value: "dark", label: "themeDark" },
+  { value: "system", label: "themeSystem" },
 ];
 
 /** Ready-made palettes, each built on the light or dark scheme. */
@@ -327,6 +326,7 @@ function ThemeSwatch({ theme, style }: { theme: string; style?: CSSProperties })
         <span className="theme-preview-lines">
           <span />
           <span />
+          <span />
         </span>
       </span>
     </span>
@@ -348,7 +348,7 @@ function ThemeGroup({ theme, onThemeChange, customTheme, onCustomThemeChange }: 
             <ThemeRow
               key={option.value}
               selected={theme === option.value}
-              tile={<span className="icon-tile">{option.icon}</span>}
+              tile={<ThemeSwatch theme={option.value} />}
               label={t(option.label)}
               onSelect={() => onThemeChange(option.value)}
             />

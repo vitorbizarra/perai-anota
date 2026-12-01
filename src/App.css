@@ -1289,21 +1289,26 @@ kbd {
 
 /* Theme cards */
 
-/* A small picture of a theme, as the tile of its row in the settings. */
+/* A picture of a theme's window, as the tile of its row in the settings. */
 .theme-preview {
+  position: relative;
   display: block;
   flex: none;
-  width: 44px;
-  height: 30px;
-  padding: 5px 0 0 6px;
+  width: 112px;
+  aspect-ratio: 16 / 10;
+  padding: 10px 0 0 10px;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 0.15s;
+}
+
+.choice-row:hover .theme-preview {
+  border-color: var(--text-muted);
 }
 
 .choice-row.selected .theme-preview {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .theme-preview-light {
@@ -1408,14 +1413,14 @@ kbd {
 .theme-preview-window {
   display: flex;
   height: 100%;
-  border-top-left-radius: 3px;
+  border-top-left-radius: 6px;
   background: var(--preview-window);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .theme-preview-sidebar {
   width: 28%;
-  border-top-left-radius: 3px;
+  border-top-left-radius: 6px;
   background: var(--preview-sidebar);
 }
 
@@ -1423,22 +1428,27 @@ kbd {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 3px;
-  padding: 5px 4px;
+  gap: 6px;
+  padding: 12px 10px;
 }
 
 .theme-preview-lines span {
-  height: 3px;
-  border-radius: 2px;
+  height: 5px;
+  border-radius: 3px;
   background: var(--preview-line);
 }
 
 .theme-preview-lines span:first-child {
-  width: 60%;
+  width: 55%;
+  height: 7px;
 }
 
 .theme-preview-lines span:nth-child(2) {
   width: 85%;
+}
+
+.theme-preview-lines span:nth-child(3) {
+  width: 70%;
 }
 
 /* Custom theme editor, under its row when "Custom" is chosen. */
