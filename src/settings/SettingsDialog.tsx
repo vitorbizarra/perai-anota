@@ -15,11 +15,12 @@ import {
   CloseIcon,
   DatabaseIcon,
   DownloadIcon,
+  GlobeIcon,
   InfoIcon,
   LockIcon,
   MoonIcon,
+  PaletteIcon,
   PlugIcon,
-  SlidersIcon,
   SunIcon,
 } from "../sidebar/icons";
 import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
@@ -29,10 +30,11 @@ import { IntegrationsSection } from "./IntegrationsSection";
 // The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
 import fluentEmojiLicense from "../../licenses/fluent-emoji.txt?raw";
 
-type SectionId = "general" | "data" | "integrations" | "about";
+type SectionId = "language" | "appearance" | "data" | "integrations" | "about";
 
 const SECTIONS: { id: SectionId; label: MessageKey; icon: ReactNode }[] = [
-  { id: "general", label: "general", icon: <SlidersIcon /> },
+  { id: "language", label: "language", icon: <GlobeIcon /> },
+  { id: "appearance", label: "appearance", icon: <PaletteIcon /> },
   { id: "integrations", label: "integrations", icon: <PlugIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
   { id: "about", label: "about", icon: <InfoIcon /> },
@@ -76,7 +78,7 @@ interface SettingsDialogProps {
 
 export function SettingsDialog(props: SettingsDialogProps) {
   const { onClose } = props;
-  const [section, setSection] = useState<SectionId>("general");
+  const [section, setSection] = useState<SectionId>("language");
   const [info, setInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
@@ -135,7 +137,8 @@ export function SettingsDialog(props: SettingsDialogProps) {
           </header>
 
           <div className="settings-content">
-            {section === "general" && <GeneralSection {...props} />}
+            {section === "language" && <LanguageGroup />}
+            {section === "appearance" && <ThemeGroup {...props} />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
             {section === "about" && <AboutSection info={info} />}
@@ -152,20 +155,10 @@ const LANGUAGE_OPTIONS: Record<Language, { name: MessageKey; code: string }> = {
   en: { name: "languageNameEn", code: "EN" },
 };
 
-function GeneralSection(props: SettingsDialogProps) {
-  return (
-    <>
-      <LanguageGroup />
-      <ThemeGroup {...props} />
-    </>
-  );
-}
-
 function LanguageGroup() {
   const language = useLanguage();
   return (
     <section className="settings-group">
-      <h3>{t("language")}</h3>
       <p className="settings-description">{t("languageDescription")}</p>
       <div className="setting-rows language-options" role="radiogroup" aria-label={t("language")}>
         {LANGUAGES.map((option) => {

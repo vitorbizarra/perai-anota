@@ -33,7 +33,7 @@ export const ptBR = {
   cancel: "Cancelar",
 
   settings: "Configurações",
-  general: "Geral",
+  appearance: "Aparência",
   language: "Idioma",
   languageDescription: "Idioma dos menus, botões e mensagens do app.",
   // Language names are always shown in their own language.

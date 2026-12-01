@@ -34,7 +34,7 @@ export const en: Record<MessageKey, string> = {
   cancel: "Cancel",
 
   settings: "Settings",
-  general: "General",
+  appearance: "Appearance",
   language: "Language",
   languageDescription: "Language of the app's menus, buttons and messages.",
   languageNamePtBR: "Português (Brasil)",
