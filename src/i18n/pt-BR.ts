@@ -12,7 +12,10 @@ export const ptBR = {
   themeSystem: "Sistema",
 
   exportPage: "Exportar página em Markdown",
-  exportAll: "Exportar tudo em Markdown",
+  exportAll: "Exportar todas as páginas em Markdown",
+  pageActions: "Ações da página",
+  data: "Dados",
+  backupHint: "O backup é uma cópia completa do banco de dados, que pode ser guardada em outro lugar.",
   backup: "Fazer backup do banco",
   exportPageDialogTitle: "Exportar página em Markdown",
   exportAllDialogTitle: "Escolha a pasta para exportar as páginas",

@@ -14,6 +14,7 @@ import {
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { autosaver } from "./editor/autosave";
 import { PageEditor } from "./editor/PageEditor";
+import { PageMenu } from "./editor/PageMenu";
 import { pageToMarkdown } from "./export/markdown";
 import { format, t, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
@@ -245,15 +246,6 @@ function App() {
               <button type="button" onClick={() => setSettingsOpen(true)}>
                 <GearIcon /> {t("settings")}
               </button>
-              <button type="button" onClick={handleExportPage} disabled={busy || selectedId === null}>
-                {t("exportPage")}
-              </button>
-              <button type="button" onClick={handleExportAll} disabled={busy || pages.length === 0}>
-                {t("exportAll")}
-              </button>
-              <button type="button" onClick={handleBackup} disabled={busy}>
-                {t("backup")}
-              </button>
             </div>
           }
         />
@@ -277,6 +269,13 @@ function App() {
             <button type="button" onClick={() => setNotice(null)}>
               {t("dismiss")}
             </button>
+          </div>
+        )}
+        {openPage && (
+          <div className="page-toolbar">
+            <PageMenu
+              items={[{ label: "exportPage", onSelect: handleExportPage, disabled: busy }]}
+            />
           </div>
         )}
         {openPage ? (
@@ -306,7 +305,20 @@ function App() {
           theme={theme.preference}
           onThemeChange={theme.setPreference}
           onClose={closeSettings}
-        />
+        >
+          <section className="settings-section">
+            <h3>{t("data")}</h3>
+            <div className="settings-actions">
+              <button type="button" onClick={handleExportAll} disabled={busy || pages.length === 0}>
+                {t("exportAll")}
+              </button>
+              <button type="button" onClick={handleBackup} disabled={busy}>
+                {t("backup")}
+              </button>
+            </div>
+            <p className="settings-hint">{t("backupHint")}</p>
+          </section>
+        </SettingsDialog>
       )}
 
       {searchOpen && (
