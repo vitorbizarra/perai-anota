@@ -9,6 +9,7 @@ import {
   movePageTo,
   renamePage,
   savePage,
+  setPageCover,
   setPageFullWidth,
   setPageIcon,
   type Page,
@@ -56,8 +57,8 @@ const EXTERNAL_CHANGES_POLL_MS = 1500;
 const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
 const WORKSPACE_KEY = "perai-anota.workspace";
 
-/** Deletes a replaced image icon's file, unless something else still uses it. */
-function releaseIconImage(previous: string | null | undefined, next: string | null): void {
+/** Deletes a replaced icon or cover image's file, unless something else still uses it. */
+function releaseImage(previous: string | null | undefined, next: string | null): void {
   if (!isImageIcon(previous) || previous === next) return;
   cleanUpUnusedMedia([previous]).catch((err: unknown) => console.error("Media cleanup failed", err));
 }
@@ -402,7 +403,7 @@ function App() {
     setWorkspaces((current) => current.map((w) => (w.id === id ? { ...w, ...fields } : w)));
     try {
       await updateWorkspace(id, fields);
-      releaseIconImage(previous.find((w) => w.id === id)?.icon, fields.icon);
+      releaseImage(previous.find((w) => w.id === id)?.icon, fields.icon);
     } catch (err) {
       setWorkspaces(previous);
       showError(err);
@@ -474,6 +475,22 @@ function App() {
     }
   };
 
+  const handleCoverChange = useCallback(
+    async (id: number, cover: string | null, coverPosition: number) => {
+      const previous = openPageRef.current;
+      if (previous?.id !== id) return;
+      setOpenPage({ ...previous, cover, coverPosition });
+      try {
+        await setPageCover(id, cover, coverPosition);
+        releaseImage(previous.cover, cover);
+      } catch (err) {
+        setOpenPage((current) => (current?.id === id ? { ...current, cover: previous.cover } : current));
+        showError(err);
+      }
+    },
+    [showError],
+  );
+
   const handleToggleFullWidth = async () => {
     if (!openPage) return;
     const fullWidth = !openPage.fullWidth;
@@ -531,7 +548,7 @@ function App() {
       setPages((current) => current.map((p) => (p.id === id ? { ...p, icon } : p)));
       try {
         await setPageIcon(id, icon);
-        releaseIconImage(previous, icon);
+        releaseImage(previous, icon);
       } catch (err) {
         showError(err);
         reloadPages();
@@ -652,6 +669,7 @@ function App() {
             historySlot={historySlot}
             onCreateSubpage={() => addPage(openPage.id)}
             onOpenPage={setSelectedId}
+            onCoverChange={handleCoverChange}
           />
         ) : (
           selectedId === null ? (

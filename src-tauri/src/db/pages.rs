@@ -33,10 +33,14 @@ pub struct Page {
     pub deleted_at: Option<i64>,
     /// Whether the page spans the window's width instead of a centered column.
     pub full_width: bool,
+    /// Banner at the top: a stored image or `preset:<name>`; `None` for none.
+    pub cover: Option<String>,
+    /// Vertical position of a cover image, from 0 (top) to 100 (bottom).
+    pub cover_position: f64,
 }
 
 const PAGE_COLUMNS: &str = "id, workspace_id, parent_id, title, icon, content, position, archived, \
-     created_at, updated_at, deleted_at, full_width";
+     created_at, updated_at, deleted_at, full_width, cover, cover_position";
 
 fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
     Ok(Page {
@@ -52,6 +56,8 @@ fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
         updated_at: row.get(9)?,
         deleted_at: row.get(10)?,
         full_width: row.get(11)?,
+        cover: row.get(12)?,
+        cover_position: row.get(13)?,
     })
 }
 
@@ -233,6 +239,46 @@ pub fn set_page_full_width(conn: &Connection, id: i64, full_width: bool) -> Resu
     let updated = conn.execute(
         "UPDATE pages SET full_width = ?2 WHERE id = ?1",
         params![id, full_width],
+    )?;
+    if updated == 0 {
+        return Err(Error::PageNotFound);
+    }
+    Ok(())
+}
+
+/// True for a preset cover name: `preset:` and up to 32 lowercase letters,
+/// digits and dashes. The app knows which presets exist; unknown ones show a
+/// neutral background.
+fn is_preset_cover(cover: &str) -> bool {
+    cover.strip_prefix("preset:").is_some_and(|name| {
+        !name.is_empty()
+            && name.len() <= 32
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    })
+}
+
+/// Sets the page cover (a stored image or a preset) and the position of a
+/// cover image, or removes the cover with `None`.
+pub fn set_page_cover(
+    conn: &Connection,
+    id: i64,
+    cover: Option<&str>,
+    position: f64,
+) -> Result<()> {
+    let cover = cover.map(str::trim).filter(|c| !c.is_empty());
+    if cover.is_some_and(|c| !crate::media::is_image_url(c) && !is_preset_cover(c)) {
+        return Err(Error::InvalidCover);
+    }
+    let position = if position.is_finite() {
+        position.clamp(0.0, 100.0)
+    } else {
+        50.0
+    };
+    let updated = conn.execute(
+        "UPDATE pages SET cover = ?2, cover_position = ?3 WHERE id = ?1",
+        params![id, cover, position],
     )?;
     if updated == 0 {
         return Err(Error::PageNotFound);
@@ -544,6 +590,52 @@ pub(crate) mod tests {
         set_page_icon(&conn, page.id, Some("🍰")).unwrap();
         set_page_icon(&conn, page.id, None).unwrap();
         assert_eq!(get_page(&conn, page.id).unwrap().icon, None);
+    }
+
+    #[test]
+    fn set_page_cover_accepts_images_and_presets() {
+        let mut conn = open_in_memory().unwrap();
+        let page = create_page(&mut conn, 1, None, "P").unwrap();
+        assert_eq!((page.cover, page.cover_position), (None, 50.0));
+
+        set_page_cover(&conn, page.id, Some("preset:sunset"), 50.0).unwrap();
+        assert_eq!(
+            get_page(&conn, page.id).unwrap().cover.as_deref(),
+            Some("preset:sunset")
+        );
+
+        set_page_cover(
+            &conn,
+            page.id,
+            Some("perai-media://0123456789abcdef.jpg"),
+            140.0,
+        )
+        .unwrap();
+        let saved = get_page(&conn, page.id).unwrap();
+        assert_eq!(
+            saved.cover.as_deref(),
+            Some("perai-media://0123456789abcdef.jpg")
+        );
+        assert_eq!(saved.cover_position, 100.0);
+
+        set_page_cover(&conn, page.id, None, 50.0).unwrap();
+        assert_eq!(get_page(&conn, page.id).unwrap().cover, None);
+
+        for invalid in [
+            "https://example.com/a.png",
+            "preset:",
+            "preset:Bad Name",
+            "perai-media://a.pdf",
+        ] {
+            assert!(matches!(
+                set_page_cover(&conn, page.id, Some(invalid), 50.0),
+                Err(Error::InvalidCover)
+            ));
+        }
+        assert!(matches!(
+            set_page_cover(&conn, 99, None, 50.0),
+            Err(Error::PageNotFound)
+        ));
     }
 
     #[test]

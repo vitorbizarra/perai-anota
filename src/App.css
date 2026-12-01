@@ -851,6 +851,159 @@ body.is-selecting-blocks {
   color: var(--text);
 }
 
+/* --- Page cover --------------------------------------------------------- */
+
+/* The banner spans the whole content area, above the centered column. */
+.page-cover {
+  position: relative;
+  height: 30vh;
+  min-height: 160px;
+  max-height: 280px;
+  overflow: hidden;
+  background: var(--bg-selected);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.page-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.page-cover.is-repositioning {
+  cursor: grab;
+}
+
+.page-cover.is-repositioning:active {
+  cursor: grabbing;
+}
+
+.page-cover-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-size: 13px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Change, reposition and remove: a small button group on the banner. */
+.page-cover-controls {
+  position: absolute;
+  right: 24px;
+  bottom: 12px;
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.page-cover:hover .page-cover-controls,
+.page-cover-controls.is-visible,
+.page-cover-controls:focus-within {
+  opacity: 1;
+}
+
+.page-cover-controls button {
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.page-cover-controls button + button {
+  border-left: 1px solid var(--border);
+}
+
+.page-cover-controls button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.cover-picker {
+  position: absolute;
+  right: 24px;
+  bottom: 48px;
+  z-index: 20;
+  width: min(360px, calc(100% - 48px));
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+  cursor: default;
+}
+
+.cover-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cover-picker-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cover-picker-error {
+  margin: 8px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.cover-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cover-swatch {
+  height: 44px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.cover-swatch:hover {
+  border-color: var(--text-muted);
+}
+
+.cover-swatch.selected {
+  border-color: var(--accent);
+}
+
+/* With a cover, the icon sits over the banner's bottom edge, as in Notion. */
+.page.has-cover .page-editor {
+  padding-top: 0;
+}
+
+.page.has-cover .page-header {
+  padding-top: 16px;
+}
+
+.page.has-cover .page-header.has-icon {
+  margin-top: -52px;
+  padding-top: 0;
+}
+
 /* "Full width": the page uses the whole window instead of a centered column. */
 .page-editor.full-width {
   max-width: none;
@@ -879,9 +1032,22 @@ body.is-selecting-blocks {
   background: var(--bg-hover);
 }
 
-.add-icon {
-  padding: 4px 8px;
+/* "Add icon" and "Add cover", shown on hover above the title. */
+.page-header-actions {
+  display: flex;
+  gap: 2px;
   margin-left: -8px;
+}
+
+.page-header .page-icon + .page-header-actions {
+  margin-top: 4px;
+}
+
+.add-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -2458,6 +2624,9 @@ kbd {
   .sidebar,
   .sidebar-resizer,
   .block-selection-box,
+  .page-cover-controls,
+  .page-cover-hint,
+  .cover-picker,
   .block-selection-highlight,
   .sidebar-expand,
   .page-toolbar,

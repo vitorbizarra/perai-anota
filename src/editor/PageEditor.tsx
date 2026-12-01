@@ -25,12 +25,13 @@ import "@blocknote/mantine/style.css";
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
-import { PageIcon, RedoIcon, UndoIcon } from "../sidebar/icons";
+import { ImageIcon, PageIcon, RedoIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { useBlockSelection } from "./blockSelection";
 import { editorSchema, syntaxHighlighter } from "./schema";
 import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
+import { PageCover, randomCover } from "./PageCover";
 import { withCurrentLinkTitles } from "./pageLinks";
 
 interface PageEditorProps {
@@ -49,6 +50,8 @@ interface PageEditorProps {
   onCreateSubpage: () => Promise<number | null>;
   /** Opens another page, such as a subpage just created from the slash menu. */
   onOpenPage: (id: number) => void;
+  /** Sets or removes (null) the cover, owned by the parent like the icon. */
+  onCoverChange: (id: number, cover: string | null, position: number) => void;
 }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -77,7 +80,7 @@ function parseContent(content: string): PartialBlock[] | undefined {
 
 export function PageEditor(props: PageEditorProps) {
   const { page, title, onTitleChange, icon, onIconChange, theme, historySlot } = props;
-  const { onCreateSubpage, onOpenPage } = props;
+  const { onCreateSubpage, onOpenPage, onCoverChange } = props;
   const [pickerOpen, setPickerOpen] = useState(false);
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   // Stored files this page used while open, so the ones removed from it can be
@@ -206,68 +209,92 @@ export function PageEditor(props: PageEditorProps) {
   }, [page.id]);
 
   return (
-    <div className={page.fullWidth ? "page-editor full-width" : "page-editor"} ref={rootRef}>
-      {historySlot &&
-        createPortal(
-          <>
+    <div className={page.cover ? "page has-cover" : "page"}>
+      {page.cover && (
+        <PageCover
+          cover={page.cover}
+          position={page.coverPosition}
+          onChange={(cover, position) => onCoverChange(page.id, cover, position)}
+        />
+      )}
+      <div className={page.fullWidth ? "page-editor full-width" : "page-editor"} ref={rootRef}>
+        {historySlot &&
+          createPortal(
+            <>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={handleUndo}
+                disabled={!historyState.canUndo}
+                aria-label={t("undo")}
+                title={`${t("undo")} (${UNDO_SHORTCUT})`}
+              >
+                <UndoIcon />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={handleRedo}
+                disabled={!historyState.canRedo}
+                aria-label={t("redo")}
+                title={`${t("redo")} (${REDO_SHORTCUT})`}
+              >
+                <RedoIcon />
+              </button>
+            </>,
+            historySlot,
+          )}
+        <div className={icon ? "page-header has-icon" : "page-header"}>
+          {icon ? (
             <button
               type="button"
-              className="icon-button"
-              onClick={handleUndo}
-              disabled={!historyState.canUndo}
-              aria-label={t("undo")}
-              title={`${t("undo")} (${UNDO_SHORTCUT})`}
+              className="page-icon"
+              onClick={() => setPickerOpen(true)}
+              aria-label={t("changeIcon")}
+              title={t("changeIcon")}
             >
-              <UndoIcon />
+              <IconContent icon={icon} />
             </button>
-            <button
-              type="button"
-              className="icon-button"
-              onClick={handleRedo}
-              disabled={!historyState.canRedo}
-              aria-label={t("redo")}
-              title={`${t("redo")} (${REDO_SHORTCUT})`}
-            >
-              <RedoIcon />
-            </button>
-          </>,
-          historySlot,
-        )}
-      <div className={icon ? "page-header has-icon" : "page-header"}>
-        {icon ? (
-          <button
-            type="button"
-            className="page-icon"
-            onClick={() => setPickerOpen(true)}
-            aria-label={t("changeIcon")}
-            title={t("changeIcon")}
-          >
-            <IconContent icon={icon} />
-          </button>
-        ) : (
-          <button type="button" className="add-icon" onClick={() => setPickerOpen(true)}>
-            {t("addIcon")}
-          </button>
-        )}
-        {pickerOpen && (
-          <EmojiPicker
-            onSelect={(emoji) => onIconChange(page.id, emoji)}
-            onRemove={icon ? () => onIconChange(page.id, null) : undefined}
-            onClose={() => setPickerOpen(false)}
-          />
-        )}
+          ) : null}
+          {(!icon || !page.cover) && (
+            <div className="page-header-actions">
+              {!icon && (
+                <button type="button" className="add-icon" onClick={() => setPickerOpen(true)}>
+                  {t("addIcon")}
+                </button>
+              )}
+              {!page.cover && (
+                <button
+                  type="button"
+                  className="add-icon"
+                  onClick={() => onCoverChange(page.id, randomCover(), 50)}
+                >
+                  <ImageIcon />
+                  {t("addCover")}
+                </button>
+              )}
+            </div>
+          )}
+          {pickerOpen && (
+            <EmojiPicker
+              onSelect={(emoji) => onIconChange(page.id, emoji)}
+              onRemove={icon ? () => onIconChange(page.id, null) : undefined}
+              onClose={() => setPickerOpen(false)}
+            />
+          )}
+        </div>
+        <input
+          className="page-title"
+          value={title}
+          placeholder={t("titlePlaceholder")}
+          onChange={handleTitleChange}
+          onKeyDown={handleTitleKeyDown}
+          aria-label={t("titlePlaceholder")}
+        />
+        <BlockNoteView editor={editor} theme={theme} onChange={handleEditorChange} slashMenu={false}>
+          <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
+        </BlockNoteView>
       </div>
-      <input
-        className="page-title"
-        value={title}
-        placeholder={t("titlePlaceholder")}
-        onChange={handleTitleChange}
-        onKeyDown={handleTitleKeyDown}
-        aria-label={t("titlePlaceholder")}
-      />
-      <BlockNoteView editor={editor} theme={theme} onChange={handleEditorChange} slashMenu={false}>
-        <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
-      </BlockNoteView>
     </div>
   );
 }

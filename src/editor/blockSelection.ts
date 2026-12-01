@@ -33,6 +33,7 @@ const NO_BOX_START = [
   ".bn-suggestion-menu",
   ".bn-table-handle",
   ".page-header",
+  ".page-cover",
   ".page-title",
   ".page-toolbar",
   ".sidebar-expand",

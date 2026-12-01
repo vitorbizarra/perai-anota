@@ -118,6 +118,16 @@ pub async fn set_page_full_width(
 }
 
 #[tauri::command]
+pub async fn set_page_cover(
+    db: State<'_, Db>,
+    id: i64,
+    cover: Option<String>,
+    position: f64,
+) -> Result<(), String> {
+    pages::set_page_cover(&*db.lock()?, id, cover.as_deref(), position).map_err(to_message)
+}
+
+#[tauri::command]
 pub async fn move_page(
     db: State<'_, Db>,
     id: i64,

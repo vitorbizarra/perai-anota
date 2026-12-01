@@ -81,6 +81,16 @@ export function FullWidthIcon() {
   );
 }
 
+export function ImageIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2" y="3" width="12" height="10" rx="1.5" />
+      <circle cx="5.8" cy="6.5" r="1.1" />
+      <path d="m3 12 3.5-3.5 2.5 2.5 1.5-1.5L13.5 12" />
+    </svg>
+  );
+}
+
 export function HomeIcon() {
   return (
     <svg {...common}>

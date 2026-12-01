@@ -20,6 +20,10 @@ export interface Page extends PageSummary {
   deletedAt: number | null;
   /** Whether the page spans the window's width instead of a centered column. */
   fullWidth: boolean;
+  /** Banner at the top: a `perai-media://` image or `preset:<name>`. */
+  cover: string | null;
+  /** Vertical position of a cover image, from 0 (top) to 100 (bottom). */
+  coverPosition: number;
 }
 
 /** Mirrors `db::search::SearchResult` in Rust. */
@@ -70,6 +74,11 @@ export function setPageIcon(id: number, icon: string | null): Promise<void> {
 
 export function setPageFullWidth(id: number, fullWidth: boolean): Promise<void> {
   return invoke("set_page_full_width", { id, fullWidth });
+}
+
+/** Sets or removes (null) the page cover, with the position of a cover image. */
+export function setPageCover(id: number, cover: string | null, position: number): Promise<void> {
+  return invoke("set_page_cover", { id, cover, position });
 }
 
 export function movePage(
