@@ -13,6 +13,16 @@
   --danger-text: #8a1c12;
   --accent: #2f80ed;
   --accent-soft: rgba(47, 128, 237, 0.16);
+  --accent-contrast: #ffffff;
+  --danger: #d93025;
+  --danger-soft: rgba(217, 48, 37, 0.1);
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.18);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.35);
+  --backdrop: rgba(0, 0, 0, 0.35);
 }
 
 /* data-theme is set from the user's preference (light, dark or system) in theme.ts. */
@@ -29,6 +39,11 @@
   --danger-text: #ffc9c2;
   --accent: #5a9cf2;
   --accent-soft: rgba(90, 156, 242, 0.22);
+  --danger: #ff7b72;
+  --danger-soft: rgba(255, 123, 114, 0.14);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --backdrop: rgba(0, 0, 0, 0.55);
 }
 
 * {
@@ -399,9 +414,9 @@ button {
   height: 400px;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  box-shadow: var(--shadow-popover);
 }
 
 .emoji-picker-header {
@@ -613,7 +628,7 @@ kbd {
   justify-content: center;
   align-items: flex-start;
   padding-top: 12vh;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--backdrop);
 }
 
 .search-dialog {
@@ -727,11 +742,8 @@ kbd {
   justify-content: center;
   align-items: flex-start;
   padding-top: 12vh;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--backdrop);
 }
-
-
-
 
 .link-button {
   padding: 0;
@@ -741,11 +753,6 @@ kbd {
   text-decoration: underline;
   cursor: pointer;
 }
-
-
-
-
-
 
 .page-toolbar {
   position: sticky;
@@ -768,22 +775,22 @@ kbd {
   right: 0;
   min-width: 220px;
   margin: 0;
-  padding: 4px;
+  padding: 6px;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-popover);
 }
 
 .menu button {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: transparent;
   text-align: left;
   cursor: pointer;
@@ -797,11 +804,6 @@ kbd {
   opacity: 0.5;
   cursor: default;
 }
-
-
-
-
-
 
 .search-result-title > span:last-child {
   overflow: hidden;
@@ -817,9 +819,9 @@ kbd {
   height: min(540px, calc(100vh - 64px));
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-modal);
 }
 
 .modal-backdrop.centered {
@@ -1108,10 +1110,11 @@ kbd {
 .button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 6px 12px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius);
   background: var(--bg);
   font-weight: 500;
   white-space: nowrap;
@@ -1125,6 +1128,70 @@ kbd {
 .button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.button svg {
+  flex: none;
+}
+
+.button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.button.primary:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+.button.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.button.danger:hover:not(:disabled) {
+  background: var(--danger);
+  filter: brightness(1.08);
+}
+
+/* Text inputs used in dialogs and pickers. */
+.input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Square tile holding an icon, as in the settings rows. */
+.icon-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius);
+  background: var(--bg-sidebar);
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.icon-tile svg {
+  width: 17px;
+  height: 17px;
 }
 
 .storage-card {
