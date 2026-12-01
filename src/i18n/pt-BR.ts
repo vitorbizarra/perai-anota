@@ -28,7 +28,6 @@ export const ptBR = {
   // Language names are always shown in their own language.
   languageNamePtBR: "Português (Brasil)",
   languageNameEn: "English",
-  appearance: "Aparência",
   theme: "Tema",
   themeLight: "Claro",
   themeDark: "Escuro",

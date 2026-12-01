@@ -1,7 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { appInfo, type AppInfo } from "../api/app";
-import { format, t, type MessageKey } from "../i18n";
+import {
+  format,
+  LANGUAGES,
+  setLanguage,
+  t,
+  useLanguage,
+  type Language,
+  type MessageKey,
+} from "../i18n";
 import {
   CheckIcon,
   CloseIcon,
@@ -11,16 +19,16 @@ import {
   LockIcon,
   MonitorIcon,
   MoonIcon,
-  PaletteIcon,
+  SlidersIcon,
   SunIcon,
 } from "../sidebar/icons";
 import type { ThemePreference } from "../theme";
 import { SettingRow } from "../ui/SettingRow";
 
-type SectionId = "appearance" | "data" | "about";
+type SectionId = "general" | "data" | "about";
 
 const SECTIONS: { id: SectionId; label: MessageKey; icon: ReactNode }[] = [
-  { id: "appearance", label: "appearance", icon: <PaletteIcon /> },
+  { id: "general", label: "general", icon: <SlidersIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
   { id: "about", label: "about", icon: <InfoIcon /> },
 ];
@@ -45,7 +53,7 @@ interface SettingsDialogProps {
 
 export function SettingsDialog(props: SettingsDialogProps) {
   const { onClose } = props;
-  const [section, setSection] = useState<SectionId>("appearance");
+  const [section, setSection] = useState<SectionId>("general");
   const [info, setInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
@@ -104,7 +112,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
           </header>
 
           <div className="settings-content">
-            {section === "appearance" && <AppearanceSection {...props} />}
+            {section === "general" && <GeneralSection {...props} />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "about" && <AboutSection info={info} />}
           </div>
@@ -114,7 +122,56 @@ export function SettingsDialog(props: SettingsDialogProps) {
   );
 }
 
-function AppearanceSection({ theme, onThemeChange }: SettingsDialogProps) {
+/** Name of each language in that language, and a short code for its tile. */
+const LANGUAGE_OPTIONS: Record<Language, { name: MessageKey; code: string }> = {
+  "pt-BR": { name: "languageNamePtBR", code: "PT" },
+  en: { name: "languageNameEn", code: "EN" },
+};
+
+function GeneralSection(props: SettingsDialogProps) {
+  return (
+    <>
+      <LanguageGroup />
+      <ThemeGroup {...props} />
+    </>
+  );
+}
+
+function LanguageGroup() {
+  const language = useLanguage();
+  return (
+    <section className="settings-group">
+      <h3>{t("language")}</h3>
+      <p className="settings-description">{t("languageDescription")}</p>
+      <div className="setting-rows language-options" role="radiogroup" aria-label={t("language")}>
+        {LANGUAGES.map((option) => {
+          const selected = option === language;
+          return (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              lang={option}
+              className={selected ? "setting-row language-option selected" : "setting-row language-option"}
+              onClick={() => setLanguage(option)}
+            >
+              <span className="icon-tile language-code">{LANGUAGE_OPTIONS[option].code}</span>
+              <span className="setting-row-text setting-row-title">{t(LANGUAGE_OPTIONS[option].name)}</span>
+              {selected && (
+                <span className="language-check">
+                  <CheckIcon />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function ThemeGroup({ theme, onThemeChange }: SettingsDialogProps) {
   return (
     <section className="settings-group">
       <h3>{t("theme")}</h3>

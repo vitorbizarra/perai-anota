@@ -1580,3 +1580,39 @@ kbd {
 .sidebar-actions button.sidebar-trash:hover:not(:disabled) {
   background: var(--danger-soft);
 }
+
+/* Language choices: setting rows that act as radio buttons. */
+.language-option {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.language-option:hover {
+  background: var(--bg-hover);
+}
+
+.language-option.selected .language-code {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.language-code {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.language-check {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+
+.settings-group + .settings-group {
+  margin-top: 28px;
+}

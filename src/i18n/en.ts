@@ -29,7 +29,6 @@ export const en: Record<MessageKey, string> = {
   languageDescription: "Language of the app's menus, buttons and messages.",
   languageNamePtBR: "Português (Brasil)",
   languageNameEn: "English",
-  appearance: "Appearance",
   theme: "Theme",
   themeLight: "Light",
   themeDark: "Dark",
