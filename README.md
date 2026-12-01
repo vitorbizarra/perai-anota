@@ -22,22 +22,28 @@ single SQLite file that you can back up or move whenever you want.
 
 ### Features
 
-- **Block editor**: headings, lists, to-dos, quotes, code, tables and more, with a `/` menu,
-  Markdown shortcuts, and undo/redo buttons.
-- **Nested pages**: organize pages in a tree, drag them around the sidebar, give each one an
-  emoji icon.
-- **Workspaces**: keep separate sets of pages (work, personal…), each with its own emoji or
-  colored initials.
+- **Block editor**: headings, lists, to-dos, quotes, code with syntax highlighting, columns,
+  tables with merged and colored cells, and more, with a `/` menu, Markdown shortcuts and
+  undo/redo buttons. Select whole blocks as in Notion: drag a box around them, or press
+  <kbd>Esc</kbd>.
+- **Nested pages**: organize pages in a tree, drag them around the sidebar (or resize it), and
+  create linked subpages with `/page`. Give each page an emoji or an image as icon, a cover,
+  and a full-width layout if you like.
+- **Start screen** with your recent pages and templates (meeting notes, to-do list, journal,
+  reading list, project, weekly plan).
+- **Workspaces**: keep separate sets of pages (work, personal…), each with its own emoji, image
+  or colored initials.
 - **Images, video and audio** stored locally, next to your notes.
 - **Search** across every page with <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).
 - **Trash**: deleted pages can be restored until you empty it.
-- **Export** a page or a whole workspace as Markdown, or a page as PDF; **back up** the whole
-  database in one click.
+- **Export** a page or a whole workspace as Markdown, or a page as PDF, or copy a page as
+  Markdown; **back up** the whole database in one click.
 - **AI assistants (MCP)**: let Claude and other assistants read and write your pages.
-- Light, dark or system theme; interface in English or Brazilian Portuguese.
+- **Themes**: light, dark or system, eleven palettes (Dracula, Nord, Catppuccin, Rosé Pine,
+  Sakura…) or your own colors; interface in English or Brazilian Portuguese.
 
 <p align="center">
-  <img src="docs/screenshots/general-settings.png" alt="General settings, with the language and theme options" width="720">
+  <img src="docs/screenshots/theme-settings.png" alt="Appearance settings, with the light, dark and system themes and the palettes" width="720">
 </p>
 
 ### Download
@@ -134,23 +140,29 @@ arquivo SQLite, que você pode copiar ou mover quando quiser.
 
 ### Funcionalidades
 
-- **Editor de blocos**: títulos, listas, tarefas, citações, código, tabelas e mais, com menu `/`,
-  atalhos de Markdown e botões de desfazer/refazer.
-- **Páginas aninhadas**: organize as páginas em árvore, arraste-as pela barra lateral e dê um
-  emoji de ícone a cada uma.
-- **Workspaces**: conjuntos separados de páginas (trabalho, pessoal…), cada um com seu emoji ou
-  iniciais coloridas.
+- **Editor de blocos**: títulos, listas, tarefas, citações, código com destaque de sintaxe,
+  colunas, tabelas com células mescladas e coloridas, e mais, com menu `/`, atalhos de Markdown
+  e botões de desfazer/refazer. Selecione blocos inteiros como no Notion: arraste uma caixa em
+  volta deles ou aperte <kbd>Esc</kbd>.
+- **Páginas aninhadas**: organize as páginas em árvore, arraste-as pela barra lateral (que também
+  pode ser redimensionada) e crie subpáginas com link usando `/página`. Dê a cada página um
+  emoji ou uma imagem de ícone, uma capa e, se quiser, largura total.
+- **Tela inicial** com as páginas recentes e modelos (notas de reunião, lista de tarefas, diário,
+  lista de leitura, projeto, planejamento semanal).
+- **Workspaces**: conjuntos separados de páginas (trabalho, pessoal…), cada um com seu emoji,
+  imagem ou iniciais coloridas.
 - **Imagens, vídeo e áudio** guardados localmente, junto das suas notas.
 - **Busca** em todas as páginas com <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> no macOS).
 - **Lixeira**: páginas excluídas podem ser restauradas até você esvaziá-la.
-- **Exporte** uma página ou um workspace inteiro em Markdown, ou uma página em PDF; faça
-  **backup** do banco inteiro com um clique.
+- **Exporte** uma página ou um workspace inteiro em Markdown, ou uma página em PDF, ou copie uma
+  página como Markdown; faça **backup** do banco inteiro com um clique.
 - **Assistentes de IA (MCP)**: deixe o Claude e outros assistentes lerem e escreverem nas suas
   páginas.
-- Tema claro, escuro ou do sistema; interface em português do Brasil ou inglês.
+- **Temas**: claro, escuro ou do sistema, onze paletas (Dracula, Nord, Catppuccin, Rosé Pine,
+  Sakura…) ou as suas próprias cores; interface em português do Brasil ou inglês.
 
 <p align="center">
-  <img src="docs/screenshots/general-settings.png" alt="Configurações gerais, com as opções de idioma e tema" width="720">
+  <img src="docs/screenshots/theme-settings.png" alt="Configurações de aparência, com os temas claro, escuro e do sistema e as paletas" width="720">
 </p>
 
 ### Download
