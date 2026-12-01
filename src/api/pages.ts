@@ -1,0 +1,67 @@
+import { invoke } from "@tauri-apps/api/core";
+
+/** Mirrors `db::pages::PageSummary` in Rust. */
+export interface PageSummary {
+  id: number;
+  parentId: number | null;
+  title: string;
+  icon: string | null;
+  position: number;
+}
+
+/** Mirrors `db::pages::Page` in Rust. `content` is the BlockNote document as JSON. */
+export interface Page extends PageSummary {
+  content: string;
+  archived: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Mirrors `db::search::SearchResult` in Rust. */
+export interface SearchResult {
+  id: number;
+  title: string;
+  icon: string | null;
+  /** Matched terms are wrapped in MATCH_START / MATCH_END. */
+  snippet: string;
+}
+
+export const MATCH_START = "\u{E000}";
+export const MATCH_END = "\u{E001}";
+
+export function listPages(): Promise<PageSummary[]> {
+  return invoke("list_pages");
+}
+
+export function getPage(id: number): Promise<Page> {
+  return invoke("get_page", { id });
+}
+
+export function createPage(parentId: number | null, title: string): Promise<Page> {
+  return invoke("create_page", { parentId, title });
+}
+
+export function savePage(
+  id: number,
+  title: string,
+  content: string,
+  plainText: string,
+): Promise<void> {
+  return invoke("save_page", { id, title, content, plainText });
+}
+
+export function movePage(
+  id: number,
+  newParentId: number | null,
+  newPosition: number,
+): Promise<void> {
+  return invoke("move_page", { id, newParentId, newPosition });
+}
+
+export function deletePage(id: number): Promise<void> {
+  return invoke("delete_page", { id });
+}
+
+export function searchPages(query: string): Promise<SearchResult[]> {
+  return invoke("search_pages", { query });
+}

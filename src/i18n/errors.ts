@@ -1,0 +1,19 @@
+import { t, type MessageKey } from ".";
+
+// Error messages from the Rust side are stable English strings
+// (see `db::Error`'s Display impl). Map them to translated UI messages.
+const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
+  ["page not found", "errorPageNotFound"],
+  ["parent page not found", "errorParentNotFound"],
+  ["invalid move", "errorInvalidMove"],
+  ["invalid content", "errorInvalidContent"],
+  ["unsupported database version", "errorUnsupportedVersion"],
+  ["database error", "errorDatabase"],
+  ["database lock poisoned", "errorDatabase"],
+];
+
+export function translateError(error: unknown): string {
+  const message = typeof error === "string" ? error : String(error);
+  const match = ERROR_PREFIXES.find(([prefix]) => message.startsWith(prefix));
+  return t(match ? match[1] : "errorUnknown");
+}

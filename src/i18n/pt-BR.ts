@@ -2,6 +2,24 @@
 export const ptBR = {
   appName: "Peraí, Anota!",
   welcomeTagline: "Suas notas, só no seu computador.",
+
+  untitledPage: "Sem título",
+  newPage: "Nova página",
+  titlePlaceholder: "Sem título",
+  pagesHeading: "Páginas",
+  noPageSelected: "Selecione ou crie uma página.",
+  loadingPage: "Carregando…",
+
+  errorPageNotFound: "A página não foi encontrada.",
+  errorParentNotFound: "A página de destino não foi encontrada.",
+  errorInvalidMove: "Não é possível mover uma página para dentro dela mesma.",
+  errorInvalidContent: "O conteúdo da página é inválido.",
+  errorUnsupportedVersion:
+    "Este banco de dados foi criado por uma versão mais nova do app.",
+  errorDatabase: "Ocorreu um erro no banco de dados.",
+  errorUnknown: "Ocorreu um erro inesperado.",
+  errorSaveFailed: "Não foi possível salvar as alterações.",
+  dismiss: "Fechar",
 } as const;
 
 export type MessageKey = keyof typeof ptBR;
