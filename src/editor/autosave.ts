@@ -22,6 +22,8 @@ class Autosaver {
   private timers = new Map<number, ReturnType<typeof setTimeout>>();
   private inflight = new Map<number, Promise<boolean>>();
   private errorListeners = new Set<ErrorListener>();
+  /** Content JSON of the last successful save of each page. */
+  private lastWritten = new Map<number, string>();
 
   schedule(id: number, snapshot: PageSnapshot): void {
     this.pending.set(id, snapshot);
@@ -62,6 +64,11 @@ class Autosaver {
     return this.pending.has(id) || this.inflight.has(id);
   }
 
+  /** Content this app last saved for page `id`, if it saved it in this session. */
+  lastWrittenContent(id: number): string | undefined {
+    return this.lastWritten.get(id);
+  }
+
   /** Drops pending edits of a page that no longer exists. */
   discard(id: number): void {
     clearTimeout(this.timers.get(id));
@@ -76,12 +83,9 @@ class Autosaver {
 
   private async write(id: number, snapshot: PageSnapshot): Promise<boolean> {
     try {
-      await savePage(
-        id,
-        snapshot.title,
-        JSON.stringify(snapshot.blocks),
-        extractPlainText(snapshot.blocks),
-      );
+      const content = JSON.stringify(snapshot.blocks);
+      await savePage(id, snapshot.title, content, extractPlainText(snapshot.blocks));
+      this.lastWritten.set(id, content);
       return true;
     } catch (error) {
       // Keep the edit so the next flush retries it, unless a newer one arrived.

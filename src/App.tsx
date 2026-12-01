@@ -102,6 +102,7 @@ function App() {
 
   // Follow edits made by another process, such as an AI assistant through the
   // MCP server: refresh the tree, and the open page unless it has unsaved edits.
+  const [editorRevision, setEditorRevision] = useState(0);
   const openPageRef = useRef(openPage);
   openPageRef.current = openPage;
   useEffect(() => {
@@ -119,8 +120,14 @@ function App() {
           const fresh = await getPage(current.id);
           if (fresh.deletedAt !== null) {
             setSelectedId(null);
-          } else if (fresh.updatedAt !== current.updatedAt || fresh.icon !== current.icon) {
+            return;
+          }
+          // Our own saves also change the page; only remount the editor when the
+          // stored content differs from what this app last wrote or loaded.
+          const known = autosaver.lastWrittenContent(current.id) ?? current.content;
+          if (fresh.content !== known) {
             setOpenPage(fresh);
+            setEditorRevision((revision) => revision + 1);
           }
         })
         .catch(() => {
@@ -536,8 +543,8 @@ function App() {
         )}
         {openPage ? (
           <PageEditor
-            // A new updatedAt (an external edit) remounts the editor with the new content.
-            key={`${openPage.id}:${openPage.updatedAt}`}
+            // A new revision (an external edit) remounts the editor with the new content.
+            key={`${openPage.id}:${editorRevision}`}
             page={openPage}
             title={pages.find((p) => p.id === openPage.id)?.title ?? openPage.title}
             onTitleChange={handleTitleChange}
