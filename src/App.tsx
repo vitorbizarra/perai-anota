@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { createPage, getPage, listPages, type Page, type PageSummary } from "./api/pages";
 import { autosaver } from "./editor/autosave";
@@ -30,6 +31,19 @@ function App() {
       }),
     [],
   );
+
+  // Write pending edits before the window closes.
+  useEffect(() => {
+    const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
+      const saved = await autosaver.flushAll();
+      if (!saved && !window.confirm(t("confirmCloseUnsaved"))) {
+        event.preventDefault();
+      }
+    });
+    return () => {
+      void unlisten.then((stop) => stop());
+    };
+  }, []);
 
   // Load the selected page only after its pending edits are written, so quickly
   // leaving and returning to a page never shows stale content.

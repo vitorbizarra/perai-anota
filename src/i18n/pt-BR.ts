@@ -19,6 +19,8 @@ export const ptBR = {
   errorUnknown: "Ocorreu um erro inesperado.",
   errorSaveFailed: "Não foi possível salvar as alterações.",
   dismiss: "Fechar",
+  confirmCloseUnsaved:
+    "Algumas alterações não puderam ser salvas. Fechar mesmo assim e perdê-las?",
 } as const;
 
 export type MessageKey = keyof typeof ptBR;
