@@ -6,6 +6,12 @@ export const ptBR = {
   newPage: "Nova página",
   titlePlaceholder: "Sem título",
   pagesHeading: "Páginas",
+  addSubpage: "Adicionar subpágina",
+  rename: "Renomear",
+  delete: "Excluir",
+  expand: "Expandir",
+  collapse: "Recolher",
+  confirmDelete: "Excluir “{title}” e todas as suas subpáginas? Esta ação não pode ser desfeita.",
   noPageSelected: "Selecione ou crie uma página.",
   loadingPage: "Carregando…",
 

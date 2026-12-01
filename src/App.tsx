@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { createPage, getPage, listPages, type Page, type PageSummary } from "./api/pages";
+import {
+  createPage,
+  deletePage,
+  getPage,
+  listPages,
+  renamePage,
+  type Page,
+  type PageSummary,
+} from "./api/pages";
 import { autosaver } from "./editor/autosave";
 import { PageEditor } from "./editor/PageEditor";
-import { t } from "./i18n";
+import { format, t } from "./i18n";
 import { translateError } from "./i18n/errors";
+import { Sidebar } from "./sidebar/Sidebar";
+import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import "./App.css";
 
 function App() {
@@ -19,9 +29,11 @@ function App() {
     setError(translateError(err));
   }, []);
 
-  useEffect(() => {
+  const reloadPages = useCallback(() => {
     listPages().then(setPages).catch(showError);
   }, [showError]);
+
+  useEffect(reloadPages, [reloadPages]);
 
   useEffect(
     () =>
@@ -63,13 +75,45 @@ function App() {
     };
   }, [selectedId, showError]);
 
-  const handleCreatePage = async () => {
+  const handleCreatePage = async (parentId: ParentId) => {
     try {
-      const page = await createPage(null, "");
-      setPages((current) => [...current, page]);
-      setSelectedId(page.id);
+      const { id, title, icon, position } = await createPage(parentId, "");
+      setPages((current) => [...current, { id, parentId, title, icon, position }]);
+      setSelectedId(id);
     } catch (err) {
       showError(err);
+    }
+  };
+
+  const handleRenamePage = async (id: number, title: string) => {
+    setPages((current) => current.map((p) => (p.id === id ? { ...p, title } : p)));
+    // The open page saves its title through the editor's autosave.
+    if (id === openPage?.id) return;
+    try {
+      await autosaver.flush(id);
+      await renamePage(id, title);
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    }
+  };
+
+  const handleDeletePage = async (id: number) => {
+    const page = pages.find((p) => p.id === id);
+    if (!page) return;
+    if (!window.confirm(format("confirmDelete", { title: page.title || t("untitledPage") }))) {
+      return;
+    }
+    const removed = new Set(collectSubtreeIds(buildChildrenMap(pages), id));
+    // Drop pending edits first, so leaving the deleted page does not try to save it.
+    for (const removedId of removed) autosaver.discard(removedId);
+    if (selectedId !== null && removed.has(selectedId)) setSelectedId(null);
+    try {
+      await deletePage(id);
+      setPages((current) => current.filter((p) => !removed.has(p.id)));
+    } catch (err) {
+      showError(err);
+      reloadPages();
     }
   };
 
@@ -79,27 +123,14 @@ function App() {
 
   return (
     <div className="app">
-      <aside className="sidebar">
-        <div className="sidebar-header">
-          <span className="sidebar-heading">{t("pagesHeading")}</span>
-          <button type="button" onClick={handleCreatePage}>
-            {t("newPage")}
-          </button>
-        </div>
-        <ul className="page-list">
-          {pages.map((page) => (
-            <li key={page.id}>
-              <button
-                type="button"
-                className={page.id === selectedId ? "page-link selected" : "page-link"}
-                onClick={() => setSelectedId(page.id)}
-              >
-                {page.title || t("untitledPage")}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </aside>
+      <Sidebar
+        pages={pages}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onCreate={handleCreatePage}
+        onRename={handleRenamePage}
+        onDelete={handleDeletePage}
+      />
 
       <main className="content">
         {error && (

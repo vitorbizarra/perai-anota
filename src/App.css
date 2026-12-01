@@ -78,18 +78,66 @@ button {
   cursor: pointer;
 }
 
-.page-list {
+.page-tree,
+.page-tree ul {
   list-style: none;
   margin: 0;
+  padding: 0;
+}
+
+.page-tree {
+  flex: 1;
   padding: 0 6px 12px;
 }
 
-.page-link {
-  display: block;
-  width: 100%;
-  padding: 5px 8px;
-  border: 0;
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding-right: 4px;
   border-radius: 6px;
+}
+
+.tree-row:hover {
+  background: var(--bg-hover);
+}
+
+.tree-row.selected {
+  background: var(--bg-selected);
+}
+
+.tree-row.selected .tree-label {
+  font-weight: 500;
+}
+
+.tree-toggle,
+.tree-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tree-toggle:hover,
+.tree-actions button:hover {
+  background: var(--bg-selected);
+  color: var(--text);
+}
+
+.tree-label {
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  border: 0;
   background: transparent;
   text-align: left;
   white-space: nowrap;
@@ -98,13 +146,25 @@ button {
   cursor: pointer;
 }
 
-.page-link:hover {
-  background: var(--bg-hover);
+.tree-actions {
+  display: none;
+  flex: none;
 }
 
-.page-link.selected {
-  background: var(--bg-selected);
-  font-weight: 500;
+.tree-row:hover .tree-actions,
+.tree-row:focus-within .tree-actions {
+  display: inline-flex;
+}
+
+.tree-rename {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
 }
 
 .content {
