@@ -92,6 +92,8 @@ export const ptBR = {
   aboutNoAccount: "Sem contas e sem cadastro",
   aboutNoTelemetry: "Sem analytics nem telemetria",
   aboutOpenSource: "Software livre, sob a licença GPL-3.0",
+  aboutCredits: "Créditos",
+  aboutIconCredit: "Ícone do app: pera do Fluent Emoji, © Microsoft Corporation, sob a licença MIT.",
 
   exportPage: "Exportar página em Markdown",
   exportAll: "Exportar todas as páginas",

@@ -68,3 +68,6 @@ launch users may need to right-click the app and choose Open; Windows may show a
 ## License
 
 [GPL-3.0](LICENSE)
+
+The app icon is the pear from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji),
+© Microsoft Corporation, under the MIT license: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

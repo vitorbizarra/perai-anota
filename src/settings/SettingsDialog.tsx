@@ -26,6 +26,8 @@ import {
 import type { ThemePreference } from "../theme";
 import { SettingRow } from "../ui/SettingRow";
 import { IntegrationsSection } from "./IntegrationsSection";
+// The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
+import fluentEmojiLicense from "../../licenses/fluent-emoji.txt?raw";
 
 type SectionId = "general" | "data" | "integrations" | "about";
 
@@ -290,6 +292,11 @@ function AboutSection({ info }: { info: AppInfo | null }) {
           </li>
         ))}
       </ul>
+      <details className="about-credits">
+        <summary>{t("aboutCredits")}</summary>
+        <p className="settings-description">{t("aboutIconCredit")}</p>
+        <pre>{fluentEmojiLicense}</pre>
+      </details>
     </section>
   );
 }

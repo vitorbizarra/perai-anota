@@ -1163,6 +1163,32 @@ kbd {
   color: var(--accent);
 }
 
+.about-credits {
+  margin-top: 20px;
+  font-size: 14px;
+}
+
+.about-credits summary {
+  width: fit-content;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.about-credits summary:hover {
+  color: var(--text);
+}
+
+.about-credits pre {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-hover);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
 /* --- Dialogs ------------------------------------------------------------ */
 
 .dialog {

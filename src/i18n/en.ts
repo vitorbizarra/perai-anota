@@ -92,6 +92,8 @@ export const en: Record<MessageKey, string> = {
   aboutNoAccount: "No accounts, no sign-up",
   aboutNoTelemetry: "No analytics or telemetry",
   aboutOpenSource: "Free software, under the GPL-3.0 license",
+  aboutCredits: "Credits",
+  aboutIconCredit: "App icon: pear from Fluent Emoji, © Microsoft Corporation, under the MIT license.",
 
   exportPage: "Export page as Markdown",
   exportAll: "Export all pages",
