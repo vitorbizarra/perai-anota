@@ -15,6 +15,7 @@ import {
   SunIcon,
 } from "../sidebar/icons";
 import type { ThemePreference } from "../theme";
+import { SettingRow } from "../ui/SettingRow";
 
 type SectionId = "appearance" | "data" | "about";
 
@@ -154,26 +155,6 @@ function AppearanceSection({ theme, onThemeChange }: SettingsDialogProps) {
         })}
       </div>
     </section>
-  );
-}
-
-interface SettingRowProps {
-  icon: ReactNode;
-  title: string;
-  description: string;
-  action: ReactNode;
-}
-
-function SettingRow({ icon, title, description, action }: SettingRowProps) {
-  return (
-    <div className="setting-row">
-      <span className="setting-row-icon">{icon}</span>
-      <div className="setting-row-text">
-        <div className="setting-row-title">{title}</div>
-        <div className="settings-description">{description}</div>
-      </div>
-      <div className="setting-row-action">{action}</div>
-    </div>
   );
 }
 
