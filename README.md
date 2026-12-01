@@ -43,7 +43,7 @@ single SQLite file that you can back up or move whenever you want.
   Sakura…) or your own colors; interface in English or Brazilian Portuguese.
 
 <p align="center">
-  <img src="docs/screenshots/general-settings.png" alt="General settings, with the language and theme options" width="720">
+  <img src="docs/screenshots/theme-settings.png" alt="Appearance settings, with the light, dark and system themes and the palettes" width="720">
 </p>
 
 ### Download
@@ -162,7 +162,7 @@ arquivo SQLite, que você pode copiar ou mover quando quiser.
   Sakura…) ou as suas próprias cores; interface em português do Brasil ou inglês.
 
 <p align="center">
-  <img src="docs/screenshots/general-settings.png" alt="Configurações gerais, com as opções de idioma e tema" width="720">
+  <img src="docs/screenshots/theme-settings.png" alt="Configurações de aparência, com os temas claro, escuro e do sistema e as paletas" width="720">
 </p>
 
 ### Download
