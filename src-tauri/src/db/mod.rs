@@ -6,6 +6,7 @@ pub mod trash;
 pub mod workspaces;
 
 use std::path::Path;
+use std::time::Duration;
 
 use rusqlite::Connection;
 
@@ -22,6 +23,8 @@ const MIGRATIONS: &[&str] = &[
 /// Opens (or creates) the database file and brings the schema up to date.
 pub fn open(path: &Path) -> Result<Connection> {
     let mut conn = Connection::open(path)?;
+    // The app and the MCP server may write at the same time: wait for locks.
+    conn.busy_timeout(Duration::from_secs(5))?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
     configure(&mut conn)?;
     Ok(conn)
@@ -51,7 +54,13 @@ fn migrate(conn: &mut Connection) -> Result<()> {
         return Err(Error::UnsupportedSchemaVersion(applied));
     }
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(applied as usize) {
-        let tx = conn.transaction()?;
+        // Take the write lock first and re-check, in case another process
+        // (the app or the MCP server) ran this migration meanwhile.
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let current: i64 = tx.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if current > index as i64 {
+            continue;
+        }
         tx.execute_batch(sql)?;
         let violation = tx
             .prepare("PRAGMA foreign_key_check")?

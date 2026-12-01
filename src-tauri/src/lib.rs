@@ -1,16 +1,61 @@
+pub mod app_paths;
 mod commands;
 pub mod db;
 pub mod export;
 pub mod markdown;
 pub mod mcp;
 
+use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::Manager;
 
+use app_paths::DATABASE_FILE;
 use commands::Db;
 
-const DATABASE_FILE: &str = "notes.db";
+/// Runs the MCP server on stdin/stdout (`perai-anota --mcp [--db <path>]`).
+/// Returns the process exit code. Diagnostics go to stderr, since stdout
+/// carries the protocol.
+pub fn run_mcp(args: &[String]) -> i32 {
+    let path = match args.iter().position(|a| a == "--db") {
+        Some(i) => match args.get(i + 1) {
+            Some(path) => PathBuf::from(path),
+            None => {
+                eprintln!("perai-anota: --db needs a path");
+                return 2;
+            }
+        },
+        None => match app_paths::default_database_path() {
+            Some(path) => path,
+            None => {
+                eprintln!("perai-anota: could not find the app data folder");
+                return 1;
+            }
+        },
+    };
+    if let Some(dir) = path.parent()
+        && let Err(e) = std::fs::create_dir_all(dir)
+    {
+        eprintln!("perai-anota: cannot create {}: {e}", dir.display());
+        return 1;
+    }
+    let conn = match db::open(&path) {
+        Ok(conn) => conn,
+        Err(e) => {
+            eprintln!("perai-anota: cannot open {}: {e}", path.display());
+            return 1;
+        }
+    };
+    let stdin = std::io::stdin();
+    let stdout = std::io::stdout();
+    match mcp::Server::new(conn).run(stdin.lock(), stdout.lock()) {
+        Ok(()) => 0,
+        Err(e) => {
+            eprintln!("perai-anota: MCP server stopped: {e}");
+            1
+        }
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
