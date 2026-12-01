@@ -1,6 +1,7 @@
 import { format, t } from "../i18n";
 import { PlusIcon, SearchIcon } from "../sidebar/icons";
 import { PAGE_TEMPLATES, type PageTemplate } from "../templates/pageTemplates";
+import { TemplatePreview } from "../templates/TemplatePreview";
 import { SettingRow } from "../ui/SettingRow";
 
 interface EmptyStateProps {
@@ -53,11 +54,11 @@ export function EmptyState(props: EmptyStateProps) {
               className="template-card"
               onClick={() => onUseTemplate(template)}
             >
-              <span className="template-icon" aria-hidden="true">
-                {template.icon}
+              <TemplatePreview template={template} />
+              <span className="template-text">
+                <span className="template-name">{t(template.label)}</span>
+                <span className="settings-description">{t(template.description)}</span>
               </span>
-              <span className="template-name">{t(template.label)}</span>
-              <span className="settings-description">{t(template.description)}</span>
             </button>
           ))}
         </div>

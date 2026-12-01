@@ -1083,10 +1083,10 @@ body.is-selecting-blocks {
 .template-card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
+  gap: 8px;
+  padding: 6px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -1100,14 +1100,130 @@ body.is-selecting-blocks {
   background: var(--bg-hover);
 }
 
-.template-icon {
-  font-size: 22px;
-  line-height: 1.2;
+.template-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 6px 6px;
 }
 
 .template-name {
   font-size: 14px;
   font-weight: 500;
+}
+
+/* A picture of the page a template creates, drawn like the theme previews:
+   a page on the sidebar's surface, with its blocks as bars and lines. */
+.template-preview {
+  display: block;
+  aspect-ratio: 16 / 10;
+  padding: 10px 0 0 12px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--bg-sidebar);
+}
+
+.template-preview-page {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  padding: 8px 10px;
+  overflow: hidden;
+  border-top-left-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.tp-icon {
+  font-size: 11px;
+  line-height: 1;
+}
+
+.tp-title {
+  flex: none;
+  width: 52%;
+  height: 5px;
+  margin-bottom: 2px;
+  border-radius: 3px;
+  background: var(--text);
+  opacity: 0.6;
+}
+
+.tp-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.tp-heading {
+  height: 4px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: var(--text);
+  opacity: 0.45;
+}
+
+.tp-line {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--text-muted);
+  opacity: 0.4;
+}
+
+.tp-item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+}
+
+.tp-check {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: 1px solid var(--accent);
+  border-radius: 1.5px;
+}
+
+.tp-dot {
+  flex: none;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.tp-quote {
+  display: flex;
+  flex: 1;
+  padding-left: 4px;
+  border-left: 2px solid var(--accent);
+}
+
+.tp-divider {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.tp-table {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  width: 80%;
+  padding: 1px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.tp-cell {
+  height: 4px;
+  background: var(--bg);
+}
+
+.tp-cell-head {
+  background: var(--bg-hover);
 }
 
 .empty-card .button kbd {
