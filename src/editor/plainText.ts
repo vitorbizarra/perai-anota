@@ -1,0 +1,64 @@
+// Extracts the plain text of a BlockNote document, used to feed the search index.
+// Typed loosely on purpose so it also copes with custom blocks and inline content.
+
+interface InlineLike {
+  type: string;
+  text?: string;
+  content?: unknown;
+}
+
+interface TableContentLike {
+  type: "tableContent";
+  rows: { cells: unknown[] }[];
+}
+
+interface BlockLike {
+  content?: unknown;
+  children?: BlockLike[];
+}
+
+function isTableContent(content: unknown): content is TableContentLike {
+  return (
+    typeof content === "object" &&
+    content !== null &&
+    (content as { type?: unknown }).type === "tableContent"
+  );
+}
+
+function inlineToText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((item: InlineLike) =>
+      typeof item.text === "string" ? item.text : inlineToText(item.content),
+    )
+    .join("");
+}
+
+function cellToText(cell: unknown): string {
+  // Table cells are either inline content arrays or `{ type: "tableCell", content }`.
+  if (Array.isArray(cell)) return inlineToText(cell);
+  if (typeof cell === "object" && cell !== null && "content" in cell) {
+    return inlineToText((cell as { content: unknown }).content);
+  }
+  return "";
+}
+
+function blockToLines(block: BlockLike, lines: string[]): void {
+  if (isTableContent(block.content)) {
+    for (const row of block.content.rows) {
+      const text = row.cells.map(cellToText).filter(Boolean).join(" ");
+      if (text) lines.push(text);
+    }
+  } else {
+    const text = inlineToText(block.content);
+    if (text) lines.push(text);
+  }
+  for (const child of block.children ?? []) blockToLines(child, lines);
+}
+
+export function extractPlainText(blocks: readonly BlockLike[]): string {
+  const lines: string[] = [];
+  for (const block of blocks) blockToLines(block, lines);
+  return lines.join("\n");
+}
