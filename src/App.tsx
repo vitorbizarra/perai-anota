@@ -275,7 +275,7 @@ function App() {
         t("exportPageDialogTitle"),
         page.title,
         t("untitledPage"),
-        pageToMarkdown(page.title, page.content),
+        pageToMarkdown(page.title, page.content, page.icon),
       );
     }, "exportPageDone");
 
@@ -292,7 +292,7 @@ function App() {
           id: page.id,
           parentId: page.parentId,
           title: page.title,
-          markdown: pageToMarkdown(page.title, page.content),
+          markdown: pageToMarkdown(page.title, page.content, page.icon),
         })),
       );
     }, "exportAllDone");

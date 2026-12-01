@@ -15,11 +15,11 @@ function parseBlocks(content: string): PartialBlock[] {
   }
 }
 
-/** Converts a stored page to Markdown, with its title as the top heading. */
-export function pageToMarkdown(title: string, content: string): string {
+/** Converts a stored page to Markdown, with its icon and title as the top heading. */
+export function pageToMarkdown(title: string, content: string, icon: string | null = null): string {
   const blocks = parseBlocks(content);
   converter ??= BlockNoteEditor.create();
   const body = blocks.length > 0 ? converter.blocksToMarkdownLossy(blocks).trim() : "";
-  const heading = `# ${title || t("untitledPage")}`;
+  const heading = `# ${icon ? `${icon} ` : ""}${title || t("untitledPage")}`;
   return body ? `${heading}\n\n${body}\n` : `${heading}\n`;
 }
