@@ -326,8 +326,13 @@ button {
 }
 
 .tree-row:hover .tree-actions,
-.tree-row:focus-within .tree-actions {
+.tree-row:focus-within .tree-actions,
+.tree-row.menu-open .tree-actions {
   display: inline-flex;
+}
+
+.tree-row.menu-open {
+  background: var(--bg-hover);
 }
 
 .tree-row.dragging {
@@ -1508,4 +1513,11 @@ kbd {
   padding: 12px 20px;
   border-top: 1px solid var(--border);
   background: var(--bg-sidebar);
+}
+
+.context-menu {
+  position: fixed;
+  right: auto;
+  z-index: 150;
+  width: 230px;
 }

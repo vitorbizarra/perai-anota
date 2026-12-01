@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -11,7 +12,16 @@ import {
 import type { PageSummary } from "../api/pages";
 import { t } from "../i18n";
 import { PageGlyph } from "./PageGlyph";
-import { ChevronIcon, PanelLeftIcon, PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "./icons";
+import { ContextMenu } from "../ui/ContextMenu";
+import {
+  ChevronIcon,
+  DotsIcon,
+  PanelLeftIcon,
+  PencilIcon,
+  PlusIcon,
+  SearchIcon,
+  TrashIcon,
+} from "./icons";
 import {
   buildChildrenMap,
   endPosition,
@@ -88,6 +98,9 @@ export function Sidebar(props: SidebarProps) {
   const [dropHint, setDropHint] = useState<DropHint | null>(null);
   const [expanded, setExpanded] = useState(loadExpanded);
   const [renamingId, setRenamingId] = useState<number | null>(null);
+  /** Page whose "⋯" menu is open, and where to show it. */
+  const [rowMenu, setRowMenu] = useState<{ pageId: number; x: number; y: number } | null>(null);
+  const closeRowMenu = useCallback(() => setRowMenu(null), []);
 
   useEffect(() => {
     localStorage.setItem(EXPANDED_STORAGE_KEY, JSON.stringify([...expanded]));
@@ -212,6 +225,8 @@ export function Sidebar(props: SidebarProps) {
         onRenameCommit={(title) => handleRenameCommit(page.id, title)}
         onRenameCancel={() => setRenamingId(null)}
         onDelete={() => onDelete(page.id)}
+        isMenuOpen={rowMenu?.pageId === page.id}
+        onOpenMenu={(x, y) => setRowMenu({ pageId: page.id, x, y })}
         dropZone={dropHint?.id === page.id ? dropHint.zone : null}
         isDragging={page.id === draggedId}
         onDragStart={(event) => {
@@ -265,6 +280,32 @@ export function Sidebar(props: SidebarProps) {
       >
         {renderLevel(null, 0)}
       </ul>
+      {rowMenu && (
+        <ContextMenu
+          x={rowMenu.x}
+          y={rowMenu.y}
+          onClose={closeRowMenu}
+          entries={[
+            {
+              label: t("addSubpage"),
+              icon: <PlusIcon />,
+              onSelect: () => handleCreateChild(rowMenu.pageId),
+            },
+            {
+              label: t("rename"),
+              icon: <PencilIcon />,
+              onSelect: () => setRenamingId(rowMenu.pageId),
+            },
+            "separator",
+            {
+              label: t("moveToTrash"),
+              icon: <TrashIcon />,
+              danger: true,
+              onSelect: () => onDelete(rowMenu.pageId),
+            },
+          ]}
+        />
+      )}
       {footer}
     </aside>
   );
@@ -284,6 +325,9 @@ interface TreeItemProps {
   onRenameCommit: (title: string) => void;
   onRenameCancel: () => void;
   onDelete: () => void;
+  isMenuOpen: boolean;
+  /** Opens the row menu at viewport coordinates. */
+  onOpenMenu: (x: number, y: number) => void;
   dropZone: DropZone | null;
   isDragging: boolean;
   onDragStart: (event: DragEvent<HTMLElement>) => void;
@@ -300,6 +344,7 @@ function TreeItem(props: TreeItemProps) {
   const rowClass = [
     "tree-row",
     isSelected && "selected",
+    props.isMenuOpen && "menu-open",
     props.isDragging && "dragging",
     props.dropZone && `drop-${props.dropZone}`,
   ]
@@ -317,6 +362,11 @@ function TreeItem(props: TreeItemProps) {
         onDragOver={props.onDragOver}
         onDrop={props.onDrop}
         onDragEnd={props.onDragEnd}
+        onContextMenu={(event) => {
+          if (isRenaming) return;
+          event.preventDefault();
+          props.onOpenMenu(event.clientX, event.clientY);
+        }}
       >
         <button
           type="button"
@@ -352,16 +402,18 @@ function TreeItem(props: TreeItemProps) {
             <button type="button" onClick={props.onCreateChild} aria-label={t("addSubpage")} title={t("addSubpage")}>
               <PlusIcon />
             </button>
-            <button type="button" onClick={props.onStartRename} aria-label={t("rename")} title={t("rename")}>
-              <PencilIcon />
-            </button>
             <button
               type="button"
-              onClick={props.onDelete}
-              aria-label={t("moveToTrash")}
-              title={t("moveToTrash")}
+              aria-label={t("pageActions")}
+              title={t("pageActions")}
+              aria-haspopup="menu"
+              aria-expanded={props.isMenuOpen}
+              onClick={(event) => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                props.onOpenMenu(rect.left, rect.bottom + 4);
+              }}
             >
-              <TrashIcon />
+              <DotsIcon />
             </button>
           </span>
         )}
