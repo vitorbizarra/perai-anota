@@ -10,7 +10,13 @@ export type ThemePreference =
   | "nord"
   | "gruvbox"
   | "solarized"
-  | "catppuccin-latte";
+  | "catppuccin-latte"
+  | "catppuccin-mocha"
+  | "rose-pine"
+  | "rose-pine-dawn"
+  | "tokyo-night"
+  | "sakura"
+  | "sakura-night";
 export type ResolvedTheme = "light" | "dark";
 
 /**
@@ -23,6 +29,12 @@ const PALETTES: Partial<Record<ThemePreference, ResolvedTheme>> = {
   gruvbox: "dark",
   solarized: "light",
   "catppuccin-latte": "light",
+  "catppuccin-mocha": "dark",
+  "rose-pine": "dark",
+  "rose-pine-dawn": "light",
+  "tokyo-night": "dark",
+  "sakura": "light",
+  "sakura-night": "dark",
 };
 
 const STORAGE_KEY = "perai-anota.theme";

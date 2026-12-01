@@ -141,6 +141,114 @@
   --danger-soft: rgba(210, 15, 57, 0.1);
 }
 
+/* Catppuccin Mocha (catppuccin.com) */
+:root[data-palette="catppuccin-mocha"] {
+  --bg: #1e1e2e;
+  --bg-sidebar: #181825;
+  --bg-hover: #2a2b3c;
+  --bg-selected: #313244;
+  --text: #cdd6f4;
+  --text-muted: #a6adc8;
+  --border: #313244;
+  --danger-bg: #4a2a3a;
+  --danger-text: #fbd0dc;
+  --accent: #f5c2e7;
+  --accent-soft: rgba(245, 194, 231, 0.2);
+  --accent-contrast: #1e1e2e;
+  --danger: #f38ba8;
+  --danger-soft: rgba(243, 139, 168, 0.16);
+}
+
+/* Rosé Pine (rosepinetheme.com) */
+:root[data-palette="rose-pine"] {
+  --bg: #191724;
+  --bg-sidebar: #1f1d2e;
+  --bg-hover: #26233a;
+  --bg-selected: #403d52;
+  --text: #e0def4;
+  --text-muted: #908caa;
+  --border: #26233a;
+  --danger-bg: #44243a;
+  --danger-text: #f5c0d0;
+  --accent: #ebbcba;
+  --accent-soft: rgba(235, 188, 186, 0.18);
+  --accent-contrast: #191724;
+  --danger: #eb6f92;
+  --danger-soft: rgba(235, 111, 146, 0.16);
+}
+
+/* Rosé Pine Dawn (rosepinetheme.com) */
+:root[data-palette="rose-pine-dawn"] {
+  --bg: #faf4ed;
+  --bg-sidebar: #f2e9e1;
+  --bg-hover: #ebe2da;
+  --bg-selected: #dfdad9;
+  --text: #575279;
+  --text-muted: #797593;
+  --border: #e8dfd6;
+  --danger-bg: #f3dde0;
+  --danger-text: #7d3348;
+  --accent: #d7827e;
+  --accent-soft: rgba(215, 130, 126, 0.18);
+  --accent-contrast: #2a2540;
+  --danger: #b4637a;
+  --danger-soft: rgba(180, 99, 122, 0.12);
+}
+
+/* Tokyo Night (github.com/folke/tokyonight.nvim) */
+:root[data-palette="tokyo-night"] {
+  --bg: #1a1b26;
+  --bg-sidebar: #16161e;
+  --bg-hover: #232433;
+  --bg-selected: #292e42;
+  --text: #c0caf5;
+  --text-muted: #9aa5ce;
+  --border: #292e42;
+  --danger-bg: #4a2533;
+  --danger-text: #ffc2cd;
+  --accent: #7aa2f7;
+  --accent-soft: rgba(122, 162, 247, 0.18);
+  --accent-contrast: #1a1b26;
+  --danger: #f7768e;
+  --danger-soft: rgba(247, 118, 142, 0.15);
+}
+
+/* Sakura: a light pink palette made for this app */
+:root[data-palette="sakura"] {
+  --bg: #fff7f9;
+  --bg-sidebar: #fdeef2;
+  --bg-hover: #f9e1e8;
+  --bg-selected: #f4d2dc;
+  --text: #4a2c36;
+  --text-muted: #8c6b76;
+  --border: #f3dbe2;
+  --danger-bg: #fbe0e0;
+  --danger-text: #8a1c1c;
+  --accent: #c93d72;
+  --accent-soft: rgba(201, 61, 114, 0.14);
+  --accent-contrast: #ffffff;
+  --danger: #c62828;
+  --danger-soft: rgba(198, 40, 40, 0.1);
+}
+
+/* Sakura Night: a dark pink palette made for this app */
+:root[data-palette="sakura-night"] {
+  --bg: #231a20;
+  --bg-sidebar: #1c1419;
+  --bg-hover: #2f232a;
+  --bg-selected: #3a2b34;
+  --text: #f3e4ea;
+  --text-muted: #b399a5;
+  --border: #36272f;
+  --danger-bg: #4d2228;
+  --danger-text: #ffc4c4;
+  --accent: #ff8fb8;
+  --accent-soft: rgba(255, 143, 184, 0.18);
+  --accent-contrast: #231a20;
+  --danger: #ff6b6b;
+  --danger-soft: rgba(255, 107, 107, 0.14);
+}
+
 /* On screen only: printing always uses the light colors (see the end of this file). */
 @media screen {
   :root[data-palette] .bn-root[data-color-scheme] {
@@ -1265,6 +1373,48 @@ kbd {
   --preview-window: #eff1f5;
   --preview-sidebar: #e6e9ef;
   --preview-line: #bcc0cc;
+}
+
+.theme-preview-catppuccin-mocha {
+  background: #11111b;
+  --preview-window: #1e1e2e;
+  --preview-sidebar: #313244;
+  --preview-line: #6c7086;
+}
+
+.theme-preview-rose-pine {
+  background: #13111c;
+  --preview-window: #191724;
+  --preview-sidebar: #26233a;
+  --preview-line: #6e6a86;
+}
+
+.theme-preview-rose-pine-dawn {
+  background: #ebe2da;
+  --preview-window: #faf4ed;
+  --preview-sidebar: #f2e9e1;
+  --preview-line: #cecacd;
+}
+
+.theme-preview-tokyo-night {
+  background: #101014;
+  --preview-window: #1a1b26;
+  --preview-sidebar: #292e42;
+  --preview-line: #565f89;
+}
+
+.theme-preview-sakura {
+  background: #f6dbe3;
+  --preview-window: #fff7f9;
+  --preview-sidebar: #fde4ec;
+  --preview-line: #eab5c6;
+}
+
+.theme-preview-sakura-night {
+  background: #150f13;
+  --preview-window: #231a20;
+  --preview-sidebar: #3a2b34;
+  --preview-line: #8a5d70;
 }
 
 /* "System" shows both themes, split diagonally. */

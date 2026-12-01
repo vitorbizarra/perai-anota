@@ -48,6 +48,12 @@ const THEME_OPTIONS: { value: ThemePreference; label: MessageKey; icon: ReactNod
   { value: "gruvbox", label: "themeGruvbox", icon: <PaletteIcon /> },
   { value: "solarized", label: "themeSolarized", icon: <PaletteIcon /> },
   { value: "catppuccin-latte", label: "themeCatppuccinLatte", icon: <PaletteIcon /> },
+  { value: "catppuccin-mocha", label: "themeCatppuccinMocha", icon: <PaletteIcon /> },
+  { value: "rose-pine", label: "themeRosePine", icon: <PaletteIcon /> },
+  { value: "rose-pine-dawn", label: "themeRosePineDawn", icon: <PaletteIcon /> },
+  { value: "tokyo-night", label: "themeTokyoNight", icon: <PaletteIcon /> },
+  { value: "sakura", label: "themeSakura", icon: <PaletteIcon /> },
+  { value: "sakura-night", label: "themeSakuraNight", icon: <PaletteIcon /> },
 ];
 
 interface SettingsDialogProps {
