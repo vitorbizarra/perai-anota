@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
@@ -34,6 +34,7 @@ import { CopyIcon, DownloadIcon, FileTextIcon, GearIcon, PanelLeftIcon, TrashIco
 import { TrashDialog } from "./trash/TrashDialog";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
+import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
 import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import { dataVersion } from "./api/app";
@@ -69,6 +70,7 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
   );
+  const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
@@ -485,7 +487,11 @@ function App() {
   const movingPage = pages.find((p) => p.id === moveTargetId);
 
   return (
-    <div className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}>
+    <div
+      className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}
+      style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
+    >
+      {!sidebarCollapsed && <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} />}
       {!sidebarCollapsed && (
         <Sidebar
           pages={pages}

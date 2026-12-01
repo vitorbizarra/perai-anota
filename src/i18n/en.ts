@@ -146,6 +146,7 @@ export const en: Record<MessageKey, string> = {
   emojiCategoryFlags: "Flags",
   pagesHeading: "Pages",
   collapseSidebar: "Collapse sidebar",
+  resizeSidebar: "Resize sidebar",
   expandSidebar: "Show sidebar",
   search: "Search",
   searchTitle: "Search pages",

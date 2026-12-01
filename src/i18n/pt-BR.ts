@@ -146,6 +146,7 @@ export const ptBR = {
   emojiCategoryFlags: "Bandeiras",
   pagesHeading: "Páginas",
   collapseSidebar: "Recolher barra lateral",
+  resizeSidebar: "Redimensionar barra lateral",
   expandSidebar: "Mostrar barra lateral",
   search: "Buscar",
   searchTitle: "Buscar páginas",
