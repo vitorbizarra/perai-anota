@@ -579,38 +579,6 @@ button {
   color: var(--text);
 }
 
-.banner {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 16px;
-}
-
-.banner-error {
-  background: var(--danger-bg);
-  color: var(--danger-text);
-}
-
-.banner-info {
-  background: var(--accent-soft);
-  color: var(--text);
-}
-
-.banner span {
-  overflow-wrap: anywhere;
-}
-
-.banner button {
-  border: 0;
-  background: transparent;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .sidebar-search {
   display: flex;
   align-items: center;
@@ -1387,4 +1355,52 @@ kbd {
 .sidebar-search-label {
   flex: 1;
   text-align: left;
+}
+
+/* --- Toasts ------------------------------------------------------------- */
+
+.toast-region {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 200;
+  width: min(380px, calc(100vw - 40px));
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+  animation: toast-in 0.18s ease-out;
+}
+
+.toast-info .icon-tile {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.toast-error .icon-tile {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.toast-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }

@@ -34,15 +34,11 @@ import { WorkspaceSwitcher, workspaceLabel } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import { useTheme } from "./theme";
 import { useConfirm } from "./ui/confirm";
+import { Toast, type Notice } from "./ui/Toast";
 import "./App.css";
 
 const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
 const WORKSPACE_KEY = "perai-anota.workspace";
-
-interface Notice {
-  kind: "error" | "info";
-  text: string;
-}
 
 function App() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -119,6 +115,7 @@ function App() {
 
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const dismissNotice = useCallback(() => setNotice(null), []);
 
   // Write pending edits before the window closes.
   useEffect(() => {
@@ -383,14 +380,6 @@ function App() {
             <PanelLeftIcon />
           </button>
         )}
-        {notice && (
-          <div className={`banner banner-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
-            <span>{notice.text}</span>
-            <button type="button" onClick={() => setNotice(null)}>
-              {t("dismiss")}
-            </button>
-          </div>
-        )}
         {openPage && (
           <div className="page-toolbar">
             <PageMenu
@@ -428,6 +417,8 @@ function App() {
           </div>
         )}
       </main>
+
+      {notice && <Toast notice={notice} onDismiss={dismissNotice} />}
 
       {settingsOpen && (
         <SettingsDialog
