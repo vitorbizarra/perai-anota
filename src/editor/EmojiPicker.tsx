@@ -22,18 +22,22 @@ function loadEmojiData(): Promise<FrimousseEmojiData> {
 // looks broken and does not fit the grid, so they are hidden there.
 const HIDE_COUNTRY_FLAGS = /Windows/.test(navigator.userAgent);
 
-/** Tab icon and label for each emoji category, by category index. */
-const CATEGORY_TABS: { icon: string; label: MessageKey }[] = [
-  { icon: "😀", label: "emojiCategorySmileys" },
-  { icon: "👋", label: "emojiCategoryPeople" },
-  { icon: "🐻", label: "emojiCategoryAnimals" },
-  { icon: "🍔", label: "emojiCategoryFood" },
-  { icon: "✈️", label: "emojiCategoryTravel" },
-  { icon: "⚽", label: "emojiCategoryActivities" },
-  { icon: "💡", label: "emojiCategoryObjects" },
-  { icon: "❤️", label: "emojiCategorySymbols" },
-  { icon: "🏁", label: "emojiCategoryFlags" },
-];
+/**
+ * Tab icon and label for each emoji category. Keys are Unicode emoji group
+ * numbers, as used by `FrimousseEmoji.category`: group 2 ("Component", skin
+ * tone modifiers) has no pickable emojis, so the numbers skip it.
+ */
+const CATEGORY_TABS = new Map<number, { icon: string; label: MessageKey }>([
+  [0, { icon: "😀", label: "emojiCategorySmileys" }],
+  [1, { icon: "👋", label: "emojiCategoryPeople" }],
+  [3, { icon: "🐻", label: "emojiCategoryAnimals" }],
+  [4, { icon: "🍔", label: "emojiCategoryFood" }],
+  [5, { icon: "✈️", label: "emojiCategoryTravel" }],
+  [6, { icon: "⚽", label: "emojiCategoryActivities" }],
+  [7, { icon: "💡", label: "emojiCategoryObjects" }],
+  [8, { icon: "❤️", label: "emojiCategorySymbols" }],
+  [9, { icon: "🏁", label: "emojiCategoryFlags" }],
+]);
 
 const RECENT_KEY = "perai-anota.emoji.recent";
 const MAX_RECENT = 20;
@@ -112,7 +116,7 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
     const byEmoji = new Map(emojis.map((e) => [e.emoji, e]));
     const recentEmojis = recent.flatMap((e) => byEmoji.get(e) ?? []);
     const categories = data.categories.map((category) => {
-      const tab = CATEGORY_TABS[category.index];
+      const tab = CATEGORY_TABS.get(category.index);
       return {
         key: `category-${category.index}`,
         icon: tab?.icon ?? "•",
