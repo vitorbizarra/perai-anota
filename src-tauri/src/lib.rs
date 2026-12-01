@@ -1,6 +1,7 @@
 mod commands;
 pub mod db;
 pub mod export;
+pub mod markdown;
 
 use std::sync::Mutex;
 

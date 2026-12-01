@@ -1,0 +1,804 @@
+//! Conversion between Markdown and BlockNote documents (JSON block arrays),
+//! used by the MCP server so assistants can read and write pages as Markdown.
+//! Both directions are lossy for features one side cannot express (colors,
+//! alignment, underline...), which is acceptable for notes.
+
+use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use serde_json::{Map, Value, json};
+
+// --- Markdown -> BlockNote ---------------------------------------------------
+
+#[derive(Default, Clone, Copy)]
+struct Styles {
+    bold: u32,
+    italic: u32,
+    strike: u32,
+}
+
+/// Inline content being collected for a paragraph, heading, list item or cell.
+#[derive(Default)]
+struct Inline {
+    items: Vec<Value>,
+    styles: Styles,
+    /// Open link: target and the text collected so far.
+    link: Option<(String, Vec<Value>)>,
+    /// Open image: target and alt text collected so far.
+    image: Option<(String, String)>,
+}
+
+impl Inline {
+    fn push_text(&mut self, text: &str, code: bool) {
+        if text.is_empty() {
+            return;
+        }
+        if let Some((_, alt)) = &mut self.image {
+            alt.push_str(text);
+            return;
+        }
+        let mut styles = Map::new();
+        if self.styles.bold > 0 {
+            styles.insert("bold".into(), Value::Bool(true));
+        }
+        if self.styles.italic > 0 {
+            styles.insert("italic".into(), Value::Bool(true));
+        }
+        if self.styles.strike > 0 {
+            styles.insert("strike".into(), Value::Bool(true));
+        }
+        if code {
+            styles.insert("code".into(), Value::Bool(true));
+        }
+        let node = json!({ "type": "text", "text": text, "styles": styles });
+        match &mut self.link {
+            Some((_, content)) => content.push(node),
+            None => self.items.push(node),
+        }
+    }
+
+    /// The collected content; images become `[alt](url)` links.
+    fn into_content(self) -> Vec<Value> {
+        self.items
+            .into_iter()
+            .map(|item| match image_marker(&item) {
+                Some((url, alt)) => json!({
+                    "type": "link",
+                    "href": url,
+                    "content": [{ "type": "text", "text": if alt.is_empty() { url } else { alt }, "styles": {} }],
+                }),
+                None => item,
+            })
+            .collect()
+    }
+
+    /// When the content is exactly one image, its URL and alt text.
+    fn single_image(&self) -> Option<(String, String)> {
+        match self.items.as_slice() {
+            [only] => image_marker(only),
+            _ => None,
+        }
+    }
+}
+
+fn image_marker(value: &Value) -> Option<(String, String)> {
+    let url = value.get("__image")?.as_str()?.to_string();
+    let alt = value
+        .get("alt")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    Some((url, alt))
+}
+
+enum Frame {
+    Root(Vec<Value>),
+    Paragraph(Inline),
+    Heading(u8, Inline),
+    Quote(Vec<Value>),
+    List {
+        ordered: bool,
+        items: Vec<Value>,
+    },
+    Item {
+        checked: Option<bool>,
+        /// Content of the item's first paragraph, in loose lists.
+        content: Option<Vec<Value>>,
+        /// Inline content written directly in the item, in tight lists.
+        inline: Inline,
+        children: Vec<Value>,
+    },
+    CodeBlock {
+        language: String,
+        text: String,
+    },
+    Table {
+        rows: Vec<Vec<Vec<Value>>>,
+        row: Vec<Vec<Value>>,
+        header_rows: usize,
+    },
+    Cell(Inline),
+}
+
+struct Builder {
+    stack: Vec<Frame>,
+}
+
+impl Builder {
+    /// The inline collector that receives text at this point, if any.
+    fn inline(&mut self) -> Option<&mut Inline> {
+        match self.stack.last_mut()? {
+            Frame::Paragraph(inline) | Frame::Heading(_, inline) | Frame::Cell(inline) => {
+                Some(inline)
+            }
+            Frame::Item { inline, .. } => Some(inline),
+            _ => None,
+        }
+    }
+
+    fn text(&mut self, text: &str, code: bool) {
+        if let Some(Frame::CodeBlock {
+            text: code_text, ..
+        }) = self.stack.last_mut()
+        {
+            code_text.push_str(text);
+            return;
+        }
+        match self.inline() {
+            Some(inline) => inline.push_text(text, code),
+            // Stray text (e.g. raw HTML between blocks) becomes a paragraph.
+            None => {
+                let mut inline = Inline::default();
+                inline.push_text(text.trim_end_matches('\n'), code);
+                if !inline.items.is_empty() {
+                    self.push_block(paragraph(inline.into_content()));
+                }
+            }
+        }
+    }
+
+    /// Adds a finished block to the innermost container.
+    fn push_block(&mut self, block: Value) {
+        match self.stack.last_mut() {
+            Some(Frame::Root(blocks)) | Some(Frame::Quote(blocks)) => blocks.push(block),
+            Some(Frame::Item {
+                content, children, ..
+            }) => {
+                // The first paragraph of a loose list item is its own content.
+                if content.is_none() && children.is_empty() && block["type"] == "paragraph" {
+                    *content = Some(block["content"].as_array().cloned().unwrap_or_default());
+                } else {
+                    children.push(block);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn start(&mut self, tag: Tag<'_>) {
+        let frame = match tag {
+            Tag::Paragraph => Frame::Paragraph(Inline::default()),
+            Tag::Heading { level, .. } => Frame::Heading(heading_level(level), Inline::default()),
+            Tag::BlockQuote(_) => Frame::Quote(Vec::new()),
+            Tag::CodeBlock(kind) => Frame::CodeBlock {
+                language: match kind {
+                    CodeBlockKind::Fenced(lang) => {
+                        lang.split_whitespace().next().unwrap_or("").to_string()
+                    }
+                    CodeBlockKind::Indented => String::new(),
+                },
+                text: String::new(),
+            },
+            Tag::List(start) => Frame::List {
+                ordered: start.is_some(),
+                items: Vec::new(),
+            },
+            Tag::Item => Frame::Item {
+                checked: None,
+                content: None,
+                inline: Inline::default(),
+                children: Vec::new(),
+            },
+            Tag::Table(_) => Frame::Table {
+                rows: Vec::new(),
+                row: Vec::new(),
+                header_rows: 0,
+            },
+            Tag::TableCell => Frame::Cell(Inline::default()),
+            Tag::Emphasis
+            | Tag::Strong
+            | Tag::Strikethrough
+            | Tag::Link { .. }
+            | Tag::Image { .. } => {
+                if let Some(inline) = self.inline() {
+                    match tag {
+                        Tag::Emphasis => inline.styles.italic += 1,
+                        Tag::Strong => inline.styles.bold += 1,
+                        Tag::Strikethrough => inline.styles.strike += 1,
+                        Tag::Link { dest_url, .. } => {
+                            inline.link = Some((dest_url.to_string(), Vec::new()))
+                        }
+                        Tag::Image { dest_url, .. } => {
+                            inline.image = Some((dest_url.to_string(), String::new()))
+                        }
+                        _ => {}
+                    }
+                }
+                return;
+            }
+            // Table head/rows only delimit cells; other tags carry no structure we keep.
+            _ => return,
+        };
+        self.stack.push(frame);
+    }
+
+    fn end(&mut self, tag: TagEnd) {
+        match tag {
+            TagEnd::Emphasis
+            | TagEnd::Strong
+            | TagEnd::Strikethrough
+            | TagEnd::Link
+            | TagEnd::Image => {
+                if let Some(inline) = self.inline() {
+                    match tag {
+                        TagEnd::Emphasis => {
+                            inline.styles.italic = inline.styles.italic.saturating_sub(1)
+                        }
+                        TagEnd::Strong => inline.styles.bold = inline.styles.bold.saturating_sub(1),
+                        TagEnd::Strikethrough => {
+                            inline.styles.strike = inline.styles.strike.saturating_sub(1)
+                        }
+                        TagEnd::Link => {
+                            if let Some((href, content)) = inline.link.take() {
+                                inline.items.push(
+                                    json!({ "type": "link", "href": href, "content": content }),
+                                );
+                            }
+                        }
+                        TagEnd::Image => {
+                            if let Some((url, alt)) = inline.image.take() {
+                                inline.items.push(json!({ "__image": url, "alt": alt }));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            TagEnd::TableHead | TagEnd::TableRow => {
+                if let Some(Frame::Table {
+                    rows,
+                    row,
+                    header_rows,
+                }) = self.stack.last_mut()
+                {
+                    rows.push(std::mem::take(row));
+                    if tag == TagEnd::TableHead {
+                        *header_rows = 1;
+                    }
+                }
+            }
+            TagEnd::TableCell => {
+                if let Some(Frame::Cell(inline)) = self.stack.pop()
+                    && let Some(Frame::Table { row, .. }) = self.stack.last_mut()
+                {
+                    row.push(inline.into_content());
+                }
+            }
+            TagEnd::Paragraph
+            | TagEnd::Heading(_)
+            | TagEnd::BlockQuote(_)
+            | TagEnd::CodeBlock
+            | TagEnd::List(_)
+            | TagEnd::Item
+            | TagEnd::Table => self.close_block(),
+            _ => {}
+        }
+    }
+
+    fn close_block(&mut self) {
+        let Some(frame) = self.stack.pop() else {
+            return;
+        };
+        match frame {
+            Frame::Paragraph(inline) => match inline.single_image() {
+                Some((url, alt)) => self.push_block(json!({
+                    "type": "image",
+                    "props": { "url": url, "caption": alt },
+                })),
+                None => self.push_block(paragraph(inline.into_content())),
+            },
+            Frame::Heading(level, inline) => self.push_block(json!({
+                "type": "heading",
+                "props": { "level": level },
+                "content": inline.into_content(),
+            })),
+            Frame::Quote(blocks) => {
+                for block in blocks {
+                    let quoted = if block["type"] == "paragraph" {
+                        json!({ "type": "quote", "content": block["content"] })
+                    } else {
+                        block
+                    };
+                    self.push_block(quoted);
+                }
+            }
+            Frame::CodeBlock { language, text } => {
+                let text = text.strip_suffix('\n').unwrap_or(&text).to_string();
+                let language = if language.is_empty() {
+                    "text".to_string()
+                } else {
+                    language
+                };
+                self.push_block(json!({
+                    "type": "codeBlock",
+                    "props": { "language": language },
+                    "content": [{ "type": "text", "text": text, "styles": {} }],
+                }));
+            }
+            Frame::Item {
+                checked,
+                content,
+                inline,
+                children,
+            } => {
+                let content = content.unwrap_or_else(|| inline.into_content());
+                if let Some(Frame::List { ordered, items }) = self.stack.last_mut() {
+                    let mut block = Map::new();
+                    let block_type = match (checked, *ordered) {
+                        (Some(_), _) => "checkListItem",
+                        (None, true) => "numberedListItem",
+                        (None, false) => "bulletListItem",
+                    };
+                    block.insert("type".into(), block_type.into());
+                    if let Some(checked) = checked {
+                        block.insert("props".into(), json!({ "checked": checked }));
+                    }
+                    block.insert("content".into(), Value::Array(content));
+                    if !children.is_empty() {
+                        block.insert("children".into(), Value::Array(children));
+                    }
+                    items.push(Value::Object(block));
+                }
+            }
+            Frame::List { items, .. } => {
+                for item in items {
+                    self.push_block(item);
+                }
+            }
+            Frame::Table {
+                rows, header_rows, ..
+            } => {
+                let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+                let rows: Vec<Value> = rows
+                    .into_iter()
+                    .map(|mut cells| {
+                        cells.resize(width, Vec::new());
+                        json!({ "cells": cells })
+                    })
+                    .collect();
+                let mut content = json!({
+                    "type": "tableContent",
+                    "columnWidths": vec![Value::Null; width],
+                    "rows": rows,
+                });
+                if header_rows > 0 {
+                    content["headerRows"] = json!(header_rows);
+                }
+                self.push_block(json!({ "type": "table", "content": content }));
+            }
+            Frame::Root(_) | Frame::Cell(_) => {}
+        }
+    }
+}
+
+fn paragraph(content: Vec<Value>) -> Value {
+    json!({ "type": "paragraph", "content": content })
+}
+
+fn heading_level(level: HeadingLevel) -> u8 {
+    match level {
+        HeadingLevel::H1 => 1,
+        HeadingLevel::H2 => 2,
+        HeadingLevel::H3 => 3,
+        HeadingLevel::H4 => 4,
+        HeadingLevel::H5 => 5,
+        HeadingLevel::H6 => 6,
+    }
+}
+
+/// Parses Markdown into BlockNote blocks (partial blocks: BlockNote fills in
+/// ids and default props when the page is opened).
+pub fn markdown_to_blocks(markdown: &str) -> Vec<Value> {
+    let options =
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    let mut builder = Builder {
+        stack: vec![Frame::Root(Vec::new())],
+    };
+    for event in Parser::new_ext(markdown, options) {
+        match event {
+            Event::Start(tag) => builder.start(tag),
+            Event::End(tag) => builder.end(tag),
+            Event::Text(text) | Event::Html(text) | Event::InlineHtml(text) => {
+                builder.text(&text, false)
+            }
+            Event::Code(code) => builder.text(&code, true),
+            Event::SoftBreak => builder.text(" ", false),
+            Event::HardBreak => builder.text("\n", false),
+            Event::Rule => builder.push_block(json!({ "type": "divider" })),
+            Event::TaskListMarker(checked) => {
+                if let Some(Frame::Item {
+                    checked: item_checked,
+                    ..
+                }) = builder.stack.last_mut()
+                {
+                    *item_checked = Some(checked);
+                }
+            }
+            _ => {}
+        }
+    }
+    // Unbalanced input cannot happen with pulldown-cmark, but close defensively.
+    while builder.stack.len() > 1 {
+        builder.close_block();
+    }
+    match builder.stack.pop() {
+        Some(Frame::Root(blocks)) => blocks,
+        _ => Vec::new(),
+    }
+}
+
+// --- BlockNote -> Markdown ---------------------------------------------------
+
+fn inline_to_markdown(content: &Value) -> String {
+    match content {
+        Value::String(text) => text.clone(),
+        Value::Array(items) => items.iter().map(inline_item_to_markdown).collect(),
+        _ => String::new(),
+    }
+}
+
+fn inline_item_to_markdown(item: &Value) -> String {
+    if item["type"] == "link" {
+        let href = item["href"].as_str().unwrap_or("");
+        return format!("[{}]({href})", inline_to_markdown(&item["content"]));
+    }
+    let Some(text) = item["text"].as_str() else {
+        // Custom inline content: keep whatever text it has.
+        return inline_to_markdown(&item["content"]);
+    };
+    let styles = &item["styles"];
+    if styles["code"] == true {
+        return format!("`{text}`");
+    }
+    // Markdown markers cannot wrap leading or trailing spaces.
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return text.to_string();
+    }
+    let mut wrapped = trimmed.to_string();
+    if styles["strike"] == true {
+        wrapped = format!("~~{wrapped}~~");
+    }
+    if styles["italic"] == true {
+        wrapped = format!("*{wrapped}*");
+    }
+    if styles["bold"] == true {
+        wrapped = format!("**{wrapped}**");
+    }
+    let leading = &text[..text.len() - text.trim_start().len()];
+    let trailing = &text[text.trim_end().len()..];
+    format!("{leading}{wrapped}{trailing}")
+}
+
+fn table_to_markdown(content: &Value) -> String {
+    let rows: Vec<Vec<String>> = content["rows"]
+        .as_array()
+        .map(|rows| {
+            rows.iter()
+                .map(|row| {
+                    row["cells"]
+                        .as_array()
+                        .map(|cells| cells.iter().map(cell_to_markdown).collect())
+                        .unwrap_or_default()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let width = rows.iter().map(Vec::len).max().unwrap_or(0);
+    if width == 0 {
+        return String::new();
+    }
+    let line = |cells: &[String]| {
+        let mut padded: Vec<String> = cells.to_vec();
+        padded.resize(width, String::new());
+        format!("| {} |", padded.join(" | "))
+    };
+    let mut lines = Vec::new();
+    for (index, row) in rows.iter().enumerate() {
+        lines.push(line(row));
+        if index == 0 {
+            lines.push(format!("|{}", " --- |".repeat(width)));
+        }
+    }
+    lines.join("\n")
+}
+
+fn cell_to_markdown(cell: &Value) -> String {
+    let text = match cell {
+        Value::Object(_) => inline_to_markdown(&cell["content"]),
+        other => inline_to_markdown(other),
+    };
+    text.replace('|', "\\|").replace('\n', " ")
+}
+
+/// Markdown for one block and its children, each line prefixed by `indent`.
+fn block_to_markdown(block: &Value, indent: &str, number: usize) -> String {
+    let text = inline_to_markdown(&block["content"]);
+    let props = &block["props"];
+    let (body, is_list) = match block["type"].as_str().unwrap_or("") {
+        "heading" => {
+            let level = props["level"].as_u64().unwrap_or(1).clamp(1, 6) as usize;
+            (format!("{} {text}", "#".repeat(level)), false)
+        }
+        "bulletListItem" | "toggleListItem" => (format!("- {text}"), true),
+        "numberedListItem" => (format!("{number}. {text}"), true),
+        "checkListItem" => {
+            let mark = if props["checked"] == true { "x" } else { " " };
+            (format!("- [{mark}] {text}"), true)
+        }
+        "quote" => (format!("> {text}"), false),
+        "codeBlock" => {
+            let language = props["language"]
+                .as_str()
+                .filter(|l| *l != "text")
+                .unwrap_or("");
+            (format!("```{language}\n{text}\n```"), false)
+        }
+        "divider" => ("---".to_string(), false),
+        "table" => (table_to_markdown(&block["content"]), false),
+        "image" => {
+            let url = props["url"].as_str().unwrap_or("");
+            let caption = props["caption"].as_str().unwrap_or("");
+            (format!("![{caption}]({url})"), false)
+        }
+        "file" | "video" | "audio" => {
+            let url = props["url"].as_str().unwrap_or("");
+            let name = props["name"]
+                .as_str()
+                .filter(|n| !n.is_empty())
+                .unwrap_or(url);
+            (format!("[{name}]({url})"), false)
+        }
+        _ => (text, false),
+    };
+    let mut out: String = body
+        .lines()
+        .map(|line| format!("{indent}{line}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if body.is_empty() {
+        out = indent.trim_end().to_string();
+    }
+    if let Some(children) = block["children"].as_array().filter(|c| !c.is_empty()) {
+        // List children are nested under the item; other children follow it.
+        let child_indent = if is_list {
+            format!("{indent}  ")
+        } else {
+            indent.to_string()
+        };
+        out.push_str(if is_list { "\n" } else { "\n\n" });
+        out.push_str(&blocks_to_markdown_indented(children, &child_indent));
+    }
+    out
+}
+
+fn is_list_block(block: &Value) -> bool {
+    matches!(
+        block["type"].as_str(),
+        Some("bulletListItem" | "numberedListItem" | "checkListItem" | "toggleListItem")
+    )
+}
+
+fn blocks_to_markdown_indented(blocks: &[Value], indent: &str) -> String {
+    let mut out = String::new();
+    let mut number = 0;
+    let mut previous: Option<&Value> = None;
+    for block in blocks {
+        number = if block["type"] == "numberedListItem" {
+            number + 1
+        } else {
+            0
+        };
+        if let Some(previous) = previous {
+            // Consecutive list items stay in one list; other blocks get a blank line.
+            let same_list = is_list_block(previous) && is_list_block(block);
+            out.push_str(if same_list { "\n" } else { "\n\n" });
+        }
+        out.push_str(&block_to_markdown(block, indent, number.max(1)));
+        previous = Some(block);
+    }
+    out
+}
+
+/// Renders BlockNote blocks as Markdown.
+pub fn blocks_to_markdown(blocks: &[Value]) -> String {
+    blocks_to_markdown_indented(blocks, "")
+}
+
+// --- Plain text ----------------------------------------------------------------
+
+fn inline_plain_text(content: &Value) -> String {
+    match content {
+        Value::String(text) => text.clone(),
+        Value::Array(items) => items
+            .iter()
+            .map(|item| match item["text"].as_str() {
+                Some(text) => text.to_string(),
+                None => inline_plain_text(&item["content"]),
+            })
+            .collect(),
+        _ => String::new(),
+    }
+}
+
+fn collect_plain_text(blocks: &[Value], lines: &mut Vec<String>) {
+    for block in blocks {
+        let content = &block["content"];
+        if content["type"] == "tableContent" {
+            for row in content["rows"].as_array().into_iter().flatten() {
+                let text: Vec<String> = row["cells"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|cell| match cell {
+                        Value::Object(_) => inline_plain_text(&cell["content"]),
+                        other => inline_plain_text(other),
+                    })
+                    .filter(|t| !t.is_empty())
+                    .collect();
+                if !text.is_empty() {
+                    lines.push(text.join(" "));
+                }
+            }
+        } else {
+            let text = inline_plain_text(content);
+            if !text.is_empty() {
+                lines.push(text);
+            }
+        }
+        if let Some(children) = block["children"].as_array() {
+            collect_plain_text(children, lines);
+        }
+    }
+}
+
+/// The text of all blocks, one line per block, for the search index. Mirrors
+/// `extractPlainText` in the frontend.
+pub fn plain_text(blocks: &[Value]) -> String {
+    let mut lines = Vec::new();
+    collect_plain_text(blocks, &mut lines);
+    lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn types(blocks: &[Value]) -> Vec<&str> {
+        blocks.iter().map(|b| b["type"].as_str().unwrap()).collect()
+    }
+
+    #[test]
+    fn parses_headings_paragraphs_and_inline_styles() {
+        let blocks =
+            markdown_to_blocks("# Livros\n\nLer **muito** e *bem*, com `código` e ~~pressa~~.");
+        assert_eq!(types(&blocks), vec!["heading", "paragraph"]);
+        assert_eq!(blocks[0]["props"]["level"], 1);
+        let content = blocks[1]["content"].as_array().unwrap();
+        assert_eq!(content[1]["text"], "muito");
+        assert_eq!(content[1]["styles"]["bold"], true);
+        assert_eq!(content[3]["styles"]["italic"], true);
+        assert_eq!(content[5]["styles"]["code"], true);
+        assert_eq!(content[7]["styles"]["strike"], true);
+    }
+
+    #[test]
+    fn parses_nested_lists_and_tasks() {
+        let blocks =
+            markdown_to_blocks("- Ficção\n  - Duna\n- [x] Lido\n- [ ] Ler\n\n1. Um\n2. Dois\n");
+        assert_eq!(
+            types(&blocks),
+            vec![
+                "bulletListItem",
+                "checkListItem",
+                "checkListItem",
+                "numberedListItem",
+                "numberedListItem"
+            ]
+        );
+        assert_eq!(blocks[0]["children"][0]["type"], "bulletListItem");
+        assert_eq!(blocks[0]["children"][0]["content"][0]["text"], "Duna");
+        assert_eq!(blocks[1]["props"]["checked"], true);
+        assert_eq!(blocks[2]["props"]["checked"], false);
+    }
+
+    #[test]
+    fn parses_loose_list_items_like_tight_ones() {
+        let blocks = markdown_to_blocks("- Primeiro\n\n- Segundo\n");
+        assert_eq!(types(&blocks), vec!["bulletListItem", "bulletListItem"]);
+        assert_eq!(blocks[1]["content"][0]["text"], "Segundo");
+    }
+
+    #[test]
+    fn parses_quotes_code_divider_links_images_and_tables() {
+        let markdown = "> Citação\n\n```rust\nfn main() {}\n```\n\n---\n\n[site](https://example.com)\n\n![capa](https://example.com/c.png)\n\n| Livro | Nota |\n| --- | --- |\n| Duna | 5 |\n";
+        let blocks = markdown_to_blocks(markdown);
+        assert_eq!(
+            types(&blocks),
+            vec![
+                "quote",
+                "codeBlock",
+                "divider",
+                "paragraph",
+                "image",
+                "table"
+            ]
+        );
+        assert_eq!(blocks[1]["props"]["language"], "rust");
+        assert_eq!(blocks[1]["content"][0]["text"], "fn main() {}");
+        assert_eq!(blocks[3]["content"][0]["type"], "link");
+        assert_eq!(blocks[3]["content"][0]["href"], "https://example.com");
+        assert_eq!(blocks[4]["props"]["url"], "https://example.com/c.png");
+        assert_eq!(blocks[4]["props"]["caption"], "capa");
+        let table = &blocks[5]["content"];
+        assert_eq!(table["headerRows"], 1);
+        assert_eq!(table["rows"][1]["cells"][0][0]["text"], "Duna");
+    }
+
+    #[test]
+    fn renders_blocks_as_markdown() {
+        let blocks = markdown_to_blocks(
+            "## Lista\n\n- Duna\n  - Frank Herbert\n- [x] **Lido**\n\n1. Um\n2. Dois\n\n> Bom\n\n```\nx = 1\n```\n\n---\n\n| A | B |\n| --- | --- |\n| 1 | 2 |",
+        );
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "## Lista\n\n- Duna\n  - Frank Herbert\n- [x] **Lido**\n1. Um\n2. Dois\n\n> Bom\n\n```\nx = 1\n```\n\n---\n\n| A | B |\n| --- | --- |\n| 1 | 2 |"
+        );
+    }
+
+    #[test]
+    fn markdown_round_trip_keeps_structure() {
+        let markdown =
+            "# Livros\n\n- [ ] Duna\n- [x] *Neuromancer*\n\nNotas com [link](https://a.b).";
+        let blocks = markdown_to_blocks(markdown);
+        let again = markdown_to_blocks(&blocks_to_markdown(&blocks));
+        assert_eq!(blocks, again);
+    }
+
+    #[test]
+    fn renders_blocks_saved_by_the_editor() {
+        // Shape produced by BlockNote's editor.document, with ids and default props.
+        let saved: Vec<Value> = serde_json::from_str(
+            r#"[{"id":"a","type":"paragraph","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},
+                 "content":[{"type":"text","text":"Olá ","styles":{}},{"type":"text","text":"mundo","styles":{"bold":true,"textColor":"red"}}],"children":[]},
+                {"id":"b","type":"table","props":{"textColor":"default"},"content":{"type":"tableContent","columnWidths":[null,null],
+                 "rows":[{"cells":[{"type":"tableCell","content":[{"type":"text","text":"x","styles":{}}],"props":{}},{"type":"tableCell","content":[],"props":{}}]}]},"children":[]}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            blocks_to_markdown(&saved),
+            "Olá **mundo**\n\n| x |  |\n| --- | --- |"
+        );
+        assert_eq!(plain_text(&saved), "Olá mundo\nx");
+    }
+
+    #[test]
+    fn plain_text_includes_children_and_tables() {
+        let blocks = markdown_to_blocks("- Pai\n  - Filho\n\n| a | b |\n| --- | --- |\n| c | d |");
+        assert_eq!(plain_text(&blocks), "Pai\nFilho\na b\nc d");
+    }
+
+    #[test]
+    fn empty_markdown_gives_no_blocks() {
+        assert!(markdown_to_blocks("").is_empty());
+        assert_eq!(blocks_to_markdown(&[]), "");
+    }
+}
