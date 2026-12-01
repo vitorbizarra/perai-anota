@@ -9,6 +9,7 @@ pub enum Error {
     InvalidMove,
     InvalidContent,
     UnsupportedSchemaVersion(i64),
+    MigrationIntegrity(i64),
     BackupTargetIsDatabase,
     InvalidPath,
     Io(std::io::Error),
@@ -32,6 +33,9 @@ impl fmt::Display for Error {
                     f,
                     "unsupported database version {v}: created by a newer app version"
                 )
+            }
+            Error::MigrationIntegrity(v) => {
+                write!(f, "database error: migration {v} left broken references")
             }
             Error::BackupTargetIsDatabase => {
                 write!(

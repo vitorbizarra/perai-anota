@@ -30,8 +30,12 @@ pub(crate) fn open_in_memory() -> Result<Connection> {
 }
 
 fn configure(conn: &mut Connection) -> Result<()> {
+    // Migrations run with foreign keys off, as SQLite requires for rebuilding
+    // tables; each one is checked with `foreign_key_check` before committing.
+    conn.pragma_update(None, "foreign_keys", "OFF")?;
+    migrate(conn)?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
-    migrate(conn)
+    Ok(())
 }
 
 fn migrate(conn: &mut Connection) -> Result<()> {
@@ -43,6 +47,14 @@ fn migrate(conn: &mut Connection) -> Result<()> {
     for (index, sql) in MIGRATIONS.iter().enumerate().skip(applied as usize) {
         let tx = conn.transaction()?;
         tx.execute_batch(sql)?;
+        let violation = tx
+            .prepare("PRAGMA foreign_key_check")?
+            .query([])?
+            .next()?
+            .is_some();
+        if violation {
+            return Err(Error::MigrationIntegrity(index as i64 + 1));
+        }
         tx.pragma_update(None, "user_version", index as i64 + 1)?;
         tx.commit()?;
     }
