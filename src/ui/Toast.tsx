@@ -4,17 +4,20 @@ import { t } from "../i18n";
 import { AlertIcon, CheckIcon, CloseIcon } from "../sidebar/icons";
 
 const INFO_TIMEOUT_MS = 6000;
+/** Notices with an action (e.g. "Undo") stay a bit longer. */
+const ACTION_TIMEOUT_MS = 10000;
 
 export interface Notice {
   kind: "error" | "info";
   text: string;
+  action?: { label: string; onAction: () => void };
 }
 
 /** A floating notice in the bottom-right corner. Info notices close by themselves. */
 export function Toast({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
   useEffect(() => {
     if (notice.kind !== "info") return;
-    const timer = setTimeout(onDismiss, INFO_TIMEOUT_MS);
+    const timer = setTimeout(onDismiss, notice.action ? ACTION_TIMEOUT_MS : INFO_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [notice, onDismiss]);
 
@@ -26,6 +29,18 @@ export function Toast({ notice, onDismiss }: { notice: Notice; onDismiss: () => 
       >
         <span className="icon-tile">{notice.kind === "error" ? <AlertIcon /> : <CheckIcon />}</span>
         <p className="toast-text">{notice.text}</p>
+        {notice.action && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              notice.action?.onAction();
+              onDismiss();
+            }}
+          >
+            {notice.action.label}
+          </button>
+        )}
         <button
           type="button"
           className="icon-button"

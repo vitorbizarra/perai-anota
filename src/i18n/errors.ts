@@ -7,6 +7,7 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["parent page not found", "errorParentNotFound"],
   ["workspace not found", "errorWorkspaceNotFound"],
   ["cannot delete the last workspace", "errorLastWorkspace"],
+  ["page is not in the trash", "errorNotInTrash"],
   ["invalid move", "errorInvalidMove"],
   ["invalid content", "errorInvalidContent"],
   ["invalid icon", "errorInvalidIcon"],

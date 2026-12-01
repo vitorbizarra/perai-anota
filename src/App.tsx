@@ -3,7 +3,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
   createPage,
-  deletePage,
   getPage,
   listPages,
   movePage,
@@ -13,6 +12,7 @@ import {
   type PageSummary,
 } from "./api/pages";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
+import { restorePage, trashPage } from "./api/trash";
 import {
   createWorkspace,
   deleteWorkspace,
@@ -191,23 +191,35 @@ function App() {
     }
   };
 
-  const handleDeletePage = async (id: number) => {
+  const handleRestorePage = useCallback(
+    async (id: number) => {
+      try {
+        await restorePage(id);
+        reloadPages();
+        setNotice({ kind: "info", text: t("pageRestored") });
+      } catch (err) {
+        showError(err);
+      }
+    },
+    [reloadPages, showError],
+  );
+
+  /** Moves a page and its subpages to the trash, offering to undo. */
+  const handleTrashPage = async (id: number) => {
     const page = pages.find((p) => p.id === id);
     if (!page) return;
-    const confirmed = await confirm({
-      title: t("confirmDeleteTitle"),
-      description: format("confirmDelete", { title: page.title || t("untitledPage") }),
-      confirmLabel: t("delete"),
-      tone: "danger",
-    });
-    if (!confirmed) return;
     const removed = new Set(collectSubtreeIds(buildChildrenMap(pages), id));
-    // Drop pending edits first, so leaving the deleted page does not try to save it.
-    for (const removedId of removed) autosaver.discard(removedId);
+    // Trashed pages keep their content, so write pending edits before trashing.
+    await Promise.all([...removed].map((removedId) => autosaver.flush(removedId)));
     if (selectedId !== null && removed.has(selectedId)) setSelectedId(null);
     try {
-      await deletePage(id);
+      await trashPage(id);
       setPages((current) => current.filter((p) => !removed.has(p.id)));
+      setNotice({
+        kind: "info",
+        text: format("pageTrashed", { title: page.title || t("untitledPage") }),
+        action: { label: t("undo"), onAction: () => void handleRestorePage(id) },
+      });
     } catch (err) {
       showError(err);
       reloadPages();
@@ -345,7 +357,7 @@ function App() {
           onSelect={setSelectedId}
           onCreate={handleCreatePage}
           onRename={handleRenamePage}
-          onDelete={handleDeletePage}
+          onDelete={handleTrashPage}
           onMove={handleMovePage}
           onSearch={() => setSearchOpen(true)}
           onCollapse={() => setSidebarCollapsed(true)}

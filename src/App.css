@@ -1390,3 +1390,8 @@ kbd {
     transform: translateY(8px);
   }
 }
+
+.toast .button {
+  flex: none;
+  padding: 4px 10px;
+}

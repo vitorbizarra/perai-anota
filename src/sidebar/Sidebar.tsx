@@ -355,7 +355,12 @@ function TreeItem(props: TreeItemProps) {
             <button type="button" onClick={props.onStartRename} aria-label={t("rename")} title={t("rename")}>
               <PencilIcon />
             </button>
-            <button type="button" onClick={props.onDelete} aria-label={t("delete")} title={t("delete")}>
+            <button
+              type="button"
+              onClick={props.onDelete}
+              aria-label={t("moveToTrash")}
+              title={t("moveToTrash")}
+            >
               <TrashIcon />
             </button>
           </span>
