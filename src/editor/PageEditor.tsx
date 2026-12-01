@@ -97,6 +97,8 @@ export function PageEditor(props: PageEditorProps) {
         : { ...blockNoteEn, multi_column: multiColumnLocales.en },
     // Dropping a block at the left or right edge of another puts them in columns.
     dropCursor: multiColumnDropCursor,
+    // Advanced tables: merge and split cells, cell colors and header rows/columns.
+    tables: { splitCells: true, cellBackgroundColor: true, cellTextColor: true, headers: true },
     initialContent,
     // Images, videos, audio and files are copied into the app's media folder.
     uploadFile: async (file) => {

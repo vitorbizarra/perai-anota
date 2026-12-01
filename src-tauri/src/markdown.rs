@@ -534,20 +534,50 @@ fn inline_item_to_markdown(item: &Value) -> String {
     format!("{leading}{wrapped}{trailing}")
 }
 
+/// How many columns and rows a table cell spans (merged cells), at least 1.
+fn cell_span(cell: &Value, key: &str) -> usize {
+    cell["props"][key].as_u64().map_or(1, |n| n.max(1) as usize)
+}
+
 fn table_to_markdown(content: &Value) -> String {
-    let rows: Vec<Vec<String>> = content["rows"]
-        .as_array()
-        .map(|rows| {
-            rows.iter()
-                .map(|row| {
-                    row["cells"]
-                        .as_array()
-                        .map(|cells| cells.iter().map(cell_to_markdown).collect())
-                        .unwrap_or_default()
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    // Merged cells are stored once, with the cells they cover left out. Lay
+    // them on a grid so every column stays aligned: a merged cell's text goes
+    // in its first slot and the slots it covers stay empty.
+    let mut rows: Vec<Vec<Option<String>>> = Vec::new();
+    for (row_index, row) in content["rows"].as_array().into_iter().flatten().enumerate() {
+        if rows.len() <= row_index {
+            rows.resize(row_index + 1, Vec::new());
+        }
+        let mut column = 0;
+        for cell in row["cells"].as_array().into_iter().flatten() {
+            // Skip slots already covered by a cell merged from a row above.
+            while rows[row_index].get(column).is_some_and(Option::is_some) {
+                column += 1;
+            }
+            let (colspan, rowspan) = (cell_span(cell, "colspan"), cell_span(cell, "rowspan"));
+            for r in row_index..row_index + rowspan {
+                if rows.len() <= r {
+                    rows.resize(r + 1, Vec::new());
+                }
+                for c in column..column + colspan {
+                    if rows[r].len() <= c {
+                        rows[r].resize(c + 1, None);
+                    }
+                    let text = if (r, c) == (row_index, column) {
+                        cell_to_markdown(cell)
+                    } else {
+                        String::new()
+                    };
+                    rows[r][c] = Some(text);
+                }
+            }
+            column += colspan;
+        }
+    }
+    let rows: Vec<Vec<String>> = rows
+        .into_iter()
+        .map(|row| row.into_iter().map(Option::unwrap_or_default).collect())
+        .collect();
     let width = rows.iter().map(Vec::len).max().unwrap_or(0);
     if width == 0 {
         return String::new();
@@ -904,6 +934,27 @@ mod tests {
     fn plain_text_includes_children_and_tables() {
         let blocks = markdown_to_blocks("- Pai\n  - Filho\n\n| a | b |\n| --- | --- |\n| c | d |");
         assert_eq!(plain_text(&blocks), "Pai\nFilho\na b\nc d");
+    }
+
+    #[test]
+    fn merged_table_cells_keep_columns_aligned() {
+        // "A" spans two columns; "C" spans two rows, so the second row only
+        // stores the cells right of it.
+        let blocks: Vec<Value> = serde_json::from_str(
+            r#"[{"type":"table","content":{"type":"tableContent","rows":[
+                 {"cells":[{"type":"tableCell","props":{"colspan":2},"content":[{"type":"text","text":"A","styles":{}}]},
+                           {"type":"tableCell","props":{"rowspan":2},"content":[{"type":"text","text":"C","styles":{}}]}]},
+                 {"cells":[{"type":"tableCell","props":{},"content":[{"type":"text","text":"x","styles":{}}]},
+                           {"type":"tableCell","props":{},"content":[{"type":"text","text":"y","styles":{}}]}]}]},
+                "children":[]}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "| A |  | C |
+| --- | --- | --- |
+| x | y |  |"
+        );
     }
 
     #[test]
