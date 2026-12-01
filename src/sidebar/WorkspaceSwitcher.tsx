@@ -39,13 +39,15 @@ export function WorkspaceAvatar({
       </span>
     );
   }
+  const initials = workspaceInitials(workspace);
   return (
     <span
       className={className}
       style={{ background: WORKSPACE_COLORS[workspaceColorKey(workspace)] }}
+      data-letters={Array.from(initials).length}
       aria-hidden="true"
     >
-      {workspaceInitials(workspace)}
+      {initials}
     </span>
   );
 }

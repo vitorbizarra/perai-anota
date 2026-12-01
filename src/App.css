@@ -136,17 +136,28 @@ button {
   line-height: 1;
 }
 
+/* Two initials need a smaller size to keep the same margins as one. */
+.workspace-avatar[data-letters="2"] {
+  font-size: 9px;
+  letter-spacing: -0.01em;
+}
+
 .workspace-avatar.has-icon {
   background: transparent;
   font-size: 16px;
   font-weight: 400;
 }
 
+/* Exactly twice the small avatar, so both look the same. */
 .workspace-avatar-large {
   width: 44px;
   height: 44px;
-  border-radius: var(--radius);
-  font-size: 17px;
+  border-radius: calc(var(--radius-sm) * 2);
+  font-size: 24px;
+}
+
+.workspace-avatar-large[data-letters="2"] {
+  font-size: 18px;
 }
 
 .workspace-avatar-large.has-icon {
