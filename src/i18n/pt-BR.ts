@@ -3,6 +3,16 @@ export const ptBR = {
   appName: "Peraí, Anota!",
 
   untitledPage: "Sem título",
+
+  exportPage: "Exportar página em Markdown",
+  exportAll: "Exportar tudo em Markdown",
+  backup: "Fazer backup do banco",
+  exportPageDialogTitle: "Exportar página em Markdown",
+  exportAllDialogTitle: "Escolha a pasta para exportar as páginas",
+  backupDialogTitle: "Salvar backup do banco de dados",
+  exportPageDone: "Página exportada para {path}",
+  exportAllDone: "Páginas exportadas para {path}",
+  backupDone: "Backup salvo em {path}",
   newPage: "Nova página",
   titlePlaceholder: "Sem título",
   pagesHeading: "Páginas",
@@ -26,6 +36,8 @@ export const ptBR = {
   errorUnsupportedVersion:
     "Este banco de dados foi criado por uma versão mais nova do app.",
   errorDatabase: "Ocorreu um erro no banco de dados.",
+  errorFile: "Não foi possível gravar o arquivo.",
+  errorBackupTarget: "O backup não pode substituir o próprio banco de dados aberto.",
   errorUnknown: "Ocorreu um erro inesperado.",
   errorSaveFailed: "Não foi possível salvar as alterações.",
   dismiss: "Fechar",

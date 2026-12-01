@@ -11,25 +11,33 @@ import {
   type Page,
   type PageSummary,
 } from "./api/pages";
+import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { autosaver } from "./editor/autosave";
 import { PageEditor } from "./editor/PageEditor";
-import { format, t } from "./i18n";
+import { pageToMarkdown } from "./export/markdown";
+import { format, t, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { Sidebar } from "./sidebar/Sidebar";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import "./App.css";
 
+interface Notice {
+  kind: "error" | "info";
+  text: string;
+}
+
 function App() {
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [openPage, setOpenPage] = useState<Page | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const showError = useCallback((err: unknown) => {
     console.error(err);
-    setError(translateError(err));
+    setNotice({ kind: "error", text: translateError(err) });
   }, []);
 
   const reloadPages = useCallback(() => {
@@ -42,7 +50,7 @@ function App() {
     () =>
       autosaver.onError((err) => {
         console.error(err);
-        setError(t("errorSaveFailed"));
+        setNotice({ kind: "error", text: t("errorSaveFailed") });
       }),
     [],
   );
@@ -145,6 +153,57 @@ function App() {
     }
   };
 
+  /** Runs an export or backup, one at a time, reporting where it was saved. */
+  const runFileTask = async (task: () => Promise<string | null>, successKey: MessageKey) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const path = await task();
+      if (path) setNotice({ kind: "info", text: format(successKey, { path }) });
+    } catch (err) {
+      showError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExportPage = () =>
+    runFileTask(async () => {
+      if (selectedId === null) return null;
+      await autosaver.flush(selectedId);
+      const page = await getPage(selectedId);
+      return exportPageMarkdown(
+        t("exportPageDialogTitle"),
+        page.title,
+        t("untitledPage"),
+        pageToMarkdown(page.title, page.content),
+      );
+    }, "exportPageDone");
+
+  const handleExportAll = () =>
+    runFileTask(async () => {
+      await autosaver.flushAll();
+      // Siblings in position order; Rust keeps this order inside each folder.
+      const ordered = [...buildChildrenMap(pages).values()].flat();
+      const full = await Promise.all(ordered.map((p) => getPage(p.id)));
+      return exportAllMarkdown(
+        t("exportAllDialogTitle"),
+        t("untitledPage"),
+        full.map((page) => ({
+          id: page.id,
+          parentId: page.parentId,
+          title: page.title,
+          markdown: pageToMarkdown(page.title, page.content),
+        })),
+      );
+    }, "exportAllDone");
+
+  const handleBackup = () =>
+    runFileTask(async () => {
+      await autosaver.flushAll();
+      return backupDatabase(t("backupDialogTitle"));
+    }, "backupDone");
+
   const handleTitleChange = useCallback((id: number, title: string) => {
     setPages((current) => current.map((p) => (p.id === id ? { ...p, title } : p)));
   }, []);
@@ -160,13 +219,26 @@ function App() {
         onDelete={handleDeletePage}
         onMove={handleMovePage}
         onSearch={() => setSearchOpen(true)}
+        footer={
+          <div className="sidebar-actions">
+            <button type="button" onClick={handleExportPage} disabled={busy || selectedId === null}>
+              {t("exportPage")}
+            </button>
+            <button type="button" onClick={handleExportAll} disabled={busy || pages.length === 0}>
+              {t("exportAll")}
+            </button>
+            <button type="button" onClick={handleBackup} disabled={busy}>
+              {t("backup")}
+            </button>
+          </div>
+        }
       />
 
       <main className="content">
-        {error && (
-          <div className="error-banner" role="alert">
-            <span>{error}</span>
-            <button type="button" onClick={() => setError(null)}>
+        {notice && (
+          <div className={`banner banner-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
+            <span>{notice.text}</span>
+            <button type="button" onClick={() => setNotice(null)}>
               {t("dismiss")}
             </button>
           </div>

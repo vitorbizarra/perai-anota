@@ -42,6 +42,8 @@ export interface SidebarProps {
   onDelete: (id: number) => void;
   onMove: (id: number, parentId: ParentId, position: number) => void;
   onSearch: () => void;
+  /** Extra controls shown at the bottom of the sidebar. */
+  footer?: ReactNode;
 }
 
 const SEARCH_SHORTCUT_LABEL = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl+K";
@@ -61,7 +63,8 @@ function zoneFromPointer(event: DragEvent<HTMLElement>): DropZone {
 }
 
 export function Sidebar(props: SidebarProps) {
-  const { pages, selectedId, onSelect, onCreate, onRename, onDelete, onMove, onSearch } = props;
+  const { pages, selectedId, onSelect, onCreate, onRename, onDelete, onMove, onSearch, footer } =
+    props;
   const children = useMemo(() => buildChildrenMap(pages), [pages]);
   const pagesById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
   const [draggedId, setDraggedId] = useState<number | null>(null);
@@ -226,6 +229,7 @@ export function Sidebar(props: SidebarProps) {
       >
         {renderLevel(null, 0)}
       </ul>
+      {footer}
     </aside>
   );
 }

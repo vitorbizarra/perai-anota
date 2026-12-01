@@ -233,7 +233,7 @@ button {
   color: var(--text);
 }
 
-.error-banner {
+.banner {
   position: sticky;
   top: 0;
   z-index: 10;
@@ -242,11 +242,23 @@ button {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 16px;
+}
+
+.banner-error {
   background: var(--danger-bg);
   color: var(--danger-text);
 }
 
-.error-banner button {
+.banner-info {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.banner span {
+  overflow-wrap: anywhere;
+}
+
+.banner button {
   border: 0;
   background: transparent;
   text-decoration: underline;
@@ -353,4 +365,32 @@ kbd {
   margin: 0;
   padding: 16px;
   color: var(--text-muted);
+}
+
+.sidebar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-actions button {
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-actions button:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.sidebar-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
