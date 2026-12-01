@@ -16,6 +16,8 @@ export const ptBR = {
   newPage: "Nova página",
   titlePlaceholder: "Sem título",
   pagesHeading: "Páginas",
+  collapseSidebar: "Recolher barra lateral",
+  expandSidebar: "Mostrar barra lateral",
   search: "Buscar",
   searchTitle: "Buscar páginas",
   searchPlaceholder: "Buscar páginas…",

@@ -10,7 +10,7 @@ import {
 
 import type { PageSummary } from "../api/pages";
 import { t } from "../i18n";
-import { ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
+import { ChevronIcon, PanelLeftIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
 import {
   buildChildrenMap,
   endPosition,
@@ -42,11 +42,14 @@ export interface SidebarProps {
   onDelete: (id: number) => void;
   onMove: (id: number, parentId: ParentId, position: number) => void;
   onSearch: () => void;
+  onCollapse: () => void;
   /** Extra controls shown at the bottom of the sidebar. */
   footer?: ReactNode;
 }
 
-const SEARCH_SHORTCUT_LABEL = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl+K";
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
+const SEARCH_SHORTCUT_LABEL = IS_MAC ? "⌘K" : "Ctrl+K";
+export const SIDEBAR_SHORTCUT_LABEL = IS_MAC ? "⌘\\" : "Ctrl+\\";
 
 /** Where the dragged page would land; `id: null` means the end of the root level. */
 interface DropHint {
@@ -63,8 +66,18 @@ function zoneFromPointer(event: DragEvent<HTMLElement>): DropZone {
 }
 
 export function Sidebar(props: SidebarProps) {
-  const { pages, selectedId, onSelect, onCreate, onRename, onDelete, onMove, onSearch, footer } =
-    props;
+  const {
+    pages,
+    selectedId,
+    onSelect,
+    onCreate,
+    onRename,
+    onDelete,
+    onMove,
+    onSearch,
+    onCollapse,
+    footer,
+  } = props;
   const children = useMemo(() => buildChildrenMap(pages), [pages]);
   const pagesById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
   const [draggedId, setDraggedId] = useState<number | null>(null);
@@ -211,6 +224,18 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside className="sidebar">
+      <div className="sidebar-top">
+        <span className="sidebar-top-spacer" />
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onCollapse}
+          aria-label={t("collapseSidebar")}
+          title={`${t("collapseSidebar")} (${SIDEBAR_SHORTCUT_LABEL})`}
+        >
+          <PanelLeftIcon />
+        </button>
+      </div>
       <button type="button" className="sidebar-search" onClick={onSearch}>
         <span>{t("search")}</span>
         <kbd>{SEARCH_SHORTCUT_LABEL}</kbd>

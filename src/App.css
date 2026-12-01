@@ -52,6 +52,28 @@ button {
   height: 100vh;
 }
 
+.app.sidebar-collapsed {
+  grid-template-columns: 1fr;
+}
+
+.sidebar-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 10px 0 12px;
+}
+
+.sidebar-top-spacer {
+  flex: 1;
+}
+
+.sidebar-expand {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;

@@ -18,9 +18,12 @@ import { pageToMarkdown } from "./export/markdown";
 import { format, t, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
-import { Sidebar } from "./sidebar/Sidebar";
+import { PanelLeftIcon } from "./sidebar/icons";
+import { Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import "./App.css";
+
+const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
 
 interface Notice {
   kind: "error" | "info";
@@ -34,6 +37,13 @@ function App() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
+  );
+
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
+  }, [sidebarCollapsed]);
 
   const showError = useCallback((err: unknown) => {
     console.error(err);
@@ -62,6 +72,10 @@ function App() {
         event.preventDefault();
         event.stopPropagation();
         setSearchOpen((open) => !open);
+      } else if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key === "\\") {
+        event.preventDefault();
+        event.stopPropagation();
+        setSidebarCollapsed((collapsed) => !collapsed);
       }
     };
     window.addEventListener("keydown", handleKeyDown, true);
@@ -209,32 +223,46 @@ function App() {
   }, []);
 
   return (
-    <div className="app">
-      <Sidebar
-        pages={pages}
-        selectedId={selectedId}
-        onSelect={setSelectedId}
-        onCreate={handleCreatePage}
-        onRename={handleRenamePage}
-        onDelete={handleDeletePage}
-        onMove={handleMovePage}
-        onSearch={() => setSearchOpen(true)}
-        footer={
-          <div className="sidebar-actions">
-            <button type="button" onClick={handleExportPage} disabled={busy || selectedId === null}>
-              {t("exportPage")}
-            </button>
-            <button type="button" onClick={handleExportAll} disabled={busy || pages.length === 0}>
-              {t("exportAll")}
-            </button>
-            <button type="button" onClick={handleBackup} disabled={busy}>
-              {t("backup")}
-            </button>
-          </div>
-        }
-      />
+    <div className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}>
+      {!sidebarCollapsed && (
+        <Sidebar
+          pages={pages}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onCreate={handleCreatePage}
+          onRename={handleRenamePage}
+          onDelete={handleDeletePage}
+          onMove={handleMovePage}
+          onSearch={() => setSearchOpen(true)}
+          onCollapse={() => setSidebarCollapsed(true)}
+          footer={
+            <div className="sidebar-actions">
+              <button type="button" onClick={handleExportPage} disabled={busy || selectedId === null}>
+                {t("exportPage")}
+              </button>
+              <button type="button" onClick={handleExportAll} disabled={busy || pages.length === 0}>
+                {t("exportAll")}
+              </button>
+              <button type="button" onClick={handleBackup} disabled={busy}>
+                {t("backup")}
+              </button>
+            </div>
+          }
+        />
+      )}
 
       <main className="content">
+        {sidebarCollapsed && (
+          <button
+            type="button"
+            className="icon-button sidebar-expand"
+            onClick={() => setSidebarCollapsed(false)}
+            aria-label={t("expandSidebar")}
+            title={`${t("expandSidebar")} (${SIDEBAR_SHORTCUT_LABEL})`}
+          >
+            <PanelLeftIcon />
+          </button>
+        )}
         {notice && (
           <div className={`banner banner-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
             <span>{notice.text}</span>
