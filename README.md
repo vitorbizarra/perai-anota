@@ -5,6 +5,27 @@ Everything stays on your computer: no server, no account, no telemetry.
 
 Built with [Tauri 2](https://tauri.app), React, TypeScript, [BlockNote](https://www.blocknotejs.org) and SQLite.
 
+## Connecting AI assistants (MCP)
+
+The app includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants
+such as Claude can search, read, create and edit your pages ("note this down in Perai", "update my
+book list"). It runs locally over stdio, started by the assistant as:
+
+```sh
+perai-anota --mcp            # uses the app's notes.db
+perai-anota --mcp --db PATH  # uses another database file
+```
+
+Open **Settings → Integrations** in the app for a ready-to-paste configuration for Claude Desktop
+and Claude Code, with the path of your installed executable.
+
+Tools: `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`,
+`append_to_page`, `update_page` and `move_page_to_trash`. Pages are exchanged as Markdown. The
+assistant can never delete pages permanently, and the app refreshes itself when pages change.
+
+The app itself still makes no network requests, but whatever the assistant reads or writes is
+part of your conversation with it.
+
 ## Development
 
 Prerequisites: [Node.js](https://nodejs.org) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) (Rust and the platform toolchain).
