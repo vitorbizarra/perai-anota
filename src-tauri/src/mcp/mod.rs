@@ -256,6 +256,57 @@ mod tests {
     }
 
     #[test]
+    fn sets_changes_and_removes_the_page_icon() {
+        let mut s = server();
+        let (text, error) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Livros", "icon": "📚" }),
+        );
+        assert!(!error, "{text}");
+        let id = created_id(&text);
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(page.contains("Icon: 📚"), "{page}");
+
+        // Changing only the icon keeps the title and content.
+        let (text, error) = tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "icon": "📖" }),
+        );
+        assert!(!error, "{text}");
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(
+            page.contains("Title: Livros") && page.contains("Icon: 📖"),
+            "{page}"
+        );
+
+        // Updating the content without `icon` keeps the icon.
+        tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "content": "Duna" }),
+        );
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(page.contains("Icon: 📖"), "{page}");
+
+        // An empty string removes it.
+        tool(&mut s, "update_page", json!({ "page_id": id, "icon": "" }));
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(!page.contains("Icon:"), "{page}");
+
+        // An invalid icon is rejected before anything is created.
+        let (_, error) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Outra", "icon": "not an emoji at all" }),
+        );
+        assert!(error);
+        let (list, _) = tool(&mut s, "list_pages", json!({}));
+        assert!(!list.contains("Outra"), "{list}");
+    }
+
+    #[test]
     fn append_replaces_a_blank_page_and_create_nests_under_a_parent() {
         let mut s = server();
         let parent = created_id(&tool(&mut s, "create_page", json!({ "title": "Leituras" })).0);

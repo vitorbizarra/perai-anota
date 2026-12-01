@@ -202,12 +202,18 @@ pub fn rename_page(conn: &mut Connection, id: i64, title: &str) -> Result<()> {
 /// (e.g. family emoji) use several code points.
 const MAX_ICON_CHARS: usize = 16;
 
-/// Sets the page icon (an emoji), or removes it with `None` or an empty string.
-pub fn set_page_icon(conn: &Connection, id: i64, icon: Option<&str>) -> Result<()> {
+/// Trims an icon and checks its length; an empty icon becomes `None`.
+pub fn normalize_icon(icon: Option<&str>) -> Result<Option<&str>> {
     let icon = icon.map(str::trim).filter(|i| !i.is_empty());
     if icon.is_some_and(|i| i.chars().count() > MAX_ICON_CHARS) {
         return Err(Error::InvalidIcon);
     }
+    Ok(icon)
+}
+
+/// Sets the page icon (an emoji), or removes it with `None` or an empty string.
+pub fn set_page_icon(conn: &Connection, id: i64, icon: Option<&str>) -> Result<()> {
+    let icon = normalize_icon(icon)?;
     let updated = conn.execute(
         "UPDATE pages SET icon = ?2 WHERE id = ?1",
         params![id, icon],

@@ -71,6 +71,7 @@ pub fn definitions() -> Value {
                 "type": "object",
                 "properties": {
                     "title": { "type": "string" },
+                    "icon": { "type": "string", "description": "Page icon: a single emoji, e.g. \"📚\"." },
                     "content": { "type": "string", "description": "Page body in Markdown." },
                     "parent_page_id": { "type": "integer", "description": "Create the page inside this page (its workspace is used)." },
                     "workspace": workspace_arg
@@ -96,12 +97,13 @@ pub fn definitions() -> Value {
         {
             "name": "update_page",
             "title": "Update page",
-            "description": "Renames a page and/or replaces its whole content with new Markdown. To edit part of a page (e.g. a list), read_page first and send the complete updated Markdown.",
+            "description": "Renames a page, changes its icon and/or replaces its whole content with new Markdown. To edit part of a page (e.g. a list), read_page first and send the complete updated Markdown.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "page_id": page_id_arg,
                     "title": { "type": "string", "description": "New title." },
+                    "icon": { "type": "string", "description": "New icon: a single emoji, or an empty string to remove it." },
                     "content": { "type": "string", "description": "New full content in Markdown; replaces the current content." }
                 },
                 "required": ["page_id"]
@@ -382,12 +384,16 @@ fn create_page(conn: &mut Connection, args: &Value) -> ToolResult {
     if title.is_empty() {
         return Err("Missing `title`.".into());
     }
+    let icon = pages::normalize_icon(arg_str(args, "icon")).map_err(db_error)?;
     let parent_id = arg_id(args, "parent_page_id")?;
     let workspace = match parent_id {
         Some(parent) => workspace_by_id(conn, active_page(conn, parent)?.workspace_id)?,
         None => resolve_workspace(conn, args.get("workspace"))?,
     };
     let page = pages::create_page(conn, workspace.id, parent_id, title).map_err(db_error)?;
+    if icon.is_some() {
+        pages::set_page_icon(conn, page.id, icon).map_err(db_error)?;
+    }
     if let Some(markdown) = arg_str(args, "content").filter(|m| !m.trim().is_empty()) {
         save_blocks(conn, page.id, title, &markdown_to_blocks(markdown))?;
     }
@@ -424,18 +430,27 @@ fn update_page(conn: &mut Connection, args: &Value) -> ToolResult {
         .map(str::trim)
         .filter(|t| !t.is_empty());
     let content = arg_str(args, "content");
+    // An empty string is a request to remove the icon, so only absence means "keep".
+    let icon = match arg_str(args, "icon") {
+        Some(icon) => Some(pages::normalize_icon(Some(icon)).map_err(db_error)?),
+        None => None,
+    };
+    if title.is_none() && content.is_none() && icon.is_none() {
+        return Err("Nothing to update: give `title`, `icon` and/or `content`.".into());
+    }
     match (title, content) {
-        (None, None) => Err("Nothing to update: give `title` and/or `content`.".into()),
-        (Some(title), None) => {
-            pages::rename_page(conn, page.id, title).map_err(db_error)?;
-            Ok(format!("Renamed page {} to “{title}”.", page.id))
-        }
+        (None, None) => {}
+        (Some(title), None) => pages::rename_page(conn, page.id, title).map_err(db_error)?,
         (title, Some(markdown)) => {
             let title = title.unwrap_or(&page.title);
             save_blocks(conn, page.id, title, &markdown_to_blocks(markdown))?;
-            Ok(format!("Updated “{}” (id {}).", page_title(title), page.id))
         }
     }
+    if let Some(icon) = icon {
+        pages::set_page_icon(conn, page.id, icon).map_err(db_error)?;
+    }
+    let title = title.unwrap_or(&page.title);
+    Ok(format!("Updated “{}” (id {}).", page_title(title), page.id))
 }
 
 fn move_page_to_trash(conn: &mut Connection, args: &Value) -> ToolResult {
