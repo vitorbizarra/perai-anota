@@ -73,6 +73,37 @@ export function Sidebar(props: SidebarProps) {
     localStorage.setItem(EXPANDED_STORAGE_KEY, JSON.stringify([...expanded]));
   }, [expanded]);
 
+  // Expand the ancestors of a newly selected page (e.g. opened from search) so it
+  // is visible. Runs on selection only, so collapsing a branch later sticks.
+  const pagesByIdRef = useRef(pagesById);
+  pagesByIdRef.current = pagesById;
+  useEffect(() => {
+    if (selectedId === null) return;
+    const byId = pagesByIdRef.current;
+    const ancestors: number[] = [];
+    let parentId = byId.get(selectedId)?.parentId ?? null;
+    while (parentId !== null && !ancestors.includes(parentId)) {
+      ancestors.push(parentId);
+      parentId = byId.get(parentId)?.parentId ?? null;
+    }
+    if (ancestors.length === 0) return;
+    setExpanded((current) => {
+      if (ancestors.every((id) => current.has(id))) return current;
+      return new Set([...current, ...ancestors]);
+    });
+  }, [selectedId]);
+
+  // Keep the selected row in view. Wait a frame so expanded ancestors have rendered.
+  useEffect(() => {
+    if (selectedId === null) return;
+    const frame = requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-page-id="${selectedId}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedId]);
+
   const setExpandedFor = (id: number, value: boolean) => {
     setExpanded((current) => {
       if (current.has(id) === value) return current;
@@ -239,6 +270,7 @@ function TreeItem(props: TreeItemProps) {
     <li role="treeitem" aria-expanded={hasChildren ? isExpanded : undefined} aria-selected={isSelected}>
       <div
         className={rowClass}
+        data-page-id={page.id}
         style={{ paddingLeft: 4 + depth * 16 }}
         draggable={!isRenaming}
         onDragStart={props.onDragStart}
