@@ -1,13 +1,18 @@
 //! Tauri commands exposed to the frontend. Each one is a thin wrapper that
 //! locks the shared connection and delegates to the `db` module.
 
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::Connection;
-use tauri::State;
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
 
+use crate::db::backup;
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
+use crate::export::{self, ExportPage};
 
 /// The app's single SQLite connection, shared across commands.
 pub struct Db(pub Mutex<Connection>);
@@ -77,4 +82,95 @@ pub async fn delete_page(db: State<'_, Db>, id: i64) -> Result<(), String> {
 #[tauri::command]
 pub async fn search_pages(db: State<'_, Db>, query: String) -> Result<Vec<SearchResult>, String> {
     search::search_pages(&*db.lock()?, &query).map_err(to_message)
+}
+
+// --- Export and backup -------------------------------------------------------
+// Native dialogs are opened from Rust, so the frontend never sends file paths
+// and needs no dialog or file system permissions.
+
+fn pick_save_path(
+    app: &AppHandle,
+    title: String,
+    file_name: String,
+    filter_name: &str,
+    extension: &str,
+) -> Result<Option<PathBuf>, String> {
+    app.dialog()
+        .file()
+        .set_title(title)
+        .set_file_name(file_name)
+        .add_filter(filter_name, &[extension])
+        .blocking_save_file()
+        .map(|path| path.into_path().map_err(|e| format!("invalid path: {e}")))
+        .transpose()
+}
+
+fn display_path(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+fn today(db: &Db) -> Result<String, String> {
+    backup::local_date(&*db.lock()?).map_err(to_message)
+}
+
+/// Asks where to save and writes one page as Markdown. Returns the saved path,
+/// or `None` if the user cancelled.
+#[tauri::command]
+pub async fn export_page_markdown(
+    app: AppHandle,
+    dialog_title: String,
+    title: String,
+    untitled_name: String,
+    markdown: String,
+) -> Result<Option<String>, String> {
+    let file_name = format!("{}.md", export::sanitize_file_name(&title, &untitled_name));
+    let Some(path) = pick_save_path(&app, dialog_title, file_name, "Markdown", "md")? else {
+        return Ok(None);
+    };
+    fs::write(&path, markdown).map_err(|e| format!("file error: {e}"))?;
+    Ok(Some(display_path(&path)))
+}
+
+/// Asks for a folder and writes every page into a new export folder inside it.
+#[tauri::command]
+pub async fn export_all_markdown(
+    app: AppHandle,
+    db: State<'_, Db>,
+    dialog_title: String,
+    untitled_name: String,
+    pages: Vec<ExportPage>,
+) -> Result<Option<String>, String> {
+    let Some(folder) = app
+        .dialog()
+        .file()
+        .set_title(dialog_title)
+        .blocking_pick_folder()
+    else {
+        return Ok(None);
+    };
+    let folder = folder
+        .into_path()
+        .map_err(|e| format!("invalid path: {e}"))?;
+    let base_name = format!("perai-anota-export-{}", today(&db)?);
+    let dir =
+        export::create_export_dir(&folder, &base_name).map_err(|e| format!("file error: {e}"))?;
+    export::write_export(&dir, &export::plan_export(&pages, &untitled_name))
+        .map_err(|e| format!("file error: {e}"))?;
+    Ok(Some(display_path(&dir)))
+}
+
+/// Asks where to save and writes a backup copy of the whole database.
+#[tauri::command]
+pub async fn backup_database(
+    app: AppHandle,
+    db: State<'_, Db>,
+    dialog_title: String,
+) -> Result<Option<String>, String> {
+    let file_name = format!("perai-anota-backup-{}.db", today(&db)?);
+    // Keep the database unlocked while the dialog is open, so autosave keeps working.
+    let Some(path) = pick_save_path(&app, dialog_title, file_name, "SQLite", "db")? else {
+        return Ok(None);
+    };
+    backup::backup_to(&*db.lock()?, &path).map_err(to_message)?;
+    Ok(Some(display_path(&path)))
 }

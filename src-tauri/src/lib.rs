@@ -13,6 +13,7 @@ const DATABASE_FILE: &str = "notes.db";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -29,6 +30,9 @@ pub fn run() {
             commands::move_page,
             commands::delete_page,
             commands::search_pages,
+            commands::export_page_markdown,
+            commands::export_all_markdown,
+            commands::backup_database,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
