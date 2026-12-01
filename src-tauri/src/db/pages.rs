@@ -184,6 +184,26 @@ pub fn rename_page(conn: &mut Connection, id: i64, title: &str) -> Result<()> {
     Ok(())
 }
 
+/// Longest icon accepted, in chars. Emoji with skin tones or ZWJ sequences
+/// (e.g. family emoji) use several code points.
+const MAX_ICON_CHARS: usize = 16;
+
+/// Sets the page icon (an emoji), or removes it with `None` or an empty string.
+pub fn set_page_icon(conn: &Connection, id: i64, icon: Option<&str>) -> Result<()> {
+    let icon = icon.map(str::trim).filter(|i| !i.is_empty());
+    if icon.is_some_and(|i| i.chars().count() > MAX_ICON_CHARS) {
+        return Err(Error::InvalidIcon);
+    }
+    let updated = conn.execute(
+        "UPDATE pages SET icon = ?2 WHERE id = ?1",
+        params![id, icon],
+    )?;
+    if updated == 0 {
+        return Err(Error::PageNotFound);
+    }
+    Ok(())
+}
+
 /// Moves a page under `new_parent_id` (root when `None`) at `new_position`.
 /// Rejects moving a page into itself, into one of its descendants, or under a
 /// page of another workspace.
@@ -404,6 +424,40 @@ pub(crate) mod tests {
         );
         assert!(matches!(
             rename_page(&mut conn, 99, "X"),
+            Err(Error::PageNotFound)
+        ));
+    }
+
+    #[test]
+    fn set_page_icon_sets_and_clears_icon() {
+        let mut conn = open_in_memory().unwrap();
+        let page = create_page(&mut conn, 1, None, "Receitas").unwrap();
+        assert_eq!(page.icon, None);
+
+        set_page_icon(&conn, page.id, Some("👨‍👩‍👧‍👦")).unwrap();
+        assert_eq!(
+            get_page(&conn, page.id).unwrap().icon.as_deref(),
+            Some("👨‍👩‍👧‍👦")
+        );
+        assert_eq!(list_pages(&conn, 1).unwrap()[0].icon.as_deref(), Some("👨‍👩‍👧‍👦"));
+
+        set_page_icon(&conn, page.id, Some("  ")).unwrap();
+        assert_eq!(get_page(&conn, page.id).unwrap().icon, None);
+        set_page_icon(&conn, page.id, Some("🍰")).unwrap();
+        set_page_icon(&conn, page.id, None).unwrap();
+        assert_eq!(get_page(&conn, page.id).unwrap().icon, None);
+    }
+
+    #[test]
+    fn set_page_icon_validates_input() {
+        let mut conn = open_in_memory().unwrap();
+        let page = create_page(&mut conn, 1, None, "P").unwrap();
+        assert!(matches!(
+            set_page_icon(&conn, page.id, Some(&"x".repeat(17))),
+            Err(Error::InvalidIcon)
+        ));
+        assert!(matches!(
+            set_page_icon(&conn, 99, Some("🍰")),
             Err(Error::PageNotFound)
         ));
     }

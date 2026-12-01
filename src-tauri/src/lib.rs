@@ -31,6 +31,7 @@ pub fn run() {
             commands::create_page,
             commands::save_page,
             commands::rename_page,
+            commands::set_page_icon,
             commands::move_page,
             commands::delete_page,
             commands::search_pages,

@@ -10,6 +10,7 @@ pub enum Error {
     LastWorkspace,
     InvalidMove,
     InvalidContent,
+    InvalidIcon,
     UnsupportedSchemaVersion(i64),
     MigrationIntegrity(i64),
     BackupTargetIsDatabase,
@@ -32,6 +33,7 @@ impl fmt::Display for Error {
                 )
             }
             Error::InvalidContent => write!(f, "invalid content: expected a JSON document"),
+            Error::InvalidIcon => write!(f, "invalid icon: expected a single emoji"),
             Error::UnsupportedSchemaVersion(v) => {
                 write!(
                     f,

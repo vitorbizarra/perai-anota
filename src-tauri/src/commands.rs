@@ -87,6 +87,11 @@ pub async fn rename_page(db: State<'_, Db>, id: i64, title: String) -> Result<()
 }
 
 #[tauri::command]
+pub async fn set_page_icon(db: State<'_, Db>, id: i64, icon: Option<String>) -> Result<(), String> {
+    pages::set_page_icon(&*db.lock()?, id, icon.as_deref()).map_err(to_message)
+}
+
+#[tauri::command]
 pub async fn move_page(
     db: State<'_, Db>,
     id: i64,
