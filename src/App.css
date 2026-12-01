@@ -1289,41 +1289,21 @@ kbd {
 
 /* Theme cards */
 
-.theme-options {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 14px;
-}
-
-.theme-option {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
+/* A small picture of a theme, as the tile of its row in the settings. */
 .theme-preview {
-  position: relative;
   display: block;
-  aspect-ratio: 16 / 10;
-  padding: 10px 0 0 10px;
+  flex: none;
+  width: 44px;
+  height: 30px;
+  padding: 5px 0 0 6px;
   overflow: hidden;
-  border: 2px solid var(--border);
-  border-radius: 10px;
-  transition: border-color 0.15s;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
-.theme-option:hover .theme-preview {
-  border-color: var(--text-muted);
-}
-
-.theme-option.selected .theme-preview {
+.choice-row.selected .theme-preview {
   border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .theme-preview-light {
@@ -1428,14 +1408,14 @@ kbd {
 .theme-preview-window {
   display: flex;
   height: 100%;
-  border-top-left-radius: 6px;
+  border-top-left-radius: 3px;
   background: var(--preview-window);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
 }
 
 .theme-preview-sidebar {
   width: 28%;
-  border-top-left-radius: 6px;
+  border-top-left-radius: 3px;
   background: var(--preview-sidebar);
 }
 
@@ -1443,63 +1423,25 @@ kbd {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px 10px;
+  gap: 3px;
+  padding: 5px 4px;
 }
 
 .theme-preview-lines span {
-  height: 5px;
-  border-radius: 3px;
+  height: 3px;
+  border-radius: 2px;
   background: var(--preview-line);
 }
 
 .theme-preview-lines span:first-child {
-  width: 55%;
-  height: 7px;
+  width: 60%;
 }
 
 .theme-preview-lines span:nth-child(2) {
   width: 85%;
 }
 
-.theme-preview-lines span:nth-child(3) {
-  width: 70%;
-}
-
-.theme-check {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #ffffff;
-}
-
-.theme-check svg {
-  width: 12px;
-  height: 12px;
-}
-
-.theme-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 2px;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.theme-option.selected .theme-label {
-  color: var(--text);
-  font-weight: 500;
-}
-
-/* Custom theme editor, under the theme cards when "Custom" is chosen. */
+/* Custom theme editor, under its row when "Custom" is chosen. */
 .custom-theme {
   margin-top: 16px;
 }
@@ -2209,7 +2151,7 @@ kbd {
 }
 
 /* Language choices: setting rows that act as radio buttons. */
-.language-option {
+.choice-row {
   width: 100%;
   border: 0;
   background: transparent;
@@ -2219,11 +2161,17 @@ kbd {
   cursor: pointer;
 }
 
-.language-option:hover {
+/* Title and note stacked, like the text of a regular row. */
+.choice-row .setting-row-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.choice-row:hover {
   background: var(--bg-hover);
 }
 
-.language-option.selected .language-code {
+.choice-row.selected .icon-tile {
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -2234,7 +2182,7 @@ kbd {
   letter-spacing: 0.04em;
 }
 
-.language-check {
+.choice-check {
   display: inline-flex;
   flex: none;
   color: var(--accent);
