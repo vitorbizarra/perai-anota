@@ -1,3 +1,4 @@
+pub mod backup;
 mod error;
 pub mod pages;
 pub mod search;

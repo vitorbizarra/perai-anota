@@ -9,6 +9,9 @@ pub enum Error {
     InvalidMove,
     InvalidContent,
     UnsupportedSchemaVersion(i64),
+    BackupTargetIsDatabase,
+    InvalidPath,
+    Io(std::io::Error),
     Sqlite(rusqlite::Error),
 }
 
@@ -30,6 +33,14 @@ impl fmt::Display for Error {
                     "unsupported database version {v}: created by a newer app version"
                 )
             }
+            Error::BackupTargetIsDatabase => {
+                write!(
+                    f,
+                    "invalid backup target: cannot overwrite the open database"
+                )
+            }
+            Error::InvalidPath => write!(f, "invalid path: not valid Unicode"),
+            Error::Io(e) => write!(f, "file error: {e}"),
             Error::Sqlite(e) => write!(f, "database error: {e}"),
         }
     }
@@ -39,6 +50,7 @@ impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Error::Sqlite(e) => Some(e),
+            Error::Io(e) => Some(e),
             _ => None,
         }
     }
@@ -47,6 +59,12 @@ impl std::error::Error for Error {
 impl From<rusqlite::Error> for Error {
     fn from(e: rusqlite::Error) -> Self {
         Error::Sqlite(e)
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        Error::Io(e)
     }
 }
 
