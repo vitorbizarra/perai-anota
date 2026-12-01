@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "perai-anota",
+  "productName": "Perai Anota",
   "version": "0.1.0",
   "identifier": "io.github.vitorbizarra.perai-anota",
   "build": {
@@ -12,9 +12,11 @@
   "app": {
     "windows": [
       {
-        "title": "perai-anota",
-        "width": 800,
-        "height": 600
+        "title": "Perai Anota",
+        "width": 1200,
+        "height": 800,
+        "minWidth": 640,
+        "minHeight": 480
       }
     ],
     "security": {

@@ -2,6 +2,8 @@
   "name": "perai-anota",
   "private": true,
   "version": "0.1.0",
+  "description": "Local-first desktop notes app",
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "vite",

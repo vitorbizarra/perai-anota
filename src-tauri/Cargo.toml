@@ -1,8 +1,10 @@
 [package]
 name = "perai-anota"
 version = "0.1.0"
-description = "A Tauri App"
-authors = ["you"]
+description = "Local-first desktop notes app"
+authors = ["Vitor Bizarra"]
+license = "GPL-3.0-only"
+repository = "https://github.com/vitorbizarra/perai-anota"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
