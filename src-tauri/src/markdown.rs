@@ -6,6 +6,8 @@
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use serde_json::{Map, Value, json};
 
+use crate::media;
+
 // --- Markdown -> BlockNote ---------------------------------------------------
 
 #[derive(Default, Clone, Copy)]
@@ -76,6 +78,25 @@ impl Inline {
             [only] => image_marker(only),
             _ => None,
         }
+    }
+
+    /// When the content is exactly one link to a stored video, audio or other
+    /// file (how `block_to_markdown` writes those blocks), that block.
+    fn single_media_link(&self) -> Option<Value> {
+        let [only] = self.items.as_slice() else {
+            return None;
+        };
+        let url = only.get("href")?.as_str()?;
+        let kind = media::kind(media::name_from_url(url)?);
+        if kind == media::Kind::Image {
+            return None; // Images are written as `![caption](url)`.
+        }
+        let name = inline_plain_text(&only["content"]);
+        let name = if name == url { String::new() } else { name };
+        Some(json!({
+            "type": kind.block_type(),
+            "props": { "url": url, "name": name },
+        }))
     }
 }
 
@@ -298,12 +319,13 @@ impl Builder {
             return;
         };
         match frame {
-            Frame::Paragraph(inline) => match inline.single_image() {
-                Some((url, alt)) => self.push_block(json!({
+            Frame::Paragraph(inline) => match (inline.single_image(), inline.single_media_link()) {
+                (Some((url, alt)), _) => self.push_block(json!({
                     "type": "image",
                     "props": { "url": url, "caption": alt },
                 })),
-                None => self.push_block(paragraph(inline.into_content())),
+                (None, Some(block)) => self.push_block(block),
+                (None, None) => self.push_block(paragraph(inline.into_content())),
             },
             Frame::Heading(level, inline) => self.push_block(json!({
                 "type": "heading",
@@ -762,6 +784,19 @@ mod tests {
             blocks_to_markdown(&blocks),
             "## Lista\n\n- Duna\n  - Frank Herbert\n- [x] **Lido**\n1. Um\n2. Dois\n\n> Bom\n\n```\nx = 1\n```\n\n---\n\n| A | B |\n| --- | --- |\n| 1 | 2 |"
         );
+    }
+
+    #[test]
+    fn stored_media_survives_a_markdown_round_trip() {
+        let markdown = "![capa](perai-media://a1-2.png)\n\n[trailer](perai-media://b3-4.mp4)\n\n[perai-media://c5-6.mp3](perai-media://c5-6.mp3)\n\n[ata](perai-media://d7-8.pdf)\n\n[site](https://example.com/v.mp4)";
+        let blocks = markdown_to_blocks(markdown);
+        assert_eq!(
+            types(&blocks),
+            vec!["image", "video", "audio", "file", "paragraph"]
+        );
+        assert_eq!(blocks[1]["props"]["name"], "trailer");
+        assert_eq!(blocks[2]["props"]["name"], "");
+        assert_eq!(blocks_to_markdown(&blocks), markdown);
     }
 
     #[test]

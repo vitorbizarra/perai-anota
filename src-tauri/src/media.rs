@@ -1,0 +1,396 @@
+//! Images, videos, audio and other files added to pages. They are stored as
+//! plain files in a `media` folder next to the database, never in it, and pages
+//! refer to them as `perai-media://<file name>`. The app serves that folder
+//! through its own `perai-media` URI scheme, so nothing is loaded from the
+//! network.
+
+use std::collections::HashSet;
+use std::fs::{self, File};
+use std::hash::{DefaultHasher, Hasher};
+use std::io::{self, Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use rusqlite::Connection;
+
+/// URI scheme the webview loads media from.
+pub const SCHEME: &str = "perai-media";
+
+/// Prefix of the URLs stored in page content.
+pub const URL_PREFIX: &str = "perai-media://";
+
+/// Folder next to the database that holds the files.
+pub const MEDIA_DIR: &str = "media";
+
+/// Largest file accepted, in bytes.
+pub const MAX_FILE_SIZE: usize = 200 * 1024 * 1024;
+
+/// Unreferenced files younger than this are kept: they may belong to an edit
+/// that has not been saved yet, or to a deletion the user may still undo.
+pub const GARBAGE_GRACE: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// The media folder for a database file.
+pub fn media_dir(database: &Path) -> PathBuf {
+    database
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join(MEDIA_DIR)
+}
+
+/// What kind of block a file becomes, from its file name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Image,
+    Video,
+    Audio,
+    File,
+}
+
+impl Kind {
+    pub fn block_type(self) -> &'static str {
+        match self {
+            Kind::Image => "image",
+            Kind::Video => "video",
+            Kind::Audio => "audio",
+            Kind::File => "file",
+        }
+    }
+}
+
+fn extension(name: &str) -> &str {
+    name.rsplit_once('.').map_or("", |(_, ext)| ext)
+}
+
+/// MIME type served for a stored file, from its extension.
+pub fn mime_type(name: &str) -> &'static str {
+    match extension(name).to_ascii_lowercase().as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "svg" => "image/svg+xml",
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "mov" => "video/quicktime",
+        "ogv" => "video/ogg",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "aac" => "audio/aac",
+        "wav" => "audio/wav",
+        "ogg" | "oga" | "opus" => "audio/ogg",
+        "flac" => "audio/flac",
+        "pdf" => "application/pdf",
+        "txt" => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+/// The block kind for a file name, from its MIME type.
+pub fn kind(name: &str) -> Kind {
+    let mime = mime_type(name);
+    if mime.starts_with("image/") {
+        Kind::Image
+    } else if mime.starts_with("video/") {
+        Kind::Video
+    } else if mime.starts_with("audio/") {
+        Kind::Audio
+    } else {
+        Kind::File
+    }
+}
+
+/// True for names this module creates: ASCII letters, digits, `-` and `.`,
+/// not starting with a dot. Anything else (e.g. `..` or a path separator) is
+/// rejected, so a URL can never reach outside the media folder.
+pub fn is_valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && !name.starts_with('.')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.')
+}
+
+/// The stored file name in a `perai-media://` URL, if it is one.
+pub fn name_from_url(url: &str) -> Option<&str> {
+    let name = url.strip_prefix(URL_PREFIX)?.trim_end_matches('/');
+    is_valid_name(name).then_some(name)
+}
+
+/// Stores `bytes` and returns the URL to put in the page. The name comes from
+/// a hash of the content, so adding the same file twice stores it once; the
+/// original name only contributes its extension.
+pub fn save(dir: &Path, original_name: &str, bytes: &[u8]) -> io::Result<String> {
+    if bytes.len() > MAX_FILE_SIZE {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("file is larger than {} MB", MAX_FILE_SIZE / (1024 * 1024)),
+        ));
+    }
+    let ext: String = extension(original_name)
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(10)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    let mut hasher = DefaultHasher::new();
+    hasher.write(bytes);
+    let stem = format!("{:016x}-{:x}", hasher.finish(), bytes.len());
+    let name = if ext.is_empty() {
+        stem
+    } else {
+        format!("{stem}.{ext}")
+    };
+
+    fs::create_dir_all(dir)?;
+    let path = dir.join(&name);
+    if !path.exists() {
+        // Write next to the target first so a crash never leaves a partial file.
+        let tmp = dir.join(format!("{name}.part"));
+        fs::write(&tmp, bytes)?;
+        if let Err(e) = fs::rename(&tmp, &path) {
+            let _ = fs::remove_file(&tmp);
+            return Err(e);
+        }
+    }
+    Ok(format!("{URL_PREFIX}{name}"))
+}
+
+/// Every stored file name mentioned by a page, including pages in the trash.
+pub fn referenced_names(conn: &Connection) -> rusqlite::Result<HashSet<String>> {
+    let mut stmt = conn.prepare("SELECT content FROM pages WHERE instr(content, ?1) > 0")?;
+    let mut names = HashSet::new();
+    let rows = stmt.query_map([URL_PREFIX], |row| row.get::<_, String>(0))?;
+    for content in rows {
+        names.extend(names_in(&content?));
+    }
+    Ok(names)
+}
+
+/// Stored file names in a piece of text (a page's JSON content).
+fn names_in(text: &str) -> impl Iterator<Item = String> + '_ {
+    text.match_indices(URL_PREFIX).filter_map(|(start, _)| {
+        let rest = &text[start + URL_PREFIX.len()..];
+        let end = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '.'))
+            .unwrap_or(rest.len());
+        let name = &rest[..end];
+        is_valid_name(name).then(|| name.to_string())
+    })
+}
+
+/// Deletes files no page refers to, unless they are younger than `grace`.
+/// Returns how many were deleted.
+pub fn collect_garbage(conn: &Connection, dir: &Path, grace: Duration) -> io::Result<usize> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(e) => return Err(e),
+    };
+    let referenced = referenced_names(conn).map_err(io::Error::other)?;
+    let now = SystemTime::now();
+    let mut deleted = 0;
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if referenced.contains(name) || !entry.file_type()?.is_file() {
+            continue;
+        }
+        let modified = entry.metadata()?.modified()?;
+        if now.duration_since(modified).unwrap_or_default() < grace {
+            continue;
+        }
+        fs::remove_file(entry.path())?;
+        deleted += 1;
+    }
+    Ok(deleted)
+}
+
+/// Copies the files pages refer to into `dest` (created if needed). Returns how
+/// many were copied; with none, `dest` is not created.
+pub fn copy_referenced(conn: &Connection, dir: &Path, dest: &Path) -> io::Result<usize> {
+    let referenced = referenced_names(conn).map_err(io::Error::other)?;
+    let mut copied = 0;
+    for name in referenced {
+        let source = dir.join(&name);
+        if !source.is_file() {
+            continue;
+        }
+        fs::create_dir_all(dest)?;
+        fs::copy(&source, dest.join(&name))?;
+        copied += 1;
+    }
+    Ok(copied)
+}
+
+/// A byte range response for the media protocol.
+pub struct Served {
+    pub bytes: Vec<u8>,
+    /// `(start, end, total)` when answering a range request (HTTP 206).
+    pub range: Option<(u64, u64, u64)>,
+}
+
+/// Reads a stored file, or the part asked for by an HTTP `Range` header
+/// (`bytes=start-end`), which video and audio players use to seek.
+pub fn read(dir: &Path, name: &str, range: Option<&str>) -> io::Result<Served> {
+    if !is_valid_name(name) {
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "invalid media name",
+        ));
+    }
+    let mut file = File::open(dir.join(name))?;
+    let total = file.metadata()?.len();
+    let Some((start, end)) = range.and_then(|r| parse_range(r, total)) else {
+        let mut bytes = Vec::with_capacity(total as usize);
+        file.read_to_end(&mut bytes)?;
+        return Ok(Served { bytes, range: None });
+    };
+    file.seek(SeekFrom::Start(start))?;
+    let mut bytes = vec![0; (end - start + 1) as usize];
+    file.read_exact(&mut bytes)?;
+    Ok(Served {
+        bytes,
+        range: Some((start, end, total)),
+    })
+}
+
+/// Largest part served for an open-ended range, so seeking in a long video does
+/// not read the whole file.
+const MAX_RANGE_CHUNK: u64 = 4 * 1024 * 1024;
+
+/// Parses `bytes=start-end`, `bytes=start-` or `bytes=-suffix` into an
+/// inclusive range within `total`.
+fn parse_range(header: &str, total: u64) -> Option<(u64, u64)> {
+    let spec = header.trim().strip_prefix("bytes=")?;
+    if spec.contains(',') || total == 0 {
+        return None; // Multiple ranges: serve the whole file instead.
+    }
+    let (start, end) = spec.split_once('-')?;
+    let (start, end) = match (start.trim(), end.trim()) {
+        ("", suffix) => {
+            let suffix: u64 = suffix.parse().ok()?;
+            (total.saturating_sub(suffix), total - 1)
+        }
+        (start, "") => {
+            let start: u64 = start.parse().ok()?;
+            (start, (start + MAX_RANGE_CHUNK - 1).min(total - 1))
+        }
+        (start, end) => (start.parse().ok()?, end.parse::<u64>().ok()?.min(total - 1)),
+    };
+    (start <= end && start < total).then_some((start, end))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::open_in_memory;
+    use crate::db::pages::{create_page, save_page};
+    use crate::db::workspaces::list_workspaces;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("perai-anota-media-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn saves_by_content_and_keeps_only_a_safe_extension() {
+        let dir = temp_dir("save");
+        let url = save(&dir, "Foto de férias.PNG", b"png bytes").unwrap();
+        let name = name_from_url(&url).unwrap();
+        assert!(name.ends_with(".png"), "{name}");
+        assert_eq!(fs::read(dir.join(name)).unwrap(), b"png bytes");
+        // Same content, same file.
+        assert_eq!(save(&dir, "copia.png", b"png bytes").unwrap(), url);
+        let no_ext = save(&dir, "../../evil", b"x").unwrap();
+        assert!(is_valid_name(name_from_url(&no_ext).unwrap()));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rejects_names_that_could_leave_the_folder() {
+        for name in [
+            "", "..", ".hidden", "a/b.png", "a\\b.png", "a b.png", "ç.png",
+        ] {
+            assert!(!is_valid_name(name), "{name}");
+        }
+        assert_eq!(name_from_url("perai-media://../notes.db"), None);
+        assert_eq!(name_from_url("https://example.com/a.png"), None);
+        assert_eq!(name_from_url("perai-media://abc-1.mp4"), Some("abc-1.mp4"));
+    }
+
+    #[test]
+    fn kinds_follow_the_extension() {
+        assert_eq!(kind("a.JPG"), Kind::Image);
+        assert_eq!(kind("a.webm"), Kind::Video);
+        assert_eq!(kind("a.mp3"), Kind::Audio);
+        assert_eq!(kind("a.zip"), Kind::File);
+        assert_eq!(kind("noext"), Kind::File);
+    }
+
+    #[test]
+    fn garbage_collection_keeps_referenced_and_recent_files() {
+        let dir = temp_dir("gc");
+        let mut conn = open_in_memory().unwrap();
+        let workspace = list_workspaces(&conn).unwrap()[0].id;
+        let page = create_page(&mut conn, workspace, None, "Fotos").unwrap();
+
+        let kept = save(&dir, "a.png", b"kept").unwrap();
+        let orphan = save(&dir, "b.png", b"orphan").unwrap();
+        let content = format!(r#"[{{"type":"image","props":{{"url":"{kept}"}}}}]"#);
+        save_page(&mut conn, page.id, "Fotos", &content, "").unwrap();
+
+        // Recent orphans survive the grace period.
+        assert_eq!(collect_garbage(&conn, &dir, GARBAGE_GRACE).unwrap(), 0);
+        assert_eq!(collect_garbage(&conn, &dir, Duration::ZERO).unwrap(), 1);
+        assert!(dir.join(name_from_url(&kept).unwrap()).exists());
+        assert!(!dir.join(name_from_url(&orphan).unwrap()).exists());
+
+        let backup = dir.join("backup-media");
+        assert_eq!(copy_referenced(&conn, &dir, &backup).unwrap(), 1);
+        assert!(backup.join(name_from_url(&kept).unwrap()).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_folder_has_no_garbage() {
+        let conn = open_in_memory().unwrap();
+        let dir = temp_dir("missing");
+        assert_eq!(collect_garbage(&conn, &dir, Duration::ZERO).unwrap(), 0);
+    }
+
+    #[test]
+    fn reads_whole_files_and_ranges() {
+        let dir = temp_dir("read");
+        let url = save(&dir, "a.mp4", b"0123456789").unwrap();
+        let name = name_from_url(&url).unwrap();
+
+        let whole = read(&dir, name, None).unwrap();
+        assert_eq!(whole.bytes, b"0123456789");
+        assert!(whole.range.is_none());
+
+        let part = read(&dir, name, Some("bytes=2-4")).unwrap();
+        assert_eq!(part.bytes, b"234");
+        assert_eq!(part.range, Some((2, 4, 10)));
+
+        let open = read(&dir, name, Some("bytes=7-")).unwrap();
+        assert_eq!(open.bytes, b"789");
+        let suffix = read(&dir, name, Some("bytes=-2")).unwrap();
+        assert_eq!(suffix.bytes, b"89");
+        // Out of range: the whole file.
+        assert!(
+            read(&dir, name, Some("bytes=20-30"))
+                .unwrap()
+                .range
+                .is_none()
+        );
+        assert!(read(&dir, "../notes.db", None).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

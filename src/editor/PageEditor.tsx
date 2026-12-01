@@ -6,6 +6,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 
+import { resolveMediaUrl, saveMedia } from "../api/media";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
 import { autosaver } from "./autosave";
@@ -42,6 +43,9 @@ export function PageEditor(props: PageEditorProps) {
   const editor = useCreateBlockNote({
     dictionary: getLanguage() === "pt-BR" ? blockNotePt : blockNoteEn,
     initialContent,
+    // Images, videos, audio and files are copied into the app's media folder.
+    uploadFile: saveMedia,
+    resolveFileUrl: async (url) => resolveMediaUrl(url),
   });
   const titleRef = useRef(title);
 

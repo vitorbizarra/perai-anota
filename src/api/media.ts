@@ -1,0 +1,27 @@
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+
+/** Mirrors `media::URL_PREFIX` in Rust: how pages refer to stored files. */
+const URL_PREFIX = "perai-media://";
+/** Mirrors `media::SCHEME` in Rust. */
+const SCHEME = "perai-media";
+
+/**
+ * Stores a file added to a page in the app's media folder (never online) and
+ * returns the `perai-media://` URL to keep in the page.
+ */
+export async function saveMedia(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return invoke<string>("save_media", bytes, {
+    headers: { "x-file-name": encodeURIComponent(file.name) },
+  });
+}
+
+/**
+ * The URL the webview loads a stored file from. The scheme's URL differs per
+ * platform (`http://perai-media.localhost/` on Windows), so pages keep the
+ * stable `perai-media://` form and it is resolved only for display.
+ */
+export function resolveMediaUrl(url: string): string {
+  if (!url.startsWith(URL_PREFIX)) return url;
+  return convertFileSrc(url.slice(URL_PREFIX.length), SCHEME);
+}

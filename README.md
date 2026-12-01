@@ -5,6 +5,16 @@ Everything stays on your computer: no server, no account, no telemetry.
 
 Built with [Tauri 2](https://tauri.app), React, TypeScript, [BlockNote](https://www.blocknotejs.org) and SQLite.
 
+## Images, video and audio
+
+Add them with the `/` menu (Image, Video, Audio, File), or by pasting or dropping a file into a
+page. Files are copied into a `media` folder next to `notes.db` and shown from there; links to files
+on the internet are not loaded, since the app never goes online. Files no page uses any more
+(counting pages in the trash) are deleted when the app starts or the trash is emptied, once they
+are more than a day old. A backup writes `<name>.db` plus a
+`<name>-media` folder with the files its pages use: to restore one, put both back as `notes.db`
+and `media`.
+
 ## Connecting AI assistants (MCP)
 
 The app includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants

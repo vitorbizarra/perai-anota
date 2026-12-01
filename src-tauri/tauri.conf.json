@@ -24,7 +24,8 @@
       "csp": {
         "default-src": "'self'",
         "connect-src": "ipc: http://ipc.localhost",
-        "img-src": "'self' data: blob:",
+        "img-src": "'self' data: blob: perai-media: http://perai-media.localhost",
+        "media-src": "'self' blob: perai-media: http://perai-media.localhost",
         "style-src": "'self' 'unsafe-inline'",
         "font-src": "'self' data:",
         "object-src": "'none'",
@@ -35,7 +36,8 @@
       "devCsp": {
         "default-src": "'self'",
         "connect-src": "ipc: http://ipc.localhost ws://localhost:1420 http://localhost:1420",
-        "img-src": "'self' data: blob:",
+        "img-src": "'self' data: blob: perai-media: http://perai-media.localhost",
+        "media-src": "'self' blob: perai-media: http://perai-media.localhost",
         "style-src": "'self' 'unsafe-inline'",
         "font-src": "'self' data:",
         "object-src": "'none'",

@@ -4,6 +4,7 @@ pub mod db;
 pub mod export;
 pub mod markdown;
 pub mod mcp;
+pub mod media;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -11,7 +12,7 @@ use std::sync::Mutex;
 use tauri::Manager;
 
 use app_paths::DATABASE_FILE;
-use commands::Db;
+use commands::{Db, MediaDir};
 
 /// Runs the MCP server on stdin/stdout (`perai-anota --mcp [--db <path>]`).
 /// Returns the process exit code. Diagnostics go to stderr, since stdout
@@ -64,9 +65,20 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
-            let conn = db::open(&data_dir.join(DATABASE_FILE))?;
+            let database = data_dir.join(DATABASE_FILE);
+            let conn = db::open(&database)?;
+            let media_dir = media::media_dir(&database);
+            // Remove files left behind by deleted blocks and pages.
+            if let Err(e) = media::collect_garbage(&conn, &media_dir, media::GARBAGE_GRACE) {
+                eprintln!("perai-anota: media cleanup failed: {e}");
+            }
             app.manage(Db(Mutex::new(conn)));
+            app.manage(MediaDir(media_dir));
             Ok(())
+        })
+        .register_asynchronous_uri_scheme_protocol(media::SCHEME, |ctx, request, responder| {
+            let dir = ctx.app_handle().state::<MediaDir>().0.clone();
+            std::thread::spawn(move || responder.respond(commands::serve_media(&dir, &request)));
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_workspaces,
@@ -94,6 +106,7 @@ pub fn run() {
             commands::app_info,
             commands::print_page,
             commands::data_version,
+            commands::save_media,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

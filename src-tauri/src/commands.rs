@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::Connection;
+use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -15,6 +16,7 @@ use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
 use crate::db::workspaces::{self, Workspace};
 use crate::export::{self, ExportPage};
+use crate::media;
 
 /// The app's single SQLite connection, shared across commands.
 pub struct Db(pub Mutex<Connection>);
@@ -47,8 +49,15 @@ pub async fn rename_workspace(db: State<'_, Db>, id: i64, name: String) -> Resul
 }
 
 #[tauri::command]
-pub async fn delete_workspace(db: State<'_, Db>, id: i64) -> Result<(), String> {
-    workspaces::delete_workspace(&mut *db.lock()?, id).map_err(to_message)
+pub async fn delete_workspace(
+    db: State<'_, Db>,
+    media: State<'_, MediaDir>,
+    id: i64,
+) -> Result<(), String> {
+    let mut conn = db.lock()?;
+    workspaces::delete_workspace(&mut conn, id).map_err(to_message)?;
+    clean_up_media(&conn, &media);
+    Ok(())
 }
 
 #[tauri::command]
@@ -103,8 +112,15 @@ pub async fn move_page(
 }
 
 #[tauri::command]
-pub async fn delete_page(db: State<'_, Db>, id: i64) -> Result<(), String> {
-    pages::delete_page(&mut *db.lock()?, id).map_err(to_message)
+pub async fn delete_page(
+    db: State<'_, Db>,
+    media: State<'_, MediaDir>,
+    id: i64,
+) -> Result<(), String> {
+    let mut conn = db.lock()?;
+    pages::delete_page(&mut conn, id).map_err(to_message)?;
+    clean_up_media(&conn, &media);
+    Ok(())
 }
 
 #[tauri::command]
@@ -191,11 +207,13 @@ pub async fn export_all_markdown(
     Ok(Some(display_path(&dir)))
 }
 
-/// Asks where to save and writes a backup copy of the whole database.
+/// Asks where to save and writes a backup copy of the whole database. Files
+/// added to pages are copied into a `<name>-media` folder next to it.
 #[tauri::command]
 pub async fn backup_database(
     app: AppHandle,
     db: State<'_, Db>,
+    media_dir: State<'_, MediaDir>,
     dialog_title: String,
 ) -> Result<Option<String>, String> {
     let file_name = format!("perai-anota-backup-{}.db", today(&db)?);
@@ -203,8 +221,21 @@ pub async fn backup_database(
     let Some(path) = pick_save_path(&app, dialog_title, file_name, "SQLite", "db")? else {
         return Ok(None);
     };
-    backup::backup_to(&*db.lock()?, &path).map_err(to_message)?;
+    let conn = db.lock()?;
+    backup::backup_to(&conn, &path).map_err(to_message)?;
+    media::copy_referenced(&conn, &media_dir.0, &backup_media_dir(&path))
+        .map_err(|e| format!("file error: {e}"))?;
     Ok(Some(display_path(&path)))
+}
+
+/// Where a backup's media goes: `perai-anota-backup-2026-12-01.db` gets
+/// `perai-anota-backup-2026-12-01-media`, next to it.
+fn backup_media_dir(backup: &Path) -> PathBuf {
+    let stem = backup
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "backup".into());
+    backup.with_file_name(format!("{stem}-{}", media::MEDIA_DIR))
 }
 
 // --- App information ---------------------------------------------------------
@@ -250,13 +281,27 @@ pub async fn list_trash(db: State<'_, Db>, workspace_id: i64) -> Result<Vec<Tras
 }
 
 #[tauri::command]
-pub async fn delete_from_trash(db: State<'_, Db>, id: i64) -> Result<(), String> {
-    trash::delete_from_trash(&mut *db.lock()?, id).map_err(to_message)
+pub async fn delete_from_trash(
+    db: State<'_, Db>,
+    media: State<'_, MediaDir>,
+    id: i64,
+) -> Result<(), String> {
+    let mut conn = db.lock()?;
+    trash::delete_from_trash(&mut conn, id).map_err(to_message)?;
+    clean_up_media(&conn, &media);
+    Ok(())
 }
 
 #[tauri::command]
-pub async fn empty_trash(db: State<'_, Db>, workspace_id: i64) -> Result<usize, String> {
-    trash::empty_trash(&mut *db.lock()?, workspace_id).map_err(to_message)
+pub async fn empty_trash(
+    db: State<'_, Db>,
+    media: State<'_, MediaDir>,
+    workspace_id: i64,
+) -> Result<usize, String> {
+    let mut conn = db.lock()?;
+    let deleted = trash::empty_trash(&mut conn, workspace_id).map_err(to_message)?;
+    clean_up_media(&conn, &media);
+    Ok(deleted)
 }
 
 #[tauri::command]
@@ -287,4 +332,71 @@ pub async fn data_version(db: State<'_, Db>) -> Result<i64, String> {
     db.lock()?
         .pragma_query_value(None, "data_version", |row| row.get(0))
         .map_err(|e| format!("database error: {e}"))
+}
+
+// --- Media -------------------------------------------------------------------
+
+/// The folder that holds images, videos, audio and other files added to pages.
+pub struct MediaDir(pub PathBuf);
+
+/// Stores a file the editor added (raw body, original name in the
+/// `x-file-name` header, URI-encoded) and returns its `perai-media://` URL.
+#[tauri::command]
+pub async fn save_media(
+    media: State<'_, MediaDir>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("expected the file as raw bytes".into());
+    };
+    let name = request
+        .headers()
+        .get("x-file-name")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("");
+    media::save(&media.0, name, bytes).map_err(|e| format!("file error: {e}"))
+}
+
+/// Answers a `perai-media` request from the webview, honoring `Range` so video
+/// and audio can seek.
+pub fn serve_media(dir: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+    let name = request.uri().path().trim_start_matches('/');
+    let range = request
+        .headers()
+        .get(header::RANGE)
+        .and_then(|value| value.to_str().ok());
+    let response = Response::builder()
+        .header(header::CONTENT_TYPE, media::mime_type(name))
+        .header(header::ACCEPT_RANGES, "bytes")
+        // Names come from the content, so a URL always serves the same bytes.
+        .header(header::CACHE_CONTROL, "max-age=31536000, immutable");
+    let result = match media::read(dir, name, range) {
+        Ok(media::Served {
+            bytes,
+            range: Some((start, end, total)),
+        }) => response
+            .status(StatusCode::PARTIAL_CONTENT)
+            .header(
+                header::CONTENT_RANGE,
+                format!("bytes {start}-{end}/{total}"),
+            )
+            .body(bytes),
+        Ok(served) => response.status(StatusCode::OK).body(served.bytes),
+        Err(_) => Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Vec::new()),
+    };
+    result.unwrap_or_else(|_| {
+        let mut response = Response::new(Vec::new());
+        *response.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
+        response
+    })
+}
+
+/// Deletes media that no page refers to any more, after pages were deleted.
+/// Failures are only logged: the files are cleaned up on a later run.
+fn clean_up_media(conn: &Connection, media: &MediaDir) {
+    if let Err(e) = media::collect_garbage(conn, &media.0, media::GARBAGE_GRACE) {
+        eprintln!("perai-anota: media cleanup failed: {e}");
+    }
 }
