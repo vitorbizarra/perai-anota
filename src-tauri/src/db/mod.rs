@@ -2,6 +2,7 @@ pub mod backup;
 mod error;
 pub mod pages;
 pub mod search;
+pub mod workspaces;
 
 use std::path::Path;
 
@@ -11,7 +12,10 @@ pub use error::{Error, Result};
 
 /// Schema migrations, applied in order. `PRAGMA user_version` stores how many
 /// of them have been applied. Never edit or reorder an existing entry.
-const MIGRATIONS: &[&str] = &[include_str!("../../migrations/0001_init.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../../migrations/0001_init.sql"),
+    include_str!("../../migrations/0002_workspaces.sql"),
+];
 
 /// Opens (or creates) the database file and brings the schema up to date.
 pub fn open(path: &Path) -> Result<Connection> {
@@ -100,6 +104,37 @@ mod tests {
             migrate(&mut conn),
             Err(Error::UnsupportedSchemaVersion(999))
         ));
+    }
+
+    #[test]
+    fn workspaces_migration_keeps_existing_pages() {
+        // A database as created by the first app version, with real data.
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(MIGRATIONS[0]).unwrap();
+        conn.pragma_update(None, "user_version", 1).unwrap();
+        conn.execute_batch(
+            "INSERT INTO pages (id, parent_id, title, content, position) VALUES
+                 (1, NULL, 'Receitas', '[]', 1),
+                 (2, 1, 'Bolos', '[{\"type\":\"paragraph\"}]', 1);
+             INSERT INTO pages_fts (rowid, title, body) VALUES
+                 (1, 'Receitas', ''),
+                 (2, 'Bolos', 'bolo de cenoura');",
+        )
+        .unwrap();
+
+        configure(&mut conn).unwrap();
+
+        assert_eq!(user_version(&conn), MIGRATIONS.len() as i64);
+        let bolos = pages::get_page(&conn, 2).unwrap();
+        assert_eq!(bolos.workspace_id, 1);
+        assert_eq!(bolos.parent_id, Some(1));
+        assert_eq!(bolos.content, "[{\"type\":\"paragraph\"}]");
+        assert_eq!(pages::list_pages(&conn, 1).unwrap().len(), 2);
+        assert_eq!(search::search_pages(&conn, 1, "cenoura").unwrap()[0].id, 2);
+
+        // Foreign keys work on the rebuilt table: deleting the parent cascades.
+        pages::delete_page(&mut conn, 1).unwrap();
+        assert!(pages::list_pages(&conn, 1).unwrap().is_empty());
     }
 
     #[test]

@@ -12,6 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::db::backup;
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
+use crate::db::workspaces::{self, Workspace};
 use crate::export::{self, ExportPage};
 
 /// The app's single SQLite connection, shared across commands.
@@ -30,8 +31,28 @@ fn to_message(error: crate::db::Error) -> String {
 }
 
 #[tauri::command]
-pub async fn list_pages(db: State<'_, Db>) -> Result<Vec<PageSummary>, String> {
-    pages::list_pages(&*db.lock()?).map_err(to_message)
+pub async fn list_workspaces(db: State<'_, Db>) -> Result<Vec<Workspace>, String> {
+    workspaces::list_workspaces(&*db.lock()?).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn create_workspace(db: State<'_, Db>, name: String) -> Result<Workspace, String> {
+    workspaces::create_workspace(&*db.lock()?, &name).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn rename_workspace(db: State<'_, Db>, id: i64, name: String) -> Result<(), String> {
+    workspaces::rename_workspace(&*db.lock()?, id, &name).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn delete_workspace(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    workspaces::delete_workspace(&mut *db.lock()?, id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn list_pages(db: State<'_, Db>, workspace_id: i64) -> Result<Vec<PageSummary>, String> {
+    pages::list_pages(&*db.lock()?, workspace_id).map_err(to_message)
 }
 
 #[tauri::command]
@@ -42,10 +63,11 @@ pub async fn get_page(db: State<'_, Db>, id: i64) -> Result<Page, String> {
 #[tauri::command]
 pub async fn create_page(
     db: State<'_, Db>,
+    workspace_id: i64,
     parent_id: Option<i64>,
     title: String,
 ) -> Result<Page, String> {
-    pages::create_page(&mut *db.lock()?, parent_id, &title).map_err(to_message)
+    pages::create_page(&mut *db.lock()?, workspace_id, parent_id, &title).map_err(to_message)
 }
 
 #[tauri::command]
@@ -80,8 +102,12 @@ pub async fn delete_page(db: State<'_, Db>, id: i64) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn search_pages(db: State<'_, Db>, query: String) -> Result<Vec<SearchResult>, String> {
-    search::search_pages(&*db.lock()?, &query).map_err(to_message)
+pub async fn search_pages(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    query: String,
+) -> Result<Vec<SearchResult>, String> {
+    search::search_pages(&*db.lock()?, workspace_id, &query).map_err(to_message)
 }
 
 // --- Export and backup -------------------------------------------------------

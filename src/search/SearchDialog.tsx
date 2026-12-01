@@ -13,12 +13,13 @@ function snippetRepeatsTitle(result: SearchResult): boolean {
 }
 
 interface SearchDialogProps {
+  workspaceId: number;
   onSelect: (id: number) => void;
   onClose: () => void;
   onError: (error: unknown) => void;
 }
 
-export function SearchDialog({ onSelect, onClose, onError }: SearchDialogProps) {
+export function SearchDialog({ workspaceId, onSelect, onClose, onError }: SearchDialogProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -34,7 +35,7 @@ export function SearchDialog({ onSelect, onClose, onError }: SearchDialogProps) 
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      searchPages(query)
+      searchPages(workspaceId, query)
         .then((found) => {
           if (cancelled) return;
           setResults(found);
@@ -49,7 +50,7 @@ export function SearchDialog({ onSelect, onClose, onError }: SearchDialogProps) 
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, onError]);
+  }, [query, workspaceId, onError]);
 
   useEffect(() => {
     listRef.current

@@ -1,6 +1,7 @@
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::Serialize;
 
+use super::workspaces::workspace_exists;
 use super::{Error, Result};
 
 /// Page metadata without the document body, used to build the sidebar tree.
@@ -19,6 +20,7 @@ pub struct PageSummary {
 #[serde(rename_all = "camelCase")]
 pub struct Page {
     pub id: i64,
+    pub workspace_id: i64,
     pub parent_id: Option<i64>,
     pub title: String,
     pub icon: Option<String>,
@@ -30,38 +32,43 @@ pub struct Page {
 }
 
 const PAGE_COLUMNS: &str =
-    "id, parent_id, title, icon, content, position, archived, created_at, updated_at";
+    "id, workspace_id, parent_id, title, icon, content, position, archived, created_at, updated_at";
 
 fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
     Ok(Page {
         id: row.get(0)?,
-        parent_id: row.get(1)?,
-        title: row.get(2)?,
-        icon: row.get(3)?,
-        content: row.get(4)?,
-        position: row.get(5)?,
-        archived: row.get(6)?,
-        created_at: row.get(7)?,
-        updated_at: row.get(8)?,
+        workspace_id: row.get(1)?,
+        parent_id: row.get(2)?,
+        title: row.get(3)?,
+        icon: row.get(4)?,
+        content: row.get(5)?,
+        position: row.get(6)?,
+        archived: row.get(7)?,
+        created_at: row.get(8)?,
+        updated_at: row.get(9)?,
     })
 }
 
-pub(crate) fn page_exists(conn: &Connection, id: i64) -> Result<bool> {
+fn page_workspace(conn: &Connection, id: i64) -> Result<Option<i64>> {
     Ok(conn
-        .query_row("SELECT 1 FROM pages WHERE id = ?1", [id], |_| Ok(()))
-        .optional()?
-        .is_some())
+        .query_row(
+            "SELECT workspace_id FROM pages WHERE id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?)
 }
 
-pub fn list_pages(conn: &Connection) -> Result<Vec<PageSummary>> {
+/// Pages of one workspace, without archived ones.
+pub fn list_pages(conn: &Connection, workspace_id: i64) -> Result<Vec<PageSummary>> {
     let mut stmt = conn.prepare(
         "SELECT id, parent_id, title, icon, position
          FROM pages
-         WHERE archived = 0
+         WHERE workspace_id = ?1 AND archived = 0
          ORDER BY parent_id, position",
     )?;
     let pages = stmt
-        .query_map([], |row| {
+        .query_map([workspace_id], |row| {
             Ok(PageSummary {
                 id: row.get(0)?,
                 parent_id: row.get(1)?,
@@ -84,22 +91,33 @@ pub fn get_page(conn: &Connection, id: i64) -> Result<Page> {
     .ok_or(Error::PageNotFound)
 }
 
-/// Creates a page as the last child of `parent_id` (or of the root when `None`).
-pub fn create_page(conn: &mut Connection, parent_id: Option<i64>, title: &str) -> Result<Page> {
+/// Creates a page as the last child of `parent_id` (or of the workspace root
+/// when `None`). The parent must belong to the same workspace.
+pub fn create_page(
+    conn: &mut Connection,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+    title: &str,
+) -> Result<Page> {
     let tx = conn.transaction()?;
+    if !workspace_exists(&tx, workspace_id)? {
+        return Err(Error::WorkspaceNotFound);
+    }
     if let Some(parent) = parent_id
-        && !page_exists(&tx, parent)?
+        && page_workspace(&tx, parent)? != Some(workspace_id)
     {
         return Err(Error::ParentNotFound);
     }
     let position: f64 = tx.query_row(
-        "SELECT COALESCE(MAX(position), 0) + 1 FROM pages WHERE parent_id IS ?1",
-        [parent_id],
+        "SELECT COALESCE(MAX(position), 0) + 1
+         FROM pages
+         WHERE workspace_id = ?1 AND parent_id IS ?2",
+        params![workspace_id, parent_id],
         |row| row.get(0),
     )?;
     tx.execute(
-        "INSERT INTO pages (parent_id, title, position) VALUES (?1, ?2, ?3)",
-        params![parent_id, title, position],
+        "INSERT INTO pages (workspace_id, parent_id, title, position) VALUES (?1, ?2, ?3, ?4)",
+        params![workspace_id, parent_id, title, position],
     )?;
     let id = tx.last_insert_rowid();
     tx.execute(
@@ -167,7 +185,8 @@ pub fn rename_page(conn: &mut Connection, id: i64, title: &str) -> Result<()> {
 }
 
 /// Moves a page under `new_parent_id` (root when `None`) at `new_position`.
-/// Rejects moving a page into itself or into one of its descendants.
+/// Rejects moving a page into itself, into one of its descendants, or under a
+/// page of another workspace.
 pub fn move_page(
     conn: &mut Connection,
     id: i64,
@@ -178,11 +197,11 @@ pub fn move_page(
         return Err(Error::InvalidMove);
     }
     let tx = conn.transaction()?;
-    if !page_exists(&tx, id)? {
+    let Some(workspace_id) = page_workspace(&tx, id)? else {
         return Err(Error::PageNotFound);
-    }
+    };
     if let Some(parent) = new_parent_id {
-        if !page_exists(&tx, parent)? {
+        if page_workspace(&tx, parent)? != Some(workspace_id) {
             return Err(Error::ParentNotFound);
         }
         // Walk up from the new parent; finding `id` means the move would create a cycle.
@@ -253,9 +272,9 @@ pub(crate) mod tests {
     #[test]
     fn create_page_appends_after_siblings() {
         let mut conn = open_in_memory().unwrap();
-        let a = create_page(&mut conn, None, "A").unwrap();
-        let b = create_page(&mut conn, None, "B").unwrap();
-        let child = create_page(&mut conn, Some(a.id), "Child").unwrap();
+        let a = create_page(&mut conn, 1, None, "A").unwrap();
+        let b = create_page(&mut conn, 1, None, "B").unwrap();
+        let child = create_page(&mut conn, 1, Some(a.id), "Child").unwrap();
 
         assert_eq!(a.position, 1.0);
         assert_eq!(b.position, 2.0);
@@ -268,7 +287,7 @@ pub(crate) mod tests {
     #[test]
     fn create_page_indexes_title() {
         let mut conn = open_in_memory().unwrap();
-        let page = create_page(&mut conn, None, "Receitas").unwrap();
+        let page = create_page(&mut conn, 1, None, "Receitas").unwrap();
         assert_eq!(
             fts_row(&conn, page.id),
             Some(("Receitas".into(), String::new()))
@@ -276,28 +295,55 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn pages_are_scoped_to_their_workspace() {
+        let mut conn = open_in_memory().unwrap();
+        let other = crate::db::workspaces::create_workspace(&conn, "Outro").unwrap();
+        let mine = create_page(&mut conn, 1, None, "Minha").unwrap();
+        let theirs = create_page(&mut conn, other.id, None, "Deles").unwrap();
+
+        assert_eq!(theirs.workspace_id, other.id);
+        assert_eq!(theirs.position, 1.0, "positions count per workspace");
+        assert_eq!(list_pages(&conn, 1).unwrap()[0].id, mine.id);
+        assert_eq!(list_pages(&conn, other.id).unwrap()[0].id, theirs.id);
+
+        // Parents and move targets must be in the same workspace.
+        assert!(matches!(
+            create_page(&mut conn, other.id, Some(mine.id), "x"),
+            Err(Error::ParentNotFound)
+        ));
+        assert!(matches!(
+            move_page(&mut conn, theirs.id, Some(mine.id), 1.0),
+            Err(Error::ParentNotFound)
+        ));
+        assert!(matches!(
+            create_page(&mut conn, 99, None, "x"),
+            Err(Error::WorkspaceNotFound)
+        ));
+    }
+
+    #[test]
     fn create_page_rejects_missing_parent() {
         let mut conn = open_in_memory().unwrap();
         assert!(matches!(
-            create_page(&mut conn, Some(42), "Orphan"),
+            create_page(&mut conn, 1, Some(42), "Orphan"),
             Err(Error::ParentNotFound)
         ));
-        assert!(list_pages(&conn).unwrap().is_empty());
+        assert!(list_pages(&conn, 1).unwrap().is_empty());
     }
 
     #[test]
     fn list_pages_orders_by_parent_and_position_and_skips_archived() {
         let mut conn = open_in_memory().unwrap();
-        let a = create_page(&mut conn, None, "A").unwrap();
-        let b = create_page(&mut conn, None, "B").unwrap();
-        let a1 = create_page(&mut conn, Some(a.id), "A1").unwrap();
-        let hidden = create_page(&mut conn, None, "Hidden").unwrap();
+        let a = create_page(&mut conn, 1, None, "A").unwrap();
+        let b = create_page(&mut conn, 1, None, "B").unwrap();
+        let a1 = create_page(&mut conn, 1, Some(a.id), "A1").unwrap();
+        let hidden = create_page(&mut conn, 1, None, "Hidden").unwrap();
         conn.execute("UPDATE pages SET archived = 1 WHERE id = ?1", [hidden.id])
             .unwrap();
         conn.execute("UPDATE pages SET position = 0.5 WHERE id = ?1", [b.id])
             .unwrap();
 
-        let ids: Vec<i64> = list_pages(&conn).unwrap().iter().map(|p| p.id).collect();
+        let ids: Vec<i64> = list_pages(&conn, 1).unwrap().iter().map(|p| p.id).collect();
         assert_eq!(ids, vec![b.id, a.id, a1.id]);
     }
 
@@ -310,7 +356,7 @@ pub(crate) mod tests {
     #[test]
     fn save_page_updates_page_and_index() {
         let mut conn = open_in_memory().unwrap();
-        let page = create_page(&mut conn, None, "Old").unwrap();
+        let page = create_page(&mut conn, 1, None, "Old").unwrap();
         let content = r#"[{"type":"paragraph","content":"Olá mundo"}]"#;
 
         save_page(&mut conn, page.id, "New", content, "Olá mundo").unwrap();
@@ -333,7 +379,7 @@ pub(crate) mod tests {
     #[test]
     fn save_page_rejects_invalid_json_without_changes() {
         let mut conn = open_in_memory().unwrap();
-        let page = create_page(&mut conn, None, "Title").unwrap();
+        let page = create_page(&mut conn, 1, None, "Title").unwrap();
         assert!(matches!(
             save_page(&mut conn, page.id, "Other", "not json", "x"),
             Err(Error::InvalidContent)
@@ -344,7 +390,7 @@ pub(crate) mod tests {
     #[test]
     fn rename_page_updates_title_and_index_but_keeps_body() {
         let mut conn = open_in_memory().unwrap();
-        let page = create_page(&mut conn, None, "Old").unwrap();
+        let page = create_page(&mut conn, 1, None, "Old").unwrap();
         save_page(&mut conn, page.id, "Old", "[]", "body text").unwrap();
 
         rename_page(&mut conn, page.id, "New").unwrap();
@@ -365,13 +411,13 @@ pub(crate) mod tests {
     #[test]
     fn move_page_reorders_and_reparents() {
         let mut conn = open_in_memory().unwrap();
-        let a = create_page(&mut conn, None, "A").unwrap();
-        let b = create_page(&mut conn, None, "B").unwrap();
-        let c = create_page(&mut conn, None, "C").unwrap();
+        let a = create_page(&mut conn, 1, None, "A").unwrap();
+        let b = create_page(&mut conn, 1, None, "B").unwrap();
+        let c = create_page(&mut conn, 1, None, "C").unwrap();
 
         // Reorder at root: C between A and B.
         move_page(&mut conn, c.id, None, 1.5).unwrap();
-        let ids: Vec<i64> = list_pages(&conn).unwrap().iter().map(|p| p.id).collect();
+        let ids: Vec<i64> = list_pages(&conn, 1).unwrap().iter().map(|p| p.id).collect();
         assert_eq!(ids, vec![a.id, c.id, b.id]);
 
         // Nest B under A, then bring it back to the root.
@@ -386,9 +432,9 @@ pub(crate) mod tests {
     #[test]
     fn move_page_rejects_cycles() {
         let mut conn = open_in_memory().unwrap();
-        let root = create_page(&mut conn, None, "Root").unwrap();
-        let child = create_page(&mut conn, Some(root.id), "Child").unwrap();
-        let grandchild = create_page(&mut conn, Some(child.id), "Grandchild").unwrap();
+        let root = create_page(&mut conn, 1, None, "Root").unwrap();
+        let child = create_page(&mut conn, 1, Some(root.id), "Child").unwrap();
+        let grandchild = create_page(&mut conn, 1, Some(child.id), "Grandchild").unwrap();
 
         for target in [root.id, child.id, grandchild.id] {
             assert!(matches!(
@@ -402,7 +448,7 @@ pub(crate) mod tests {
     #[test]
     fn move_page_validates_ids_and_position() {
         let mut conn = open_in_memory().unwrap();
-        let page = create_page(&mut conn, None, "Page").unwrap();
+        let page = create_page(&mut conn, 1, None, "Page").unwrap();
         assert!(matches!(
             move_page(&mut conn, 99, None, 1.0),
             Err(Error::PageNotFound)
@@ -420,15 +466,15 @@ pub(crate) mod tests {
     #[test]
     fn delete_page_removes_subtree_from_pages_and_index() {
         let mut conn = open_in_memory().unwrap();
-        let root = create_page(&mut conn, None, "Root").unwrap();
-        let child = create_page(&mut conn, Some(root.id), "Child").unwrap();
-        let grandchild = create_page(&mut conn, Some(child.id), "Grandchild").unwrap();
-        let sibling = create_page(&mut conn, None, "Sibling").unwrap();
+        let root = create_page(&mut conn, 1, None, "Root").unwrap();
+        let child = create_page(&mut conn, 1, Some(root.id), "Child").unwrap();
+        let grandchild = create_page(&mut conn, 1, Some(child.id), "Grandchild").unwrap();
+        let sibling = create_page(&mut conn, 1, None, "Sibling").unwrap();
         save_page(&mut conn, grandchild.id, "Grandchild", "[]", "deep text").unwrap();
 
         delete_page(&mut conn, root.id).unwrap();
 
-        let ids: Vec<i64> = list_pages(&conn).unwrap().iter().map(|p| p.id).collect();
+        let ids: Vec<i64> = list_pages(&conn, 1).unwrap().iter().map(|p| p.id).collect();
         assert_eq!(ids, vec![sibling.id]);
         for id in [root.id, child.id, grandchild.id] {
             assert!(matches!(get_page(&conn, id), Err(Error::PageNotFound)));
@@ -440,7 +486,7 @@ pub(crate) mod tests {
     #[test]
     fn delete_page_returns_not_found() {
         let mut conn = open_in_memory().unwrap();
-        let page = create_page(&mut conn, None, "Keep").unwrap();
+        let page = create_page(&mut conn, 1, None, "Keep").unwrap();
         assert!(matches!(
             delete_page(&mut conn, 99),
             Err(Error::PageNotFound)

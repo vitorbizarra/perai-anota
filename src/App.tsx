@@ -12,6 +12,7 @@ import {
   type PageSummary,
 } from "./api/pages";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
+import { listWorkspaces } from "./api/workspaces";
 import { autosaver } from "./editor/autosave";
 import { PageEditor } from "./editor/PageEditor";
 import { PageMenu } from "./editor/PageMenu";
@@ -27,6 +28,7 @@ import { useTheme } from "./theme";
 import "./App.css";
 
 const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
+const WORKSPACE_KEY = "perai-anota.workspace";
 
 interface Notice {
   kind: "error" | "info";
@@ -34,6 +36,7 @@ interface Notice {
 }
 
 function App() {
+  const [workspaceId, setWorkspaceId] = useState<number | null>(null);
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [openPage, setOpenPage] = useState<Page | null>(null);
@@ -55,9 +58,24 @@ function App() {
     setNotice({ kind: "error", text: translateError(err) });
   }, []);
 
-  const reloadPages = useCallback(() => {
-    listPages().then(setPages).catch(showError);
+  // Load workspaces and reopen the last used one (or the first).
+  useEffect(() => {
+    listWorkspaces()
+      .then((found) => {
+        const stored = Number(localStorage.getItem(WORKSPACE_KEY));
+        setWorkspaceId(found.some((w) => w.id === stored) ? stored : (found[0]?.id ?? null));
+      })
+      .catch(showError);
   }, [showError]);
+
+  useEffect(() => {
+    if (workspaceId !== null) localStorage.setItem(WORKSPACE_KEY, String(workspaceId));
+  }, [workspaceId]);
+
+  const reloadPages = useCallback(() => {
+    if (workspaceId === null) return;
+    listPages(workspaceId).then(setPages).catch(showError);
+  }, [workspaceId, showError]);
 
   useEffect(reloadPages, [reloadPages]);
 
@@ -122,8 +140,9 @@ function App() {
   }, [selectedId, showError]);
 
   const handleCreatePage = async (parentId: ParentId) => {
+    if (workspaceId === null) return;
     try {
-      const { id, title, icon, position } = await createPage(parentId, "");
+      const { id, title, icon, position } = await createPage(workspaceId, parentId, "");
       setPages((current) => [...current, { id, parentId, title, icon, position }]);
       setSelectedId(id);
     } catch (err) {
@@ -321,8 +340,13 @@ function App() {
         </SettingsDialog>
       )}
 
-      {searchOpen && (
-        <SearchDialog onSelect={setSelectedId} onClose={closeSearch} onError={showError} />
+      {searchOpen && workspaceId !== null && (
+        <SearchDialog
+          workspaceId={workspaceId}
+          onSelect={setSelectedId}
+          onClose={closeSearch}
+          onError={showError}
+        />
       )}
     </div>
   );

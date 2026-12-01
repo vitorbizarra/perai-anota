@@ -81,15 +81,15 @@ mod tests {
     fn backup_contains_pages_and_search_index() {
         let dir = temp_dir("contents");
         let mut conn = open_in_memory().unwrap();
-        let page = create_page(&mut conn, None, "Receitas").unwrap();
+        let page = create_page(&mut conn, 1, None, "Receitas").unwrap();
         save_page(&mut conn, page.id, "Receitas", "[]", "bolo de cenoura").unwrap();
 
         let dest = dir.join("backup.db");
         backup_to(&conn, &dest).unwrap();
 
         let restored = open(&dest).unwrap();
-        assert_eq!(list_pages(&restored).unwrap().len(), 1);
-        assert_eq!(search_pages(&restored, "cenoura").unwrap().len(), 1);
+        assert_eq!(list_pages(&restored, 1).unwrap().len(), 1);
+        assert_eq!(search_pages(&restored, 1, "cenoura").unwrap().len(), 1);
         drop(restored);
         fs::remove_dir_all(&dir).unwrap();
     }
@@ -100,12 +100,12 @@ mod tests {
         let dest = dir.join("backup.db");
         fs::write(&dest, b"old contents").unwrap();
         let mut conn = open_in_memory().unwrap();
-        create_page(&mut conn, None, "Nova").unwrap();
+        create_page(&mut conn, 1, None, "Nova").unwrap();
 
         backup_to(&conn, &dest).unwrap();
 
         let restored = open(&dest).unwrap();
-        assert_eq!(list_pages(&restored).unwrap()[0].title, "Nova");
+        assert_eq!(list_pages(&restored, 1).unwrap()[0].title, "Nova");
         assert!(!dir.join("backup.db.tmp").exists());
         drop(restored);
         fs::remove_dir_all(&dir).unwrap();
@@ -116,13 +116,13 @@ mod tests {
         let dir = temp_dir("self");
         let db_path = dir.join("notes.db");
         let mut conn = open(&db_path).unwrap();
-        create_page(&mut conn, None, "Keep me").unwrap();
+        create_page(&mut conn, 1, None, "Keep me").unwrap();
 
         assert!(matches!(
             backup_to(&conn, &db_path),
             Err(Error::BackupTargetIsDatabase)
         ));
-        assert_eq!(list_pages(&conn).unwrap()[0].title, "Keep me");
+        assert_eq!(list_pages(&conn, 1).unwrap()[0].title, "Keep me");
         drop(conn);
         fs::remove_dir_all(&dir).unwrap();
     }

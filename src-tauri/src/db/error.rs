@@ -6,6 +6,8 @@ use std::fmt;
 pub enum Error {
     PageNotFound,
     ParentNotFound,
+    WorkspaceNotFound,
+    LastWorkspace,
     InvalidMove,
     InvalidContent,
     UnsupportedSchemaVersion(i64),
@@ -21,6 +23,8 @@ impl fmt::Display for Error {
         match self {
             Error::PageNotFound => write!(f, "page not found"),
             Error::ParentNotFound => write!(f, "parent page not found"),
+            Error::WorkspaceNotFound => write!(f, "workspace not found"),
+            Error::LastWorkspace => write!(f, "cannot delete the last workspace"),
             Error::InvalidMove => {
                 write!(
                     f,

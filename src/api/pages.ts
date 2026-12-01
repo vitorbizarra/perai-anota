@@ -11,6 +11,7 @@ export interface PageSummary {
 
 /** Mirrors `db::pages::Page` in Rust. `content` is the BlockNote document as JSON. */
 export interface Page extends PageSummary {
+  workspaceId: number;
   content: string;
   archived: boolean;
   createdAt: number;
@@ -29,16 +30,20 @@ export interface SearchResult {
 export const MATCH_START = "\u{E000}";
 export const MATCH_END = "\u{E001}";
 
-export function listPages(): Promise<PageSummary[]> {
-  return invoke("list_pages");
+export function listPages(workspaceId: number): Promise<PageSummary[]> {
+  return invoke("list_pages", { workspaceId });
 }
 
 export function getPage(id: number): Promise<Page> {
   return invoke("get_page", { id });
 }
 
-export function createPage(parentId: number | null, title: string): Promise<Page> {
-  return invoke("create_page", { parentId, title });
+export function createPage(
+  workspaceId: number,
+  parentId: number | null,
+  title: string,
+): Promise<Page> {
+  return invoke("create_page", { workspaceId, parentId, title });
 }
 
 export function savePage(
@@ -66,6 +71,6 @@ export function deletePage(id: number): Promise<void> {
   return invoke("delete_page", { id });
 }
 
-export function searchPages(query: string): Promise<SearchResult[]> {
-  return invoke("search_pages", { query });
+export function searchPages(workspaceId: number, query: string): Promise<SearchResult[]> {
+  return invoke("search_pages", { workspaceId, query });
 }

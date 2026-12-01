@@ -5,6 +5,8 @@ import { t, type MessageKey } from ".";
 const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["page not found", "errorPageNotFound"],
   ["parent page not found", "errorParentNotFound"],
+  ["workspace not found", "errorWorkspaceNotFound"],
+  ["cannot delete the last workspace", "errorLastWorkspace"],
   ["invalid move", "errorInvalidMove"],
   ["invalid content", "errorInvalidContent"],
   ["unsupported database version", "errorUnsupportedVersion"],

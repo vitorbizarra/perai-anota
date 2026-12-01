@@ -43,6 +43,8 @@ export const ptBR = {
 
   errorPageNotFound: "A página não foi encontrada.",
   errorParentNotFound: "A página de destino não foi encontrada.",
+  errorWorkspaceNotFound: "O workspace não foi encontrado.",
+  errorLastWorkspace: "Não é possível excluir o único workspace.",
   errorInvalidMove: "Não é possível mover uma página para dentro dela mesma.",
   errorInvalidContent: "O conteúdo da página é inválido.",
   errorUnsupportedVersion:
