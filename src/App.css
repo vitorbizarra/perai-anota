@@ -766,6 +766,39 @@ body.is-resizing-sidebar {
   padding: 56px 0 120px;
 }
 
+/* Block selection (see editor/blockSelection.ts): the box drawn with the
+   mouse and a highlight over each selected block. Both live in .content. */
+.block-selection-box {
+  position: absolute;
+  z-index: 4;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+.block-selection-highlight {
+  position: absolute;
+  z-index: 3;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+/* The editor's own selection spans the blocks too; only the highlight shows. */
+.page-editor.has-block-selection .bn-editor ::selection {
+  background: transparent;
+}
+
+.page-editor.has-block-selection .bn-editor {
+  caret-color: transparent;
+}
+
+body.is-selecting-blocks {
+  user-select: none;
+  cursor: default;
+}
+
 /* A link to another page, inside the text: its icon and current title. */
 .page-link {
   display: inline-flex;
@@ -2228,6 +2261,8 @@ kbd {
 
   .sidebar,
   .sidebar-resizer,
+  .block-selection-box,
+  .block-selection-highlight,
   .sidebar-expand,
   .page-toolbar,
   .toast-region,

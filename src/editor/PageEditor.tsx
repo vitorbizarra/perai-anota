@@ -27,6 +27,7 @@ import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
 import { PageIcon, RedoIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
+import { useBlockSelection } from "./blockSelection";
 import { editorSchema, syntaxHighlighter } from "./schema";
 import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
@@ -103,6 +104,8 @@ export function PageEditor(props: PageEditorProps) {
     resolveFileUrl: async (url) => resolveMediaUrl(url),
   });
   const titleRef = useRef(title);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useBlockSelection(editor, rootRef);
 
   // Loading a page must never save it. Until the first real edit, ignore change
   // events whose document is identical to what was loaded.
@@ -203,7 +206,7 @@ export function PageEditor(props: PageEditorProps) {
   }, [page.id]);
 
   return (
-    <div className="page-editor">
+    <div className="page-editor" ref={rootRef}>
       {historySlot &&
         createPortal(
           <>
