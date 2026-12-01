@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { t, type MessageKey } from "../i18n";
 import { DotsIcon } from "../sidebar/icons";
 
 export interface PageMenuItem {
   label: MessageKey;
+  icon?: ReactNode;
   onSelect: () => void;
   disabled?: boolean;
 }
@@ -56,6 +57,7 @@ export function PageMenu({ items }: { items: PageMenuItem[] }) {
                   item.onSelect();
                 }}
               >
+                {item.icon}
                 {t(item.label)}
               </button>
             </li>

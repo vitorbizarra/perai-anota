@@ -28,7 +28,7 @@ import { format, t, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { GearIcon, PanelLeftIcon } from "./sidebar/icons";
+import { DownloadIcon, GearIcon, PanelLeftIcon } from "./sidebar/icons";
 import { Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { WorkspaceSwitcher, workspaceLabel } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
@@ -376,7 +376,14 @@ function App() {
         {openPage && (
           <div className="page-toolbar">
             <PageMenu
-              items={[{ label: "exportPage", onSelect: handleExportPage, disabled: busy }]}
+              items={[
+                {
+                  label: "exportPage",
+                  icon: <DownloadIcon />,
+                  onSelect: handleExportPage,
+                  disabled: busy,
+                },
+              ]}
             />
           </div>
         )}
