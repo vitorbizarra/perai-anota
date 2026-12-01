@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { filterSuggestionItems, type BlockNoteEditor, type PartialBlock } from "@blocknote/core";
+import {
+  combineByGroup,
+  filterSuggestionItems,
+  type BlockNoteEditor,
+  type PartialBlock,
+} from "@blocknote/core";
 import { en as blockNoteEn, pt as blockNotePt } from "@blocknote/core/locales";
 import {
   getDefaultReactSlashMenuItems,
@@ -9,6 +14,11 @@ import {
   type DefaultReactSuggestionItem,
 } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
+import {
+  getMultiColumnSlashMenuItems,
+  locales as multiColumnLocales,
+  multiColumnDropCursor,
+} from "@blocknote/xl-multi-column";
 import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 
@@ -77,7 +87,12 @@ export function PageEditor(props: PageEditorProps) {
   const editor = useCreateBlockNote({
     schema: editorSchema,
     extensions: [syntaxHighlighter],
-    dictionary: getLanguage() === "pt-BR" ? blockNotePt : blockNoteEn,
+    dictionary:
+      getLanguage() === "pt-BR"
+        ? { ...blockNotePt, multi_column: multiColumnLocales.pt }
+        : { ...blockNoteEn, multi_column: multiColumnLocales.en },
+    // Dropping a block at the left or right edge of another puts them in columns.
+    dropCursor: multiColumnDropCursor,
     initialContent,
     // Images, videos, audio and files are copied into the app's media folder.
     uploadFile: async (file) => {
@@ -144,7 +159,10 @@ export function PageEditor(props: PageEditorProps) {
   };
 
   const getSlashMenuItems = async (query: string) => {
-    const items = getDefaultReactSlashMenuItems(editor);
+    const items = combineByGroup(
+      getDefaultReactSlashMenuItems(editor),
+      getMultiColumnSlashMenuItems(editor),
+    );
     // Right after "Paragraph", inside the same group.
     const paragraph = editor.dictionary.slash_menu.paragraph.title;
     const index = items.findIndex((item) => item.title === paragraph) + 1;

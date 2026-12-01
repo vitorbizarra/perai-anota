@@ -100,7 +100,7 @@ pub fn definitions() -> Value {
         {
             "name": "update_page",
             "title": "Update page",
-            "description": "Renames a page, changes its icon and/or replaces its whole content with new Markdown. To edit part of a page (e.g. a list), read_page first and send the complete updated Markdown.",
+            "description": "Renames a page, changes its icon and/or replaces its whole content with new Markdown. To edit part of a page (e.g. a list), read_page first and send the complete updated Markdown. Markdown has no columns: replacing the content of a page that uses columns puts their blocks one after another.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

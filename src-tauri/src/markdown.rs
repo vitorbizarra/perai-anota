@@ -577,6 +577,11 @@ fn cell_to_markdown(cell: &Value) -> String {
 
 /// Markdown for one block and its children, each line prefixed by `indent`.
 fn block_to_markdown(block: &Value, indent: &str, number: usize) -> String {
+    // Markdown has no columns: their blocks follow one another, column by column.
+    if matches!(block["type"].as_str(), Some("columnList" | "column")) {
+        let children = block["children"].as_array().map_or(&[][..], Vec::as_slice);
+        return blocks_to_markdown_indented(children, indent);
+    }
     let text = inline_to_markdown(&block["content"]);
     let props = &block["props"];
     let (body, is_list) = match block["type"].as_str().unwrap_or("") {
@@ -899,6 +904,33 @@ mod tests {
     fn plain_text_includes_children_and_tables() {
         let blocks = markdown_to_blocks("- Pai\n  - Filho\n\n| a | b |\n| --- | --- |\n| c | d |");
         assert_eq!(plain_text(&blocks), "Pai\nFilho\na b\nc d");
+    }
+
+    #[test]
+    fn columns_render_one_after_another() {
+        let blocks: Vec<Value> = serde_json::from_str(
+            r#"[{"type":"columnList","props":{},"content":[],"children":[
+                 {"type":"column","props":{"width":1},"content":[],"children":[
+                   {"type":"paragraph","content":[{"type":"text","text":"Esquerda","styles":{}}],"children":[]}]},
+                 {"type":"column","props":{"width":1},"content":[],"children":[
+                   {"type":"bulletListItem","content":[{"type":"text","text":"Direita","styles":{}}],"children":[]}]}]},
+                {"type":"paragraph","content":[{"type":"text","text":"Depois","styles":{}}],"children":[]}]"#,
+        )
+        .unwrap();
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "Esquerda
+
+- Direita
+
+Depois"
+        );
+        assert_eq!(
+            plain_text(&blocks),
+            "Esquerda
+Direita
+Depois"
+        );
     }
 
     #[test]
