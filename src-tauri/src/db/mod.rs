@@ -1,4 +1,5 @@
 mod error;
+pub mod pages;
 
 use std::path::Path;
 
