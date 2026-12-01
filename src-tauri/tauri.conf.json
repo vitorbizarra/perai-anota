@@ -41,7 +41,10 @@
         "base-uri": "'self'",
         "form-action": "'none'",
         "frame-src": "'none'"
-      }
+      },
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ]
     }
   },
   "bundle": {

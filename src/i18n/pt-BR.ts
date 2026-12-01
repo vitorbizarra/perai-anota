@@ -1,7 +1,6 @@
 // All user-facing UI text lives here. Components reference these keys only.
 export const ptBR = {
   appName: "Peraí, Anota!",
-  welcomeTagline: "Suas notas, só no seu computador.",
 
   untitledPage: "Sem título",
   newPage: "Nova página",
