@@ -51,6 +51,9 @@ single SQLite file that you can back up or move whenever you want.
 - **A quick tour** of the app on first launch, which you can take again from Settings → About.
 
 <p align="center">
+  <img src="docs/screenshots/calendar.png" alt="The calendar: a month of events, the chosen day’s agenda and the upcoming events" width="900">
+</p>
+<p align="center">
   <img src="docs/screenshots/theme-settings.png" alt="Theme settings, with the light, dark and system modes and the palettes" width="440">
   <img src="docs/screenshots/text-settings.png" alt="Text settings, with a preview, the page font and the text size" width="440">
 </p>
@@ -212,6 +215,9 @@ arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Um tour rápido** pelo app na primeira vez que ele é aberto, que pode ser refeito em
   Configurações → Sobre.
 
+<p align="center">
+  <img src="docs/screenshots/calendar.png" alt="O calendário: o mês com os eventos, a agenda do dia escolhido e os próximos eventos" width="900">
+</p>
 <p align="center">
   <img src="docs/screenshots/theme-settings.png" alt="Configurações de tema, com os modos claro, escuro e do sistema e as paletas" width="440">
   <img src="docs/screenshots/text-settings.png" alt="Configurações de texto, com prévia, a fonte das páginas e o tamanho do texto" width="440">
