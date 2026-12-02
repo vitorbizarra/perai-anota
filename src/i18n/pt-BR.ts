@@ -46,6 +46,7 @@ export const ptBR = {
   hourCycleAuto: "Do idioma ({time})",
   hourCycle24: "24 horas ({time})",
   hourCycle12: "12 horas ({time})",
+  formatsReset: "Restaurar padrão do idioma",
   formatDefaultOption: "{sample} (padrão)",
   formatTemplateDate: "Modelos de página",
   formatTrashDate: "Lixeira",

@@ -2012,7 +2012,8 @@ kbd {
   margin-top: 16px;
 }
 
-.custom-theme-reset {
+.custom-theme-reset,
+.settings-group-reset {
   margin-top: 10px;
 }
 

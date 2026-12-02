@@ -47,6 +47,7 @@ export const en: Record<MessageKey, string> = {
   hourCycleAuto: "From the language ({time})",
   hourCycle24: "24-hour ({time})",
   hourCycle12: "12-hour ({time})",
+  formatsReset: "Restore language defaults",
   formatDefaultOption: "{sample} (default)",
   formatTemplateDate: "Page templates",
   formatTrashDate: "Trash",

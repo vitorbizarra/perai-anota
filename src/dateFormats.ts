@@ -72,6 +72,19 @@ export function setDateFormat<K extends keyof DateFormats>(key: K, value: DateFo
   for (const listener of listeners) listener();
 }
 
+/** Whether every format is still the language default. */
+export function isDefaultDateFormats(formats: DateFormats): boolean {
+  return (Object.keys(DEFAULTS) as (keyof DateFormats)[]).every((key) => formats[key] === DEFAULTS[key]);
+}
+
+/** Goes back to the language's own formats for every date and time. */
+export function resetDateFormats(): void {
+  if (isDefaultDateFormats(current)) return;
+  current = { ...DEFAULTS };
+  localStorage.removeItem(STORAGE_KEY);
+  for (const listener of listeners) listener();
+}
+
 const pad = (value: number) => String(value).padStart(2, "0");
 
 /** 2026-12-02: the same in every language. */

@@ -41,7 +41,9 @@ import {
   formatTime,
   formatTrashDate,
   HOUR_CYCLES,
+  isDefaultDateFormats,
   RECENT_TIME_FORMATS,
+  resetDateFormats,
   setDateFormat,
   TEMPLATE_DATE_FORMATS,
   TRASH_DATE_FORMATS,
@@ -379,6 +381,15 @@ function DateFormatsGroup() {
           </div>
         ))}
       </div>
+      <button
+        type="button"
+        className="button settings-group-reset"
+        onClick={resetDateFormats}
+        disabled={isDefaultDateFormats(formats)}
+      >
+        <RestoreIcon />
+        {t("formatsReset")}
+      </button>
     </section>
   );
 }
