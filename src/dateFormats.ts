@@ -157,6 +157,11 @@ export function formatRecentTime(date: Date, formats: Partial<DateFormats> = {})
   return dateTime(date, "short", hourCycle);
 }
 
+/** A date alone, short: 02/12/2026. */
+export function formatShortDate(date: Date): string {
+  return dateOnly(date, "short");
+}
+
 /** A time of day alone, as the hour format writes it. */
 export function formatTime(date: Date, formats: Partial<DateFormats> = {}): string {
   const { hourCycle } = { ...current, ...formats };

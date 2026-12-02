@@ -1789,6 +1789,62 @@ kbd {
   position: relative;
 }
 
+/* The page menu: sections with headings, a switch for on/off options and
+   when the page was edited at the bottom. */
+.page-actions-menu {
+  top: calc(100% + 8px);
+  right: -4px;
+  min-width: 260px;
+}
+
+.page-actions-menu .menu-label {
+  padding-top: 8px;
+}
+
+.page-actions-menu li:first-child .menu-label {
+  padding-top: 4px;
+}
+
+.menu-switch {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--bg-selected);
+  transition: background 0.15s;
+}
+
+.menu-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+
+.menu-switch.on {
+  background: var(--accent);
+}
+
+.menu-switch.on::after {
+  transform: translateX(12px);
+}
+
+.page-actions-info {
+  margin-top: 4px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .menu {
   position: absolute;
   top: calc(100% + 4px);

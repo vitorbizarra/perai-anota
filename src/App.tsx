@@ -16,6 +16,7 @@ import {
   type PageSummary,
 } from "./api/pages";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
+import { formatRecentTime, formatShortDate } from "./dateFormats";
 import { importMarkdownFiles, importMarkdownFolder, type ImportResult } from "./api/imports";
 import { restorePage, trashPage } from "./api/trash";
 import {
@@ -548,6 +549,18 @@ function App() {
     }
   };
 
+  /** When the open page was last edited and created, for the bottom of its menu. */
+  const openPageId = openPage?.id ?? null;
+  const loadPageInfo = useCallback(async () => {
+    if (openPageId === null) return [];
+    await autosaver.flush(openPageId);
+    const page = await getPage(openPageId);
+    return [
+      format("pageEditedAt", { time: formatRecentTime(new Date(page.updatedAt)) }),
+      format("pageCreatedAt", { date: formatShortDate(new Date(page.createdAt)) }),
+    ];
+  }, [openPageId]);
+
   const handleExportAll = () =>
     runFileTask(async () => {
       await autosaver.flushAll();
@@ -702,14 +715,17 @@ function App() {
               <div className="page-history" ref={setHistorySlot} />
               <span className="page-toolbar-divider" aria-hidden="true" />
               <PageMenu
+                loadInfo={loadPageInfo}
                 items={[
                   {
+                    section: "menuSectionView",
                     label: "fullWidth",
                     icon: <FullWidthIcon />,
                     checked: openPage.fullWidth,
                     onSelect: () => void handleToggleFullWidth(),
                   },
                   {
+                    section: "menuSectionExport",
                     label: "copyMarkdown",
                     icon: <CopyIcon />,
                     onSelect: () => void handleCopyMarkdown(),
@@ -727,6 +743,7 @@ function App() {
                     disabled: busy,
                   },
                   {
+                    section: "menuSectionImport",
                     label: "importSubpages",
                     icon: <UploadIcon />,
                     onSelect: () => void handleImport("files", openPage.id),
