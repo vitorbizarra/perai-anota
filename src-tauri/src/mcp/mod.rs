@@ -1,5 +1,5 @@
 //! A Model Context Protocol (MCP) server over stdio, so AI assistants such as
-//! Claude can read and write the user's pages. It is started by the assistant
+//! Claude can read and write the user's pages and calendar. It is started by the assistant
 //! as `perai-anota --mcp` and talks JSON-RPC 2.0, one message per line. No
 //! network is involved: the assistant app spawns this process locally.
 
@@ -17,7 +17,7 @@ const INSTRUCTIONS: &str = "Peraí, Anota! is the user's local notes app. Pages 
 workspaces and can be nested. Content is exchanged as Markdown. To find a page the user mentions \
 (e.g. their book list), use search_pages, then read_page. To jot something down, prefer \
 append_to_page on a fitting page, or create_page. update_page replaces the whole content, so read \
-the page first and send the complete updated Markdown. Deleting only moves pages to the trash.";
+the page first and send the complete updated Markdown. Deleting only moves pages to the trash. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
 
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
@@ -191,7 +191,7 @@ mod tests {
         let mut s = server();
         let response = request(&mut s, 1, "tools/list", json!({}));
         let tools = response["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 8);
+        assert_eq!(tools.len(), 12);
         for tool in tools {
             assert!(tool["name"].is_string());
             assert_eq!(tool["inputSchema"]["type"], "object");
@@ -390,6 +390,152 @@ mod tests {
         assert!(error);
         let (_, error) = tool(&mut s, "create_page", json!({ "title": "  " }));
         assert!(error);
+    }
+
+    #[test]
+    fn creates_lists_updates_and_deletes_events() {
+        let mut s = server();
+        let (text, error) = tool(
+            &mut s,
+            "create_event",
+            json!({ "title": "Dentista", "start_date": "2026-12-02", "start_time": "09:30", "end_time": "10:00", "notes": "Levar exames" }),
+        );
+        assert!(!error, "{text}");
+        assert_eq!(
+            text,
+            "Created event “Dentista” (id 1) in workspace “My workspace”: Wed 2026-12-02 09:30–10:00."
+        );
+        let dentist = created_id(&text);
+        let (text, _) = tool(
+            &mut s,
+            "create_event",
+            json!({ "title": "Viagem", "start_date": "2026-12-20", "end_date": "2026-12-27", "color": "green" }),
+        );
+        let trip = created_id(&text);
+
+        let (text, error) = tool(
+            &mut s,
+            "list_events",
+            json!({ "from": "2026-12-01", "to": "2026-12-31" }),
+        );
+        assert!(!error);
+        assert!(text.starts_with("Today is "));
+        assert!(text.contains(
+            "- Wed 2026-12-02 09:30–10:00 · Dentista (id 1, workspace “My workspace”)
+  Notes: Levar exames"
+        ));
+        assert!(text.contains(
+            "- Sun 2026-12-20 – Sun 2026-12-27, all day · Viagem (id 2, workspace “My workspace”, green)"
+        ));
+        // A day inside a longer event finds it; the query filters by title or notes.
+        let (text, _) = tool(
+            &mut s,
+            "list_events",
+            json!({ "from": "2026-12-25", "to": "2026-12-25" }),
+        );
+        assert!(text.contains("Viagem") && !text.contains("Dentista"));
+        let (text, _) = tool(
+            &mut s,
+            "list_events",
+            json!({ "from": "2026-12-01", "to": "2026-12-31", "query": "exames" }),
+        );
+        assert!(text.contains("Dentista") && !text.contains("Viagem"));
+
+        // Moving the start keeps the length; an empty start_time makes it all day.
+        let (text, error) = tool(
+            &mut s,
+            "update_event",
+            json!({ "event_id": trip, "start_date": "2027-01-10" }),
+        );
+        assert!(!error, "{text}");
+        assert!(
+            text.ends_with("Sun 2027-01-10 – Sun 2027-01-17, all day."),
+            "{text}"
+        );
+        let (text, _) = tool(
+            &mut s,
+            "update_event",
+            json!({ "event_id": dentist, "start_time": "", "color": "red" }),
+        );
+        assert!(text.ends_with("Wed 2026-12-02, all day."), "{text}");
+        let saved = crate::db::events::get_event(&s.conn, dentist).unwrap();
+        assert_eq!(
+            (saved.end_time, saved.color.as_deref()),
+            (None, Some("red"))
+        );
+        assert_eq!(saved.notes, "Levar exames");
+
+        let (text, error) = tool(&mut s, "delete_event", json!({ "event_id": dentist }));
+        assert!(!error);
+        assert!(text.starts_with("Deleted event “Dentista”"));
+        let (text, error) = tool(&mut s, "delete_event", json!({ "event_id": dentist }));
+        assert!(error);
+        assert!(text.starts_with("Event not found"));
+    }
+
+    #[test]
+    fn event_tools_explain_bad_input() {
+        let mut s = server();
+        let (text, error) = tool(
+            &mut s,
+            "create_event",
+            json!({ "title": "x", "start_date": "02/12/2026" }),
+        );
+        assert!(error);
+        assert!(text.starts_with("Invalid date or time"));
+        let (text, error) = tool(
+            &mut s,
+            "create_event",
+            json!({ "title": "x", "start_date": "2026-12-02", "color": "pink" }),
+        );
+        assert!(error);
+        assert!(text.starts_with("Invalid color: use one of blue,"));
+        let (text, error) = tool(&mut s, "create_event", json!({ "title": "x" }));
+        assert!(error);
+        assert!(text.starts_with("Missing `start_date`"));
+        let (text, error) = tool(
+            &mut s,
+            "list_events",
+            json!({ "from": "2026-12-10", "to": "2026-12-01" }),
+        );
+        assert!(error);
+        assert_eq!(text, "`to` is before `from`.");
+        let (_, created) = tool(
+            &mut s,
+            "create_event",
+            json!({ "title": "x", "start_date": "2026-12-02" }),
+        );
+        assert!(!created);
+        let (text, error) = tool(&mut s, "update_event", json!({ "event_id": 1 }));
+        assert!(error);
+        assert!(text.starts_with("Nothing to update"));
+    }
+
+    #[test]
+    fn list_events_defaults_to_the_next_30_days() {
+        let mut s = server();
+        let today: String = s
+            .conn
+            .query_row("SELECT date('now', 'localtime')", [], |row| row.get(0))
+            .unwrap();
+        let later: String = s
+            .conn
+            .query_row("SELECT date('now', 'localtime', '+40 days')", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        tool(
+            &mut s,
+            "create_event",
+            json!({ "title": "Hoje", "start_date": today }),
+        );
+        tool(
+            &mut s,
+            "create_event",
+            json!({ "title": "Depois", "start_date": later }),
+        );
+        let (text, _) = tool(&mut s, "list_events", json!({}));
+        assert!(text.contains("Hoje") && !text.contains("Depois"), "{text}");
     }
 
     #[test]

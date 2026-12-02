@@ -100,7 +100,7 @@ one, put both back as `notes.db` and `media`.
 
 The app includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants
 such as Claude can search, read, create and edit your pages ("note this down in Perai", "update my
-book list"). It runs locally over stdio, started by the assistant as:
+book list") and your calendar ("what do I have this week?", "add the dentist on Friday at 3pm"). It runs locally over stdio, started by the assistant as:
 
 ```sh
 perai-anota --mcp            # uses the app's notes.db
@@ -117,8 +117,10 @@ with the path of your installed executable. Apps that only connect to remote MCP
 </p>
 
 Tools: `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`,
-`append_to_page`, `update_page` and `move_page_to_trash`. Pages are exchanged as Markdown. The
-assistant can never delete pages permanently, and the app refreshes itself when pages change.
+`append_to_page`, `update_page` and `move_page_to_trash` for pages; `list_events`, `create_event`,
+`update_event` and `delete_event` for the calendar. Pages are exchanged as Markdown. The assistant
+can never delete pages permanently (events have no trash), and the app refreshes itself when pages
+or events change.
 
 The app itself never sends your pages anywhere, but whatever the assistant reads or writes is
 part of your conversation with it.
@@ -262,7 +264,8 @@ restaurar, coloque os dois de volta como `notes.db` e `media`.
 
 O app inclui um servidor [Model Context Protocol](https://modelcontextprotocol.io), para que
 assistentes como o Claude possam buscar, ler, criar e editar suas páginas ("anota isso no Perai",
-"atualiza minha lista de livros"). Ele roda localmente via stdio, iniciado pelo assistente com:
+"atualiza minha lista de livros") e seu calendário ("o que eu tenho essa semana?", "marca dentista
+sexta às 15h"). Ele roda localmente via stdio, iniciado pelo assistente com:
 
 ```sh
 perai-anota --mcp                # usa o notes.db do app
@@ -280,9 +283,10 @@ nunca sai do seu computador.
 </p>
 
 Ferramentas: `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`,
-`append_to_page`, `update_page` e `move_page_to_trash`. As páginas trafegam em Markdown. O
-assistente nunca consegue excluir páginas permanentemente, e o app se atualiza sozinho quando as
-páginas mudam.
+`append_to_page`, `update_page` e `move_page_to_trash` para as páginas; `list_events`,
+`create_event`, `update_event` e `delete_event` para o calendário. As páginas trafegam em Markdown.
+O assistente nunca consegue excluir páginas permanentemente (eventos não têm lixeira), e o app se
+atualiza sozinho quando páginas ou eventos mudam.
 
 O app em si nunca envia suas páginas a lugar nenhum, mas o que o assistente lê ou escreve faz
 parte da sua conversa com ele.

@@ -1,15 +1,17 @@
-//! MCP tools: what an assistant can do with the user's pages. Pages are read
-//! and written as Markdown; content is converted to BlockNote documents.
+//! MCP tools: what an assistant can do with the user's pages and calendar.
+//! Pages are read and written as Markdown; content is converted to BlockNote
+//! documents. Calendar events are plain fields with local dates and times.
 
 use std::collections::HashMap;
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
+use crate::db::events::{self, Event, EventFields};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, MATCH_END, MATCH_START};
 use crate::db::trash;
-use crate::db::workspaces::{self, Workspace};
+use crate::db::workspaces::{self, WORKSPACE_COLORS, Workspace};
 use crate::markdown::{
     blocks_to_markdown, markdown_to_blocks, plain_text, refresh_page_link_titles,
 };
@@ -19,6 +21,8 @@ use crate::media;
 const UNNAMED_WORKSPACE: &str = "My workspace";
 /// Names an assistant may use for the unnamed default workspace.
 const UNNAMED_ALIASES: &[&str] = &["my workspace", "meu workspace", "default"];
+/// Days list_events covers after `from` when no `to` is given.
+const DEFAULT_EVENT_RANGE_DAYS: i64 = 30;
 
 type ToolResult = Result<String, String>;
 
@@ -30,6 +34,23 @@ pub fn definitions() -> Value {
     });
     let page_id_arg =
         json!({ "type": "integer", "description": "Page id, from search_pages or list_pages." });
+    let event_id_arg = json!({ "type": "integer", "description": "Event id, from list_events." });
+    let event_fields = |start_note: &str| {
+        json!({
+            "title": { "type": "string" },
+            "start_date": { "type": "string", "description": format!("First day, YYYY-MM-DD.{start_note}") },
+            "end_date": { "type": "string", "description": "Last day, YYYY-MM-DD, for an event over several days. Defaults to the start date." },
+            "start_time": { "type": "string", "description": "Start time on the start date, HH:MM (24 hours). Leave out (or empty) for an all-day event." },
+            "end_time": { "type": "string", "description": "End time on the end date, HH:MM (24 hours). Needs start_time." },
+            "notes": { "type": "string", "description": "Details, place, links: plain text." },
+            "color": { "type": "string", "enum": WORKSPACE_COLORS, "description": "Event color; leave out (or empty) for the app's accent color." }
+        })
+    };
+    let mut create_properties = event_fields("");
+    create_properties["workspace"] = workspace_arg.clone();
+    let mut update_properties =
+        event_fields(" Moving it keeps the event's length unless end_date is given too.");
+    update_properties["event_id"] = event_id_arg.clone();
     json!([
         {
             "name": "list_workspaces",
@@ -119,6 +140,42 @@ pub fn definitions() -> Value {
             "description": "Moves a page and its subpages to the trash. The user can restore them from the app.",
             "inputSchema": { "type": "object", "properties": { "page_id": page_id_arg }, "required": ["page_id"] },
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
+        },
+        {
+            "name": "list_events",
+            "title": "List calendar events",
+            "description": "Lists the calendar events taking place from one date to another (inclusive), in start order, with their ids. Also says what day today is. Searches all workspaces unless one is given; without dates, lists the next 30 days.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "from": { "type": "string", "description": "First day, YYYY-MM-DD. Defaults to today." },
+                    "to": { "type": "string", "description": "Last day, YYYY-MM-DD. Defaults to 30 days after `from`." },
+                    "query": { "type": "string", "description": "Only events whose title or notes contain this text." },
+                    "workspace": workspace_arg
+                }
+            },
+            "annotations": { "readOnlyHint": true }
+        },
+        {
+            "name": "create_event",
+            "title": "Create calendar event",
+            "description": "Adds an event to the calendar: for whole days, or from a start time to an optional end time. Dates and times are the user's local ones. Defaults to the first workspace.",
+            "inputSchema": { "type": "object", "properties": create_properties, "required": ["title", "start_date"] },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false }
+        },
+        {
+            "name": "update_event",
+            "title": "Update calendar event",
+            "description": "Changes an event. Fields left out keep their value; an empty start_time makes it an all-day event, and an empty end_time or color removes it.",
+            "inputSchema": { "type": "object", "properties": update_properties, "required": ["event_id"] },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
+        },
+        {
+            "name": "delete_event",
+            "title": "Delete calendar event",
+            "description": "Deletes an event for good: the calendar has no trash, so confirm with the user first unless they asked for it.",
+            "inputSchema": { "type": "object", "properties": { "event_id": event_id_arg }, "required": ["event_id"] },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
         }
     ])
 }
@@ -135,6 +192,10 @@ pub fn call(conn: &mut Connection, name: &str, args: &Value) -> Option<ToolResul
         "append_to_page" => append_to_page(conn, args),
         "update_page" => update_page(conn, args),
         "move_page_to_trash" => move_page_to_trash(conn, args),
+        "list_events" => list_events(conn, args),
+        "create_event" => create_event(conn, args),
+        "update_event" => update_event(conn, args),
+        "delete_event" => delete_event(conn, args),
         _ => return None,
     };
     Some(result)
@@ -147,6 +208,11 @@ fn db_error(error: crate::db::Error) -> String {
         crate::db::Error::PageNotFound => "Page not found. Use search_pages to find its id.".into(),
         crate::db::Error::ParentNotFound => "Parent page not found (or it is in the trash).".into(),
         crate::db::Error::WorkspaceNotFound => "Workspace not found. Use list_workspaces.".into(),
+        crate::db::Error::EventNotFound => "Event not found. Use list_events to find its id.".into(),
+        crate::db::Error::InvalidEventDate => "Invalid date or time: dates are YYYY-MM-DD and times HH:MM (24 hours); the end cannot be before the start, and end_time needs start_time.".into(),
+        crate::db::Error::InvalidColor => {
+            format!("Invalid color: use one of {}.", WORKSPACE_COLORS.join(", "))
+        }
         other => other.to_string(),
     }
 }
@@ -173,6 +239,13 @@ fn arg_id(args: &Value, key: &str) -> Result<Option<i64>, String> {
 
 fn required_id(args: &Value, key: &str) -> Result<i64, String> {
     arg_id(args, key)?.ok_or_else(|| format!("Missing `{key}`."))
+}
+
+/// A text argument that may be cleared: absent is `None` (keep the value), an
+/// empty string `Some(None)` (remove it), anything else `Some(Some(text))`.
+fn arg_clearable(args: &Value, key: &str) -> Option<Option<String>> {
+    let value = arg_str(args, key)?.trim();
+    Some((!value.is_empty()).then(|| value.to_string()))
 }
 
 fn workspace_label(workspace: &Workspace) -> &str {
@@ -476,4 +549,260 @@ fn move_page_to_trash(conn: &mut Connection, args: &Value) -> ToolResult {
         page_title(&page.title),
         page.id
     ))
+}
+
+// --- Calendar ------------------------------------------------------------------
+
+/// Today's local date, YYYY-MM-DD, as the computer's clock and time zone say.
+fn today(conn: &Connection) -> Result<String, String> {
+    conn.query_row("SELECT date('now', 'localtime')", [], |row| row.get(0))
+        .map_err(|e| e.to_string())
+}
+
+/// A YYYY-MM-DD day moved by a number of days, or `None` for an invalid date.
+fn shift_date(conn: &Connection, date: &str, days: i64) -> Result<Option<String>, String> {
+    conn.query_row(
+        "SELECT date(?1, printf('%+d days', ?2))",
+        rusqlite::params![date, days],
+        |row| row.get(0),
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// Days from one YYYY-MM-DD day to another, or `None` for an invalid date.
+fn days_between(conn: &Connection, from: &str, to: &str) -> Result<Option<i64>, String> {
+    conn.query_row(
+        "SELECT CAST(round(julianday(?2) - julianday(?1)) AS INTEGER)",
+        [from, to],
+        |row| row.get(0),
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// "Wed 2026-12-02": a day with its weekday, so assistants need not work it out.
+fn day_label(date: &str) -> String {
+    const WEEKDAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const OFFSETS: [i64; 12] = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+    let parts: Vec<i64> = date.split('-').filter_map(|p| p.parse().ok()).collect();
+    let [year, month, day] = parts[..] else {
+        return date.to_string();
+    };
+    if !(1..=12).contains(&month) {
+        return date.to_string();
+    }
+    // Sakamoto's method; 0 is Sunday.
+    let y = if month < 3 { year - 1 } else { year };
+    let weekday = (y + y / 4 - y / 100 + y / 400 + OFFSETS[month as usize - 1] + day).rem_euclid(7);
+    format!("{} {date}", WEEKDAYS[weekday as usize])
+}
+
+/// When an event takes place, e.g. "Wed 2026-12-02 09:30–10:00" or
+/// "Sun 2026-12-20 – Sun 2026-12-27, all day".
+fn event_when(event: &Event) -> String {
+    let start = day_label(&event.start_date);
+    let one_day = event.end_date == event.start_date;
+    match (&event.start_time, &event.end_time) {
+        (None, _) if one_day => format!("{start}, all day"),
+        (None, _) => format!("{start} – {}, all day", day_label(&event.end_date)),
+        (Some(from), Some(to)) if one_day => format!("{start} {from}–{to}"),
+        (Some(from), None) if one_day => format!("{start} {from}"),
+        (Some(from), Some(to)) => format!("{start} {from} – {} {to}", day_label(&event.end_date)),
+        (Some(from), None) => format!("{start} {from} – {}", day_label(&event.end_date)),
+    }
+}
+
+fn event_title(title: &str) -> &str {
+    if title.is_empty() { "Untitled" } else { title }
+}
+
+/// One event for list_events: when, title, id, workspace and color, then notes.
+fn event_entry(event: &Event, workspace: &Workspace) -> String {
+    let mut line = format!(
+        "- {} · {} (id {}, workspace “{}”",
+        event_when(event),
+        event_title(&event.title),
+        event.id,
+        workspace_label(workspace)
+    );
+    if let Some(color) = &event.color {
+        line.push_str(&format!(", {color}"));
+    }
+    line.push(')');
+    if !event.notes.is_empty() {
+        line.push_str(&format!("\n  Notes: {}", event.notes.replace('\n', "\n  ")));
+    }
+    line
+}
+
+fn list_events(conn: &mut Connection, args: &Value) -> ToolResult {
+    let today = today(conn)?;
+    let from = arg_str(args, "from")
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .unwrap_or(&today)
+        .to_string();
+    let to = match arg_str(args, "to").map(str::trim).filter(|d| !d.is_empty()) {
+        Some(to) => to.to_string(),
+        None => shift_date(conn, &from, DEFAULT_EVENT_RANGE_DAYS)?
+            .ok_or_else(|| db_error(crate::db::Error::InvalidEventDate))?,
+    };
+    if to < from {
+        return Err("`to` is before `from`.".into());
+    }
+    let scope = match args.get("workspace") {
+        None | Some(Value::Null) => workspaces::list_workspaces(conn).map_err(db_error)?,
+        Some(arg) => vec![resolve_workspace(conn, Some(arg))?],
+    };
+    let query = arg_str(args, "query")
+        .map(|q| q.trim().to_lowercase())
+        .filter(|q| !q.is_empty());
+    let mut found: Vec<(Event, &Workspace)> = Vec::new();
+    for workspace in &scope {
+        for event in events::list_events(conn, workspace.id, &from, &to).map_err(db_error)? {
+            let matches = query.as_deref().is_none_or(|q| {
+                event.title.to_lowercase().contains(q) || event.notes.to_lowercase().contains(q)
+            });
+            if matches {
+                found.push((event, workspace));
+            }
+        }
+    }
+    // Each workspace comes in start order: merge them into one.
+    found.sort_by(|(a, _), (b, _)| {
+        (&a.start_date, a.start_time.is_some(), &a.start_time, a.id).cmp(&(
+            &b.start_date,
+            b.start_time.is_some(),
+            &b.start_time,
+            b.id,
+        ))
+    });
+    let header = format!("Today is {}.", day_label(&today));
+    let range = format!("{} to {}", day_label(&from), day_label(&to));
+    if found.is_empty() {
+        let filter = query
+            .map(|q| format!(" matching “{q}”"))
+            .unwrap_or_default();
+        return Ok(format!("{header}\nNo events{filter} from {range}."));
+    }
+    let lines: Vec<String> = found
+        .iter()
+        .map(|(event, workspace)| event_entry(event, workspace))
+        .collect();
+    Ok(format!(
+        "{header}\nEvents from {range}:\n{}",
+        lines.join("\n")
+    ))
+}
+
+fn create_event(conn: &mut Connection, args: &Value) -> ToolResult {
+    let title = arg_str(args, "title").map(str::trim).unwrap_or("");
+    if title.is_empty() {
+        return Err("Missing `title`.".into());
+    }
+    let start_date = arg_str(args, "start_date").map(str::trim).unwrap_or("");
+    if start_date.is_empty() {
+        return Err("Missing `start_date` (YYYY-MM-DD).".into());
+    }
+    let workspace = resolve_workspace(conn, args.get("workspace"))?;
+    let fields = EventFields {
+        title: title.to_string(),
+        start_date: start_date.to_string(),
+        end_date: arg_clearable(args, "end_date").flatten(),
+        start_time: arg_clearable(args, "start_time").flatten(),
+        end_time: arg_clearable(args, "end_time").flatten(),
+        notes: arg_str(args, "notes").unwrap_or("").to_string(),
+        color: arg_clearable(args, "color").flatten(),
+    };
+    let event = events::create_event(conn, workspace.id, &fields).map_err(db_error)?;
+    Ok(format!(
+        "Created event “{}” (id {}) in workspace “{}”: {}.",
+        event_title(&event.title),
+        event.id,
+        workspace_label(&workspace),
+        event_when(&event)
+    ))
+}
+
+fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
+    let event = events::get_event(conn, required_id(args, "event_id")?).map_err(db_error)?;
+    let keys = [
+        "title",
+        "start_date",
+        "end_date",
+        "start_time",
+        "end_time",
+        "notes",
+        "color",
+    ];
+    if keys.iter().all(|key| arg_str(args, key).is_none()) {
+        return Err(format!(
+            "Nothing to update: give any of {}.",
+            keys.join(", ")
+        ));
+    }
+    let title = arg_str(args, "title")
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .unwrap_or(&event.title)
+        .to_string();
+    let start_date = arg_clearable(args, "start_date")
+        .flatten()
+        .unwrap_or_else(|| event.start_date.clone());
+    let end_date = match arg_clearable(args, "end_date").flatten() {
+        Some(end) => end,
+        // Moving the start keeps the event's length.
+        None if start_date != event.start_date => {
+            let length = days_between(conn, &event.start_date, &event.end_date)?.unwrap_or(0);
+            shift_date(conn, &start_date, length)?
+                .ok_or_else(|| db_error(crate::db::Error::InvalidEventDate))?
+        }
+        None => event.end_date.clone(),
+    };
+    let start_time = arg_clearable(args, "start_time").unwrap_or_else(|| event.start_time.clone());
+    // An all-day event has no end time either.
+    let end_time = match start_time {
+        None => None,
+        Some(_) => arg_clearable(args, "end_time").unwrap_or_else(|| event.end_time.clone()),
+    };
+    let fields = EventFields {
+        title,
+        start_date,
+        end_date: Some(end_date),
+        start_time,
+        end_time,
+        notes: arg_str(args, "notes").map_or_else(|| event.notes.clone(), str::to_string),
+        color: arg_clearable(args, "color").unwrap_or_else(|| event.color.clone()),
+    };
+    let updated = events::update_event(conn, event.id, &fields).map_err(db_error)?;
+    Ok(format!(
+        "Updated event “{}” (id {}): {}.",
+        event_title(&updated.title),
+        updated.id,
+        event_when(&updated)
+    ))
+}
+
+fn delete_event(conn: &mut Connection, args: &Value) -> ToolResult {
+    let event = events::get_event(conn, required_id(args, "event_id")?).map_err(db_error)?;
+    events::delete_event(conn, event.id).map_err(db_error)?;
+    Ok(format!(
+        "Deleted event “{}” (id {}, {}).",
+        event_title(&event.title),
+        event.id,
+        event_when(&event)
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::day_label;
+
+    #[test]
+    fn day_labels_name_the_weekday() {
+        assert_eq!(day_label("2026-12-02"), "Wed 2026-12-02");
+        assert_eq!(day_label("2027-01-01"), "Fri 2027-01-01");
+        assert_eq!(day_label("2024-02-29"), "Thu 2024-02-29");
+        assert_eq!(day_label("2000-03-01"), "Wed 2000-03-01");
+        assert_eq!(day_label("nope"), "nope");
+    }
 }
