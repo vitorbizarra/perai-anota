@@ -55,6 +55,11 @@ interface PageEditorProps {
   onOpenPage: (id: number) => void;
   /** Sets or removes (null) the cover, owned by the parent like the icon. */
   onCoverChange: (id: number, cover: string | null, position: number) => void;
+  /**
+   * Shows the page without letting it change, such as a page in the trash: no
+   * editing, menus, icon or cover actions, and nothing is ever saved.
+   */
+  readOnly?: boolean;
 }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -83,7 +88,7 @@ function parseContent(content: string): PartialBlock[] | undefined {
 
 export function PageEditor(props: PageEditorProps) {
   const { page, title, onTitleChange, icon, onIconChange, theme, historySlot } = props;
-  const { onCreateSubpage, onOpenPage, onCoverChange } = props;
+  const { onCreateSubpage, onOpenPage, onCoverChange, readOnly = false } = props;
   const [pickerOpen, setPickerOpen] = useState(false);
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   // Stored files this page used while open, so the ones removed from it can be
@@ -113,7 +118,10 @@ export function PageEditor(props: PageEditorProps) {
   });
   const titleRef = useRef(title);
   const rootRef = useRef<HTMLDivElement>(null);
-  useBlockSelection(editor, rootRef);
+  // Selecting blocks with the mouse could delete them; a read-only page gets a
+  // ref that is never attached, which leaves the feature off.
+  const noSelectionRef = useRef<HTMLDivElement>(null);
+  useBlockSelection(editor, readOnly ? noSelectionRef : rootRef);
 
   // Loading a page must never save it. Until the first real edit, ignore change
   // events whose document is identical to what was loaded.
@@ -138,6 +146,7 @@ export function PageEditor(props: PageEditorProps) {
   const [historyState, setHistoryState] = useState(readHistory);
 
   const handleEditorChange = () => {
+    if (readOnly) return;
     setHistoryState(readHistory());
     if (!editedRef.current && JSON.stringify(editor.document) === initialDocument) return;
     scheduleSave();
@@ -241,10 +250,12 @@ export function PageEditor(props: PageEditorProps) {
           cover={page.cover}
           position={page.coverPosition}
           onChange={(cover, position) => onCoverChange(page.id, cover, position)}
+          readOnly={readOnly}
         />
       )}
       <div className={page.fullWidth ? "page-editor full-width" : "page-editor"} ref={rootRef}>
         {historySlot &&
+          !readOnly &&
           createPortal(
             <>
               <button
@@ -276,13 +287,14 @@ export function PageEditor(props: PageEditorProps) {
               type="button"
               className="page-icon"
               onClick={() => setPickerOpen(true)}
+              disabled={readOnly}
               aria-label={t("changeIcon")}
-              title={t("changeIcon")}
+              title={readOnly ? undefined : t("changeIcon")}
             >
               <IconContent icon={icon} />
             </button>
           ) : null}
-          {(!icon || !page.cover) && (
+          {!readOnly && (!icon || !page.cover) && (
             <div className="page-header-actions">
               {!icon && (
                 <button type="button" className="add-icon" onClick={() => setPickerOpen(true)}>
@@ -316,17 +328,25 @@ export function PageEditor(props: PageEditorProps) {
           placeholder={t("titlePlaceholder")}
           onChange={handleTitleChange}
           onKeyDown={handleTitleKeyDown}
+          readOnly={readOnly}
           aria-label={t("titlePlaceholder")}
         />
         <BlockNoteView
           editor={editor}
           theme={theme}
           onChange={handleEditorChange}
+          editable={!readOnly}
           slashMenu={false}
           sideMenu={false}
         >
-          <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
-          <SideMenuController sideMenu={(props) => <SideMenu {...props} dragHandleMenu={BlockMenu} />} />
+          {!readOnly && (
+            <>
+              <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
+              <SideMenuController
+                sideMenu={(props) => <SideMenu {...props} dragHandleMenu={BlockMenu} />}
+              />
+            </>
+          )}
         </BlockNoteView>
       </div>
     </div>
