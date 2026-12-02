@@ -85,6 +85,7 @@ pub fn run() {
             commands::list_workspaces,
             commands::create_workspace,
             commands::update_workspace,
+            commands::set_workspace_favorite,
             commands::delete_workspace,
             commands::list_pages,
             commands::get_page,

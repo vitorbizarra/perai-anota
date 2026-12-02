@@ -22,6 +22,8 @@ pub struct Workspace {
     /// Background color of the initials (a `WORKSPACE_COLORS` key); `None`
     /// uses the default color for the workspace's id.
     pub color: Option<String>,
+    /// Listed first in the workspace menu.
+    pub favorite: bool,
 }
 
 pub(crate) fn workspace_exists(conn: &Connection, id: i64) -> Result<bool> {
@@ -32,8 +34,9 @@ pub(crate) fn workspace_exists(conn: &Connection, id: i64) -> Result<bool> {
 }
 
 pub fn list_workspaces(conn: &Connection) -> Result<Vec<Workspace>> {
-    let mut stmt =
-        conn.prepare("SELECT id, name, position, icon, color FROM workspaces ORDER BY position")?;
+    let mut stmt = conn.prepare(
+        "SELECT id, name, position, icon, color, favorite FROM workspaces ORDER BY position",
+    )?;
     let workspaces = stmt
         .query_map([], |row| {
             Ok(Workspace {
@@ -42,6 +45,7 @@ pub fn list_workspaces(conn: &Connection) -> Result<Vec<Workspace>> {
                 position: row.get(2)?,
                 icon: row.get(3)?,
                 color: row.get(4)?,
+                favorite: row.get(5)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -65,6 +69,7 @@ pub fn create_workspace(conn: &Connection, name: &str) -> Result<Workspace> {
         position,
         icon: None,
         color: None,
+        favorite: false,
     })
 }
 
@@ -85,6 +90,18 @@ pub fn update_workspace(
     let updated = conn.execute(
         "UPDATE workspaces SET name = ?2, icon = ?3, color = ?4 WHERE id = ?1",
         params![id, name, icon, color],
+    )?;
+    if updated == 0 {
+        return Err(Error::WorkspaceNotFound);
+    }
+    Ok(())
+}
+
+/// Marks a workspace as favorite, or not.
+pub fn set_workspace_favorite(conn: &Connection, id: i64, favorite: bool) -> Result<()> {
+    let updated = conn.execute(
+        "UPDATE workspaces SET favorite = ?2 WHERE id = ?1",
+        params![id, favorite],
     )?;
     if updated == 0 {
         return Err(Error::WorkspaceNotFound);
@@ -129,6 +146,23 @@ mod tests {
     use super::*;
     use crate::db::open_in_memory;
     use crate::db::pages::{create_page, list_pages, tests::fts_row};
+
+    #[test]
+    fn favorite_is_saved_and_listed() {
+        let conn = open_in_memory().unwrap();
+        let second = create_workspace(&conn, "Trabalho").unwrap();
+        assert!(!second.favorite);
+        set_workspace_favorite(&conn, second.id, true).unwrap();
+        let listed = list_workspaces(&conn).unwrap();
+        assert!(!listed[0].favorite);
+        assert!(listed[1].favorite);
+        set_workspace_favorite(&conn, second.id, false).unwrap();
+        assert!(!list_workspaces(&conn).unwrap()[1].favorite);
+        assert!(matches!(
+            set_workspace_favorite(&conn, 999, true),
+            Err(Error::WorkspaceNotFound)
+        ));
+    }
 
     #[test]
     fn new_database_has_one_default_workspace() {

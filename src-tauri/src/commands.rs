@@ -45,6 +45,15 @@ pub async fn create_workspace(db: State<'_, Db>, name: String) -> Result<Workspa
 }
 
 #[tauri::command]
+pub async fn set_workspace_favorite(
+    db: State<'_, Db>,
+    id: i64,
+    favorite: bool,
+) -> Result<(), String> {
+    workspaces::set_workspace_favorite(&*db.lock()?, id, favorite).map_err(to_message)
+}
+
+#[tauri::command]
 pub async fn update_workspace(
     db: State<'_, Db>,
     id: i64,
