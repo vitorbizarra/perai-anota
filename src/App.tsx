@@ -144,6 +144,8 @@ function App() {
   // Follow edits made by another process, such as an AI assistant through the
   // MCP server: refresh the tree, and the open page unless it has unsaved edits.
   const [editorRevision, setEditorRevision] = useState(0);
+  /** Counts edits made by another process, so the calendar reloads its events. */
+  const [externalRevision, setExternalRevision] = useState(0);
   const openPageRef = useRef(openPage);
   openPageRef.current = openPage;
   const pagesRef = useRef(pages);
@@ -156,6 +158,7 @@ function App() {
           const changed = lastVersion !== null && version !== lastVersion;
           lastVersion = version;
           if (!changed) return;
+          setExternalRevision((revision) => revision + 1);
           reloadPages();
           listWorkspaces().then(setWorkspaces).catch(showError);
           const current = openPageRef.current;
@@ -910,6 +913,7 @@ function App() {
           <CalendarView
             workspaceId={workspaceId}
             workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+            revision={externalRevision}
             onError={showError}
             onNotice={setNotice}
           />

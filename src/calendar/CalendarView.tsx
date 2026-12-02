@@ -55,6 +55,8 @@ const TOGGLE_KEY_LABEL = IS_MAC ? "⌘" : "Ctrl";
 interface CalendarViewProps {
   workspaceId: number;
   workspaceName: string;
+  /** Changes when another process (e.g. an assistant over MCP) edits the data. */
+  revision: number;
   onError: (err: unknown) => void;
   onNotice: (notice: Notice) => void;
 }
@@ -97,7 +99,7 @@ function selectionTitle(days: readonly string[]): string {
 }
 
 /** The calendar page: a month of events, and the agenda of the chosen days. */
-export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: CalendarViewProps) {
+export function CalendarView({ workspaceId, workspaceName, revision, onError, onNotice }: CalendarViewProps) {
   const [selection, setSelection] = useState<DaySelection>(() => singleDay(todayIso()));
   const [month, setMonth] = useState(() => {
     const today = new Date();
@@ -126,7 +128,8 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
       .catch(onError);
   }, [workspaceId, from, to, onError]);
 
-  useEffect(reload, [reload]);
+  // Also reload after an outside edit, such as an event added by an assistant.
+  useEffect(reload, [reload, revision]);
 
   /** Each loaded day with the events taking place on it. */
   const eventsByDay = useMemo(() => {
