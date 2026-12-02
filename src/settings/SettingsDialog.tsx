@@ -142,8 +142,8 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {section === "language" && <LanguageGroup />}
             {section === "appearance" && (
               <>
-                <ThemeGroup {...props} />
                 <HomeGroup />
+                <ThemeGroup {...props} />
               </>
             )}
             {section === "data" && <DataSection {...props} info={info} />}
