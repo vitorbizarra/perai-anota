@@ -319,6 +319,10 @@ export const en: Record<MessageKey, string> = {
   emptyTrashDescription:
     "Every deleted page from “{workspace}” will be erased. This cannot be undone.",
   pageTrashed: "“{title}” was moved to the trash.",
+  pageDeletedForever: "Page deleted permanently.",
+  trashOpenPage: "Open page",
+  trashBannerTitle: "This page is in the trash",
+  trashBannerHint: "{date}. Restore it to edit it again.",
   pageRestored: "Page restored.",
   undo: "Undo",
   greetingMorning: "Good morning",

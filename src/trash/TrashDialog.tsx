@@ -12,11 +12,14 @@ interface TrashDialogProps {
   workspaceName: string;
   /** Restores a page; resolves once the tree has been updated. */
   onRestore: (id: number) => Promise<void>;
+  /** Opens a page of the trash to read it before restoring or deleting it. */
+  onOpen: (id: number) => void;
   onError: (error: unknown) => void;
   onClose: () => void;
 }
 
-export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, onClose }: TrashDialogProps) {
+export function TrashDialog(props: TrashDialogProps) {
+  const { workspaceId, workspaceName, onRestore, onOpen, onError, onClose } = props;
   const confirm = useConfirm();
   // Re-render the dates below when their format changes.
   useDateFormats();
@@ -147,19 +150,26 @@ export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, on
             <div className="setting-rows">
               {visible.map((entry) => (
                 <div key={entry.id} className="setting-row">
-                  <span className="icon-tile">
-                    <PageGlyph icon={entry.icon} />
-                  </span>
-                  <div className="setting-row-text">
-                    <div className="setting-row-title trash-entry-title">
-                      {entry.title || t("untitledPage")}
-                    </div>
-                    <div className="settings-description">
-                      {format("trashedAt", { date: formatTrashDate(new Date(entry.deletedAt)) })}
-                      {entry.parentTitle !== null &&
-                        ` · ${format("trashedFrom", { parent: entry.parentTitle || t("untitledPage") })}`}
-                    </div>
-                  </div>
+                  <button
+                    type="button"
+                    className="trash-entry-open"
+                    onClick={() => onOpen(entry.id)}
+                    title={t("trashOpenPage")}
+                  >
+                    <span className="icon-tile">
+                      <PageGlyph icon={entry.icon} />
+                    </span>
+                    <span className="setting-row-text">
+                      <span className="setting-row-title trash-entry-title">
+                        {entry.title || t("untitledPage")}
+                      </span>
+                      <span className="settings-description">
+                        {format("trashedAt", { date: formatTrashDate(new Date(entry.deletedAt)) })}
+                        {entry.parentTitle !== null &&
+                          ` · ${format("trashedFrom", { parent: entry.parentTitle || t("untitledPage") })}`}
+                      </span>
+                    </span>
+                  </button>
                   <div className="setting-row-action trash-actions">
                     <button
                       type="button"

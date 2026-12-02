@@ -16,9 +16,9 @@ import {
   type PageSummary,
 } from "./api/pages";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
-import { formatRecentTime, formatShortDate } from "./dateFormats";
+import { formatRecentTime, formatShortDate, formatTrashDate } from "./dateFormats";
 import { importMarkdownFiles, importMarkdownFolder, type ImportResult } from "./api/imports";
-import { restorePage, trashPage } from "./api/trash";
+import { deleteFromTrash, restorePage, trashPage } from "./api/trash";
 import {
   createWorkspace,
   deleteWorkspace,
@@ -40,7 +40,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
@@ -79,6 +79,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  /** A page opened from the trash, shown read-only until restored or deleted. */
+  const [trashedPage, setTrashedPage] = useState<Page | null>(null);
   /** Page being moved with the "move to" picker. */
   const [moveTargetId, setMoveTargetId] = useState<number | null>(null);
   const theme = useTheme();
@@ -225,6 +227,7 @@ function App() {
   useEffect(() => {
     setOpenPage(null);
     if (selectedId === null) return;
+    setTrashedPage(null);
     let cancelled = false;
     (async () => {
       await autosaver.flush(selectedId);
@@ -316,6 +319,52 @@ function App() {
     [reloadPages, showError],
   );
 
+  /** Shows a page of the trash in the editor area, read-only. */
+  const handleOpenTrashedPage = useCallback(
+    async (id: number) => {
+      try {
+        const page = await getPage(id);
+        setSelectedId(null);
+        setTrashedPage(page);
+        setTrashOpen(false);
+      } catch (err) {
+        showError(err);
+      }
+    },
+    [showError],
+  );
+
+  /** Restores the page opened from the trash and opens it for editing. */
+  const handleRestoreTrashedPage = async (id: number) => {
+    try {
+      await restorePage(id);
+      reloadPages();
+      setTrashedPage(null);
+      setSelectedId(id);
+      setNotice({ kind: "info", text: t("pageRestored") });
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleDeleteTrashedPage = async (page: Page) => {
+    const confirmed = await confirm({
+      title: t("deleteForeverTitle"),
+      description: format("deleteForeverDescription", { title: page.title || t("untitledPage") }),
+      confirmLabel: t("delete"),
+      confirmIcon: <TrashIcon />,
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    try {
+      await deleteFromTrash(page.id);
+      setTrashedPage(null);
+      setNotice({ kind: "info", text: t("pageDeletedForever") });
+    } catch (err) {
+      showError(err);
+    }
+  };
+
   // A link to a trashed page offers to restore it.
   useEffect(() => setRestorePageHandler((id) => void handleRestorePage(id)), [handleRestorePage]);
 
@@ -401,6 +450,7 @@ function App() {
     if (id === workspaceId) return;
     await autosaver.flushAll();
     setSelectedId(null);
+    setTrashedPage(null);
     setPages([]);
     setWorkspaceId(id);
   };
@@ -670,7 +720,10 @@ function App() {
           onMove={handleMovePage}
           onMoveTo={setMoveTargetId}
           onSearch={() => setSearchOpen(true)}
-          onHome={() => setSelectedId(null)}
+          onHome={() => {
+            setSelectedId(null);
+            setTrashedPage(null);
+          }}
           onCollapse={() => setSidebarCollapsed(true)}
           header={
             <WorkspaceSwitcher
@@ -760,7 +813,57 @@ function App() {
             </div>
           </div>
         )}
-        {openPage ? (
+        {trashedPage ? (
+          <>
+            <div className="trash-banner" role="status">
+              <span className="trash-banner-icon">
+                <TrashIcon />
+              </span>
+              <div className="trash-banner-text">
+                <strong>{t("trashBannerTitle")}</strong>
+                <span>
+                  {format("trashBannerHint", {
+                    date: format("trashedAt", {
+                      date: formatTrashDate(new Date(trashedPage.deletedAt ?? Date.now())),
+                    }),
+                  })}
+                </span>
+              </div>
+              <div className="trash-banner-actions">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => void handleRestoreTrashedPage(trashedPage.id)}
+                >
+                  <RestoreIcon />
+                  {t("restore")}
+                </button>
+                <button
+                  type="button"
+                  className="button danger"
+                  onClick={() => void handleDeleteTrashedPage(trashedPage)}
+                >
+                  <TrashIcon />
+                  {t("deleteForever")}
+                </button>
+              </div>
+            </div>
+            <PageEditor
+              key={`trash:${trashedPage.id}:${language}`}
+              page={trashedPage}
+              title={trashedPage.title}
+              onTitleChange={() => {}}
+              icon={trashedPage.icon}
+              onIconChange={() => {}}
+              theme={theme.resolved}
+              historySlot={null}
+              onCreateSubpage={async () => null}
+              onOpenPage={setSelectedId}
+              onCoverChange={() => {}}
+              readOnly
+            />
+          </>
+        ) : openPage ? (
           <PageEditor
             // A new revision (an external edit) remounts the editor with the new content.
             key={`${openPage.id}:${editorRevision}`}
@@ -837,6 +940,7 @@ function App() {
           workspaceId={workspaceId}
           workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
           onRestore={handleRestorePage}
+          onOpen={(id) => void handleOpenTrashedPage(id)}
           onError={showError}
           onClose={closeTrash}
         />

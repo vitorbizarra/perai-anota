@@ -2847,6 +2847,73 @@ kbd {
   text-overflow: ellipsis;
 }
 
+/* The icon and text of a trash entry open the page to read it. */
+.trash-entry-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trash-entry-open .setting-row-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.trash-entry-open:hover .trash-entry-title {
+  text-decoration: underline;
+}
+
+/* Over a page opened from the trash: what it is and what can be done. */
+.trash-banner {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg));
+}
+
+.trash-banner-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--danger);
+}
+
+.trash-banner-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.trash-banner-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.trash-banner-text span {
+  color: var(--text-muted);
+}
+
+.trash-banner-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
 .trash-actions {
   display: flex;
   align-items: center;
