@@ -272,6 +272,24 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
      * its start when clicking left of it and at its end otherwise.
      */
     const placeCursorNear = (x: number, y: number) => {
+      // Below the last block, as in Notion: write on a new empty line there,
+      // reusing the last block when it already is one.
+      const last = editor.document[editor.document.length - 1];
+      const lastElement = last && blockElement(root, last.id);
+      if (last && lastElement) {
+        const rect = contentRect(container, lastElement);
+        if (y > rect.top + rect.height) {
+          const isEmptyLine =
+            last.type === "paragraph" &&
+            last.children.length === 0 &&
+            Array.isArray(last.content) &&
+            last.content.length === 0;
+          const target = isEmptyLine ? last : editor.insertBlocks([{ type: "paragraph" }], last, "after")[0];
+          editor.setTextCursorPosition(target.id, "start");
+          editor.focus();
+          return;
+        }
+      }
       let nearest: { id: string; distance: number; before: boolean } | null = null;
       for (const block of editor.document) {
         const element = blockElement(root, block.id);
