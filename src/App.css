@@ -2896,6 +2896,78 @@ kbd {
   margin-top: 28px;
 }
 
+/* --- Text and layout (see appearance.ts) ------------------------------------
+   Page font and text size apply to the page title and its blocks; code keeps
+   its monospace font. The compact density tightens blocks, the page header and
+   the sidebar rows. */
+
+:root {
+  --page-text-size: 16px;
+  --page-title-size: 40px;
+}
+
+:root[data-page-font="serif"] {
+  --page-font: Georgia, Cambria, "Times New Roman", ui-serif, serif;
+}
+
+:root[data-page-font="mono"] {
+  --page-font: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+}
+
+:root[data-text-size="small"] {
+  --page-text-size: 14px;
+  --page-title-size: 34px;
+}
+
+:root[data-text-size="large"] {
+  --page-text-size: 18px;
+  --page-title-size: 46px;
+}
+
+:root:is([data-page-font="serif"], [data-page-font="mono"]) .page-editor :is(.page-title, .bn-default-styles) {
+  font-family: var(--page-font);
+}
+
+.page-editor .bn-editor.bn-default-styles {
+  font-size: var(--page-text-size);
+}
+
+.page-editor .page-title {
+  font-size: var(--page-title-size);
+}
+
+:root[data-density="compact"] .page-editor {
+  padding-top: 32px;
+}
+
+:root[data-density="compact"] .page-editor .page-title {
+  margin-bottom: 8px;
+}
+
+:root[data-density="compact"] .page-editor .page-icon {
+  font-size: 48px;
+}
+
+:root[data-density="compact"] .page-editor .bn-block-outer {
+  line-height: 1.4;
+}
+
+:root[data-density="compact"] .page-editor .bn-block-content {
+  padding-block: 1px;
+}
+
+:root[data-density="compact"] .tree-row {
+  height: 26px;
+}
+
+:root[data-density="compact"] .sidebar-home {
+  height: 26px;
+}
+
+:root[data-density="compact"] .sidebar-actions button {
+  padding-block: 3px;
+}
+
 /* --- Printing (export as PDF) -------------------------------------------- */
 /* Only the open page is printed, always in light colors. */
 

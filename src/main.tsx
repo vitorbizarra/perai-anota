@@ -5,10 +5,13 @@ import App from "./App";
 import { ConfirmProvider } from "./ui/confirm";
 import { getLanguage, t } from "./i18n";
 import { setupPrinting } from "./print";
+import { applyAppearance } from "./appearance";
 import { applyTheme, loadThemePreference } from "./theme";
 
-// Apply the saved theme before the first render to avoid a flash of the wrong one.
+// Apply the saved theme and text settings before the first render to avoid a
+// flash of the wrong ones.
 applyTheme(loadThemePreference());
+applyAppearance();
 setupPrinting();
 
 document.documentElement.lang = getLanguage();
