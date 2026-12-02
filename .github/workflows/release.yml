@@ -17,7 +17,53 @@ on:
       - 'v*'
 
 jobs:
+  # One draft release for all the builds below, which upload to it by id.
+  # Left to themselves, the parallel builds each look for a draft by tag and
+  # may not see each other's, ending up with several partial releases.
+  create-release:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check that the tag matches the app version
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match app version v$version"
+            exit 1
+          fi
+
+      - name: Create the draft release, or reuse the one from an earlier run
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          file=".github/release-notes/$GITHUB_REF_NAME.md"
+          if [ ! -s "$file" ]; then
+            echo "::error::Missing release notes: $file"
+            exit 1
+          fi
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\" and .draft) | .id" | head -n 1)
+          if [ -z "$id" ]; then
+            id=$(gh api "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$GITHUB_REF_NAME" \
+              -f name="Peraí, Anota! $GITHUB_REF_NAME" \
+              -F body=@"$file" \
+              -F draft=true \
+              --jq .id)
+            echo "Created draft release $id"
+          else
+            echo "Reusing draft release $id"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   publish-tauri:
+    needs: create-release
     permissions:
       contents: write
     strategy:
@@ -37,24 +83,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check that the tag matches the app version
-        shell: bash
-        run: |
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match app version v$version"
-            exit 1
-          fi
-
+      # Also the notes in latest.json, which the app shows before updating.
       - name: Read the release notes
         id: notes
         shell: bash
         run: |
           file=".github/release-notes/$GITHUB_REF_NAME.md"
-          if [ ! -s "$file" ]; then
-            echo "::error::Missing release notes: $file"
-            exit 1
-          fi
           {
             echo 'body<<RELEASE_NOTES_EOF'
             cat "$file"
@@ -90,11 +124,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Peraí, Anota! ${{ github.ref_name }}'
+          releaseId: ${{ needs.create-release.outputs.id }}
           releaseBody: ${{ steps.notes.outputs.body }}
-          releaseDraft: true
-          prerelease: false
           args: ${{ matrix.args }}
           # The app updates with the same kind of package it was installed from
           # (NSIS, MSI, .deb, .rpm, AppImage); the plain "windows-x86_64" entry,
