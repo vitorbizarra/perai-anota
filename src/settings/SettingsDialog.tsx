@@ -4,7 +4,6 @@ import { appInfo, type AppInfo } from "../api/app";
 import {
   format,
   LANGUAGES,
-  locale,
   setLanguage,
   systemLanguage,
   t,
@@ -15,6 +14,7 @@ import {
 } from "../i18n";
 import {
   CheckIcon,
+  ChevronIcon,
   ClockIcon,
   CloseIcon,
   DatabaseIcon,
@@ -23,6 +23,7 @@ import {
   EyeOffIcon,
   FileTextIcon,
   GlobeIcon,
+  HomeIcon,
   InfoIcon,
   LockIcon,
   MonitorIcon,
@@ -34,6 +35,19 @@ import {
   SunIcon,
   TrashIcon,
 } from "../sidebar/icons";
+import {
+  formatRecentTime,
+  formatTemplateDate,
+  formatTime,
+  formatTrashDate,
+  HOUR_CYCLES,
+  RECENT_TIME_FORMATS,
+  setDateFormat,
+  TEMPLATE_DATE_FORMATS,
+  TRASH_DATE_FORMATS,
+  useDateFormats,
+  type DateFormats,
+} from "../dateFormats";
 import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import { resolveTheme, type ThemePreference } from "../theme";
 import { setHomeSectionHidden, useHomeSectionHidden, type HomeSection } from "../homePreferences";
@@ -207,26 +221,6 @@ function LanguageRow(props: {
 
 function LanguageGroup() {
   const preference = useLanguagePreference();
-  // Re-render the samples below when the language changes.
-  useLanguage();
-  const now = new Date();
-  const formats: { icon: ReactNode; label: MessageKey; sample: string }[] = [
-    {
-      icon: <FileTextIcon />,
-      label: "formatTemplateDate",
-      sample: now.toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" }),
-    },
-    {
-      icon: <TrashIcon />,
-      label: "formatTrashDate",
-      sample: new Intl.DateTimeFormat(locale(), { dateStyle: "short", timeStyle: "short" }).format(now),
-    },
-    {
-      icon: <ClockIcon />,
-      label: "formatRecentTime",
-      sample: new Intl.RelativeTimeFormat(locale(), { numeric: "auto" }).format(-5, "minute"),
-    },
-  ];
   return (
     <>
       <section className="settings-group">
@@ -255,19 +249,7 @@ function LanguageGroup() {
         </div>
       </section>
 
-      <section className="settings-group">
-        <h3>{t("formatsTitle")}</h3>
-        <p className="settings-description">{t("formatsDescription")}</p>
-        <div className="setting-rows">
-          {formats.map((item) => (
-            <div key={item.label} className="setting-row">
-              <span className="icon-tile">{item.icon}</span>
-              <div className="setting-row-text setting-row-title">{t(item.label)}</div>
-              <div className="format-sample">{item.sample}</div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <DateFormatsGroup />
 
       <section className="settings-group">
         <h3>{t("moreLanguagesTitle")}</h3>
@@ -277,6 +259,127 @@ function LanguageGroup() {
         </div>
       </section>
     </>
+  );
+}
+
+/** A choice among formats, each shown by how it writes a sample date. */
+function FormatSelect<V extends string>(props: {
+  label: string;
+  value: V;
+  options: readonly V[];
+  /** Marked "(default)"; leave out when the labels already say it. */
+  defaultValue?: V;
+  sample: (value: V) => string;
+  onChange: (value: V) => void;
+}) {
+  return (
+    <span className="select">
+      <select
+        aria-label={props.label}
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value as V)}
+      >
+        {props.options.map((option) => (
+          <option key={option} value={option}>
+            {option === props.defaultValue
+              ? format("formatDefaultOption", { sample: props.sample(option) })
+              : props.sample(option)}
+          </option>
+        ))}
+      </select>
+      <ChevronIcon expanded />
+    </span>
+  );
+}
+
+const HOUR_CYCLE_LABELS: Record<DateFormats["hourCycle"], MessageKey> = {
+  auto: "hourCycleAuto",
+  h23: "hourCycle24",
+  h12: "hourCycle12",
+};
+
+/** How each place in the app writes dates, and 24 or 12 hours for every time. */
+function DateFormatsGroup() {
+  // Re-render the samples when the language changes too.
+  useLanguage();
+  const formats = useDateFormats();
+  // An afternoon time, so the 24 and 12 hour samples differ.
+  const sample = new Date();
+  sample.setHours(14, 30, 0, 0);
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+  const rows: { icon: ReactNode; label: MessageKey; select: ReactNode }[] = [
+    {
+      icon: <FileTextIcon />,
+      label: "formatTemplateDate",
+      select: (
+        <FormatSelect
+          label={t("formatTemplateDate")}
+          value={formats.template}
+          options={TEMPLATE_DATE_FORMATS}
+          defaultValue="long"
+          sample={(template) => formatTemplateDate(sample, { template })}
+          onChange={(value) => setDateFormat("template", value)}
+        />
+      ),
+    },
+    {
+      icon: <TrashIcon />,
+      label: "formatTrashDate",
+      select: (
+        <FormatSelect
+          label={t("formatTrashDate")}
+          value={formats.trash}
+          options={TRASH_DATE_FORMATS}
+          defaultValue="short"
+          sample={(trash) => formatTrashDate(sample, { trash })}
+          onChange={(value) => setDateFormat("trash", value)}
+        />
+      ),
+    },
+    {
+      icon: <HomeIcon />,
+      label: "formatRecentTime",
+      select: (
+        <FormatSelect
+          label={t("formatRecentTime")}
+          value={formats.recent}
+          options={RECENT_TIME_FORMATS}
+          defaultValue="relative"
+          sample={(recent) => formatRecentTime(recent === "relative" ? fiveMinutesAgo : sample, { recent })}
+          onChange={(value) => setDateFormat("recent", value)}
+        />
+      ),
+    },
+    {
+      icon: <ClockIcon />,
+      label: "formatHourCycle",
+      select: (
+        <FormatSelect
+          label={t("formatHourCycle")}
+          value={formats.hourCycle}
+          options={HOUR_CYCLES}
+          sample={(hourCycle) =>
+            format(HOUR_CYCLE_LABELS[hourCycle], { time: formatTime(sample, { hourCycle }) })
+          }
+          onChange={(value) => setDateFormat("hourCycle", value)}
+        />
+      ),
+    },
+  ];
+  return (
+    <section className="settings-group">
+      <h3>{t("formatsTitle")}</h3>
+      <p className="settings-description">{t("formatsDescription")}</p>
+      <div className="setting-rows">
+        {rows.map((row) => (
+          <div key={row.label} className="setting-row">
+            <span className="icon-tile">{row.icon}</span>
+            <div className="setting-row-text setting-row-title">{t(row.label)}</div>
+            <div className="setting-row-action">{row.select}</div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

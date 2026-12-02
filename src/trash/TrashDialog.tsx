@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { deleteFromTrash, emptyTrash, listTrash, type TrashedPage } from "../api/trash";
+import { formatTrashDate, useDateFormats } from "../dateFormats";
 import { format, locale, t } from "../i18n";
 import { CloseIcon, RestoreIcon, SearchIcon, TrashIcon } from "../sidebar/icons";
 import { PageGlyph } from "../sidebar/PageGlyph";
 import { useConfirm } from "../ui/confirm";
-
-function formatDate(timestamp: number): string {
-  return new Intl.DateTimeFormat(locale(), { dateStyle: "short", timeStyle: "short" }).format(
-    timestamp,
-  );
-}
 
 interface TrashDialogProps {
   workspaceId: number;
@@ -23,6 +18,8 @@ interface TrashDialogProps {
 
 export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, onClose }: TrashDialogProps) {
   const confirm = useConfirm();
+  // Re-render the dates below when their format changes.
+  useDateFormats();
   const [entries, setEntries] = useState<TrashedPage[] | null>(null);
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
@@ -158,7 +155,7 @@ export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, on
                       {entry.title || t("untitledPage")}
                     </div>
                     <div className="settings-description">
-                      {format("trashedAt", { date: formatDate(entry.deletedAt) })}
+                      {format("trashedAt", { date: formatTrashDate(new Date(entry.deletedAt)) })}
                       {entry.parentTitle !== null &&
                         ` · ${format("trashedFrom", { parent: entry.parentTitle || t("untitledPage") })}`}
                     </div>

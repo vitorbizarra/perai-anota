@@ -1,5 +1,6 @@
 import type { PageSummary } from "../api/pages";
-import { format, locale, t, type MessageKey } from "../i18n";
+import { formatRecentTime, useDateFormats } from "../dateFormats";
+import { format, t, type MessageKey } from "../i18n";
 import { setHomeSectionHidden, useHomeSectionHidden, type HomeSection } from "../homePreferences";
 import { ClockIcon, EyeOffIcon, PlusIcon, SearchIcon } from "../sidebar/icons";
 import { PageGlyph } from "../sidebar/PageGlyph";
@@ -49,21 +50,6 @@ function greetingKey(): MessageKey {
   return "greetingEvening";
 }
 
-/** "5 minutes ago", "yesterday"... in the UI language. */
-function timeAgo(at: number): string {
-  const seconds = Math.round((at - Date.now()) / 1000);
-  const units: [Intl.RelativeTimeFormatUnit, number][] = [
-    ["day", 86400],
-    ["hour", 3600],
-    ["minute", 60],
-  ];
-  const formatter = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size) return formatter.format(Math.round(seconds / size), unit);
-  }
-  return t("justNow");
-}
-
 /** Shown in the editor area when no page is open: the start screen. */
 export function EmptyState(props: EmptyStateProps) {
   const { workspaceName, searchShortcut, recent, onCreatePage, onSearch, onOpenPage, onUseTemplate } =
@@ -71,6 +57,8 @@ export function EmptyState(props: EmptyStateProps) {
   const { onSectionHidden } = props;
   const recentHidden = useHomeSectionHidden("recent");
   const templatesHidden = useHomeSectionHidden("templates");
+  // Re-render the times below when their format changes.
+  useDateFormats();
   return (
     <div className="empty-state">
       <div className="home">
@@ -108,7 +96,7 @@ export function EmptyState(props: EmptyStateProps) {
                   >
                     <PageGlyph icon={page.icon} />
                     <span className="recent-title">{page.title || t("untitledPage")}</span>
-                    <span className="settings-description">{timeAgo(at)}</span>
+                    <span className="settings-description">{formatRecentTime(new Date(at))}</span>
                   </button>
                 ))}
               </div>

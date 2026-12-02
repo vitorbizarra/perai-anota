@@ -40,9 +40,15 @@ export const ptBR = {
   languageSystem: "Seguir o sistema",
   languageSystemDescription: "Agora: {language}",
   formatsTitle: "Datas e horários",
-  formatsDescription: "Como as datas aparecem no idioma escolhido.",
-  formatTemplateDate: "Data nos modelos de página",
-  formatTrashDate: "Data e hora na lixeira",
+  formatsDescription:
+    "Escolha como cada data aparece. Nomes dos meses e ordem dos números seguem o idioma do app.",
+  formatHourCycle: "Formato da hora",
+  hourCycleAuto: "Do idioma ({time})",
+  hourCycle24: "24 horas ({time})",
+  hourCycle12: "12 horas ({time})",
+  formatDefaultOption: "{sample} (padrão)",
+  formatTemplateDate: "Modelos de página",
+  formatTrashDate: "Lixeira",
   formatRecentTime: "Páginas recentes",
   moreLanguagesTitle: "Outros idiomas",
   moreLanguagesDescription:

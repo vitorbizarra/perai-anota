@@ -41,9 +41,15 @@ export const en: Record<MessageKey, string> = {
   languageSystem: "Follow the system",
   languageSystemDescription: "Currently: {language}",
   formatsTitle: "Dates and times",
-  formatsDescription: "How dates look in the chosen language.",
-  formatTemplateDate: "Date in page templates",
-  formatTrashDate: "Date and time in the trash",
+  formatsDescription:
+    "Choose how each date looks. Month names and the order of numbers follow the app language.",
+  formatHourCycle: "Time format",
+  hourCycleAuto: "From the language ({time})",
+  hourCycle24: "24-hour ({time})",
+  hourCycle12: "12-hour ({time})",
+  formatDefaultOption: "{sample} (default)",
+  formatTemplateDate: "Page templates",
+  formatTrashDate: "Trash",
   formatRecentTime: "Recent pages",
   moreLanguagesTitle: "Other languages",
   moreLanguagesDescription:

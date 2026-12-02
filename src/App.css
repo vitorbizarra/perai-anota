@@ -2800,12 +2800,49 @@ kbd {
   letter-spacing: 0.04em;
 }
 
-/* A date or time as the chosen language writes it, at the right of a row. */
-.format-sample {
-  flex: none;
-  color: var(--text-muted);
+/* A native select that looks like a .button, with a chevron at its right. */
+.select {
+  position: relative;
+  display: inline-flex;
+}
+
+.select select {
+  box-sizing: border-box;
+  height: 32px;
+  min-width: 136px;
+  max-width: 260px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
   font-size: 13px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  appearance: none;
+}
+
+.select select:hover {
+  background: var(--bg-hover);
+}
+
+.select select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.select svg {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+  transform: translateY(-50%) rotate(90deg) !important;
+  pointer-events: none;
 }
 
 .choice-check {

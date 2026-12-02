@@ -1,6 +1,7 @@
 import type { PartialBlock } from "@blocknote/core";
 
-import { getLanguage, locale, type MessageKey } from "../i18n";
+import { formatTemplateDate } from "../dateFormats";
+import { getLanguage, type MessageKey } from "../i18n";
 
 /** A page to start from: its icon, title and content, in the UI language. */
 export interface PageTemplate {
@@ -34,7 +35,7 @@ const table = (rows: string[][]): PartialBlock => ({
 });
 
 function today(): string {
-  return new Date().toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
+  return formatTemplateDate(new Date());
 }
 
 /** Picks the Portuguese or English version of a template's text. */
