@@ -11,6 +11,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::db::backup;
+use crate::db::events::{self, Event, EventFields};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
@@ -75,6 +76,39 @@ pub async fn delete_workspace(
     workspaces::delete_workspace(&mut conn, id).map_err(to_message)?;
     clean_up_media(&conn, &media);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn list_events(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    from: String,
+    to: String,
+) -> Result<Vec<Event>, String> {
+    events::list_events(&*db.lock()?, workspace_id, &from, &to).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn create_event(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    fields: EventFields,
+) -> Result<Event, String> {
+    events::create_event(&*db.lock()?, workspace_id, &fields).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn update_event(
+    db: State<'_, Db>,
+    id: i64,
+    fields: EventFields,
+) -> Result<Event, String> {
+    events::update_event(&*db.lock()?, id, &fields).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn delete_event(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    events::delete_event(&*db.lock()?, id).map_err(to_message)
 }
 
 #[tauri::command]
