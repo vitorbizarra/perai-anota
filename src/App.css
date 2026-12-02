@@ -11,9 +11,10 @@
   --border: #e5e5e3;
   --danger-bg: #fdecea;
   --danger-text: #8a1c12;
-  --accent: #2f80ed;
-  --accent-soft: rgba(47, 128, 237, 0.16);
-  --accent-contrast: #ffffff;
+  /* Pear green, after the app icon. Text on it is dark green: white would not read. */
+  --accent: #7aab55;
+  --accent-soft: rgba(122, 171, 85, 0.2);
+  --accent-contrast: #1b2a10;
   --danger: #d93025;
   --danger-soft: rgba(217, 48, 37, 0.1);
 
@@ -38,8 +39,9 @@
   --border: #333333;
   --danger-bg: #4a1d19;
   --danger-text: #ffc9c2;
-  --accent: #5a9cf2;
-  --accent-soft: rgba(90, 156, 242, 0.22);
+  --accent: #a3d17f;
+  --accent-soft: rgba(163, 209, 127, 0.2);
+  --accent-contrast: #1b2a10;
   --danger: #ff7b72;
   --danger-soft: rgba(255, 123, 114, 0.14);
   --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45);
