@@ -49,7 +49,12 @@ single SQLite file that you can back up or move whenever you want.
 - **A quick tour** of the app on first launch, which you can take again from Settings → About.
 
 <p align="center">
-  <img src="docs/screenshots/theme-settings.png" alt="Appearance settings, with the light, dark and system themes and the palettes" width="720">
+  <img src="docs/screenshots/theme-settings.png" alt="Theme settings, with the light, dark and system modes and the palettes" width="440">
+  <img src="docs/screenshots/text-settings.png" alt="Text settings, with a preview, the page font and the text size" width="440">
+</p>
+<p align="center">
+  <img src="docs/screenshots/language-settings.png" alt="Language settings, with the app language and the format of each date" width="440">
+  <img src="docs/screenshots/trashed-page.png" alt="A page opened from the trash, read-only, with Restore and Delete forever" width="440">
 </p>
 
 ### Download
@@ -176,7 +181,12 @@ arquivo SQLite, que você pode copiar ou mover quando quiser.
   Configurações → Sobre.
 
 <p align="center">
-  <img src="docs/screenshots/theme-settings.png" alt="Configurações de aparência, com os temas claro, escuro e do sistema e as paletas" width="720">
+  <img src="docs/screenshots/theme-settings.png" alt="Configurações de tema, com os modos claro, escuro e do sistema e as paletas" width="440">
+  <img src="docs/screenshots/text-settings.png" alt="Configurações de texto, com prévia, a fonte das páginas e o tamanho do texto" width="440">
+</p>
+<p align="center">
+  <img src="docs/screenshots/language-settings.png" alt="Configurações de idioma, com o idioma do app e o formato de cada data" width="440">
+  <img src="docs/screenshots/trashed-page.png" alt="Uma página aberta da lixeira, somente leitura, com Restaurar e Excluir permanentemente" width="440">
 </p>
 
 ### Download
