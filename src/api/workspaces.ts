@@ -9,6 +9,8 @@ export interface Workspace {
   icon: string | null;
   /** Background color of the initials (a `WORKSPACE_COLORS` key); null uses the default. */
   color: string | null;
+  /** Listed first in the workspace menu. */
+  favorite: boolean;
 }
 
 /**
@@ -49,6 +51,10 @@ export function updateWorkspace(
   fields: Pick<Workspace, "name" | "icon" | "color">,
 ): Promise<void> {
   return invoke("update_workspace", { id, ...fields });
+}
+
+export function setWorkspaceFavorite(id: number, favorite: boolean): Promise<void> {
+  return invoke("set_workspace_favorite", { id, favorite });
 }
 
 export function deleteWorkspace(id: number): Promise<void> {

@@ -189,6 +189,36 @@ export function CloseIcon() {
   );
 }
 
+/** A capital T: text and fonts. */
+export function TextIcon() {
+  return (
+    <svg {...common}>
+      <path d="M3.5 4V2.8h9V4M8 2.8v10.4M6 13.2h4" />
+    </svg>
+  );
+}
+
+/** Lines of text, closer together when compact. */
+export function DensityIcon({ compact = false }: { compact?: boolean }) {
+  const ys = compact ? [3.5, 6.5, 9.5, 12.5] : [4, 8, 12];
+  return (
+    <svg {...common}>
+      {ys.map((y) => (
+        <path key={y} d={`M3 ${y}h10`} />
+      ))}
+    </svg>
+  );
+}
+
+/** A star, filled for favorites. */
+export function StarIcon({ filled = false }: { filled?: boolean }) {
+  return (
+    <svg {...common} fill={filled ? "currentColor" : "none"}>
+      <path d="M8 1.9l1.85 3.75 4.15.6-3 2.92.71 4.13L8 11.35 4.29 13.3 5 9.17 2 6.25l4.15-.6z" />
+    </svg>
+  );
+}
+
 export function CheckIcon() {
   return (
     <svg {...common} strokeWidth={2}>
@@ -291,6 +321,155 @@ export function RedoIcon() {
     <svg {...common}>
       <path d="M10.5 3.5l3 3-3 3" />
       <path d="M13.5 6.5h-7a3.5 3.5 0 000 7H9" />
+    </svg>
+  );
+}
+
+export function EyeIcon() {
+  return (
+    <svg {...common}>
+      <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" />
+      <circle cx="8" cy="8" r="2" />
+    </svg>
+  );
+}
+
+export function EyeOffIcon() {
+  return (
+    <svg {...common}>
+      <path d="M6.6 3.7A6.6 6.6 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11.6 11.6 0 0 1-1.7 2.2M10.1 11.9A6.3 6.3 0 0 1 8 12.5C4 12.5 1.5 8 1.5 8a11.4 11.4 0 0 1 2.6-3" />
+      <path d="M6.6 6.6a2 2 0 0 0 2.8 2.8M2 2l12 12" />
+    </svg>
+  );
+}
+
+export function SmileIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="8" cy="8" r="6.2" />
+      <path d="M5.5 9.5a3 3 0 0 0 5 0M6 6.3h.01M10 6.3h.01" />
+    </svg>
+  );
+}
+
+/** A letter, for "use initials". */
+export function InitialsIcon() {
+  return (
+    <svg {...common}>
+      <path d="M3.5 13 8 3l4.5 10M5.2 9.5h5.6" />
+    </svg>
+  );
+}
+
+export function ShuffleIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2 4.5h2.5c3 0 4 7 7 7H14M2 11.5h2.5c1.2 0 2-1 2.7-2.3M9 6.8c.7-1.3 1.5-2.3 2.5-2.3H14" />
+      <path d="M12 2.5l2 2-2 2M12 9.5l2 2-2 2" />
+    </svg>
+  );
+}
+
+export function FolderIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2 4.3A1.3 1.3 0 0 1 3.3 3h2.9l1.5 1.6h5A1.3 1.3 0 0 1 14 5.9v6.8a1.3 1.3 0 0 1-1.3 1.3H3.3A1.3 1.3 0 0 1 2 12.7z" />
+    </svg>
+  );
+}
+
+export function UploadIcon() {
+  return (
+    <svg {...common}>
+      <path d="M8 10.5V2.5M5 5.5l3-3 3 3" />
+      <path d="M2.5 10.5v2a1.3 1.3 0 0 0 1.3 1.3h8.4a1.3 1.3 0 0 0 1.3-1.3v-2" />
+    </svg>
+  );
+}
+
+/** A folded map: the app tour. */
+export function MapIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2 4l4-1.5 4 1.5 4-1.5v9.5L10 13.5 6 12 2 13.5z" />
+      <path d="M6 2.5V12M10 4v9.5" />
+    </svg>
+  );
+}
+
+export function ArrowLeftIcon() {
+  return (
+    <svg {...common}>
+      <path d="M13.5 8h-11M6.5 4l-4 4 4 4" />
+    </svg>
+  );
+}
+
+export function ArrowRightIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 8h11M9.5 4l4 4-4 4" />
+    </svg>
+  );
+}
+
+/** Four arrows, for moving something around (e.g. repositioning a cover). */
+export function ArrowsMoveIcon() {
+  return (
+    <svg {...common}>
+      <path d="M8 1.8v12.4M1.8 8h12.4" />
+      <path d="M6 3.8l2-2 2 2M6 12.2l2 2 2-2M3.8 6l-2 2 2 2M12.2 6l2 2-2 2" />
+    </svg>
+  );
+}
+
+/** Two arrows in a loop, for turning something into something else. */
+export function ConvertIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 6.5a5 5 0 0 1 9-2.3M13.5 9.5a5 5 0 0 1-9 2.3" />
+      <path d="M11.8 1.8v2.6H9.2M4.2 14.2v-2.6h2.6" />
+    </svg>
+  );
+}
+
+export function DuplicateIcon() {
+  return (
+    <svg {...common}>
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+      <path d="M10.5 5.5V3.8a1.3 1.3 0 0 0-1.3-1.3H3.8a1.3 1.3 0 0 0-1.3 1.3v5.4a1.3 1.3 0 0 0 1.3 1.3h1.7M9.5 7.7v3.6M7.7 9.5h3.6" />
+    </svg>
+  );
+}
+
+export function ScissorsIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="4" cy="4.5" r="2" />
+      <circle cx="4" cy="11.5" r="2" />
+      <path d="M5.7 5.6 13.5 12M5.7 10.4 13.5 4" />
+    </svg>
+  );
+}
+
+/** A clipboard with an arrow pointing up: paste above. */
+export function PasteAboveIcon() {
+  return (
+    <svg {...common}>
+      <path d="M5.5 3H4.3A1.3 1.3 0 0 0 3 4.3v8.4A1.3 1.3 0 0 0 4.3 14h7.4a1.3 1.3 0 0 0 1.3-1.3V4.3A1.3 1.3 0 0 0 11.7 3h-1.2" />
+      <rect x="5.5" y="1.8" width="5" height="2.4" rx="0.8" />
+      <path d="M8 11.5V7M6.2 8.8 8 7l1.8 1.8" />
+    </svg>
+  );
+}
+
+/** A clipboard with an arrow pointing down: paste below. */
+export function PasteBelowIcon() {
+  return (
+    <svg {...common}>
+      <path d="M5.5 3H4.3A1.3 1.3 0 0 0 3 4.3v8.4A1.3 1.3 0 0 0 4.3 14h7.4a1.3 1.3 0 0 0 1.3-1.3V4.3A1.3 1.3 0 0 0 11.7 3h-1.2" />
+      <rect x="5.5" y="1.8" width="5" height="2.4" rx="0.8" />
+      <path d="M8 6.5V11M6.2 9.2 8 11l1.8-1.8" />
     </svg>
   );
 }

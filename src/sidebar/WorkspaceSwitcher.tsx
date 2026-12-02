@@ -5,7 +5,17 @@ import { EmojiPicker } from "../editor/EmojiPicker";
 import { t } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { IconContent } from "../ui/IconContent";
-import { CheckIcon, ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
+import {
+  CheckIcon,
+  ChevronIcon,
+  CloseIcon,
+  InitialsIcon,
+  PencilIcon,
+  PlusIcon,
+  SmileIcon,
+  StarIcon,
+  TrashIcon,
+} from "./icons";
 
 export function workspaceLabel(workspace: Pick<Workspace, "name"> | undefined): string {
   return workspace?.name || t("defaultWorkspaceName");
@@ -63,16 +73,19 @@ interface WorkspaceSwitcherProps {
   onCreate: (fields: WorkspaceFields) => void;
   onUpdate: (id: number, fields: WorkspaceFields) => void;
   onDelete: (id: number) => void;
+  onToggleFavorite: (id: number, favorite: boolean) => void;
 }
 
 type Editing = { kind: "create" } | { kind: "edit"; workspace: Workspace };
 
 export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
-  const { workspaces, currentId, onSwitch, onCreate, onUpdate, onDelete } = props;
+  const { workspaces, currentId, onSwitch, onCreate, onUpdate, onDelete, onToggleFavorite } = props;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const current = workspaces.find((w) => w.id === currentId);
+  const favorites = workspaces.filter((w) => w.favorite);
+  const others = workspaces.filter((w) => !w.favorite);
 
   useEffect(() => {
     if (!open) return;
@@ -96,7 +109,7 @@ export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
   };
 
   return (
-    <div className="workspace-switcher" ref={rootRef}>
+    <div className="workspace-switcher" ref={rootRef} data-tour="workspaces">
       <button
         type="button"
         className="workspace-button"
@@ -114,29 +127,45 @@ export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
 
       {open && (
         <div className="menu workspace-menu" role="menu">
-          <div className="menu-label">{t("workspaces")}</div>
           <ul>
-            {workspaces.map((workspace) => (
-              <li key={workspace.id} role="none">
-                <button
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={workspace.id === currentId}
-                  onClick={() => {
-                    setOpen(false);
-                    onSwitch(workspace.id);
-                  }}
-                >
-                  <WorkspaceAvatar workspace={workspace} />
-                  <span className="menu-item-text">{workspaceLabel(workspace)}</span>
-                  {workspace.id === currentId && (
-                    <span className="menu-item-check">
-                      <CheckIcon />
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
+            {favorites.length > 0 && (
+              <>
+                <li role="presentation" className="menu-label">
+                  {t("favoriteWorkspaces")}
+                </li>
+                {favorites.map((workspace) => (
+                  <WorkspaceItem
+                    key={workspace.id}
+                    workspace={workspace}
+                    current={workspace.id === currentId}
+                    onSwitch={() => {
+                      setOpen(false);
+                      onSwitch(workspace.id);
+                    }}
+                    onToggleFavorite={() => onToggleFavorite(workspace.id, false)}
+                  />
+                ))}
+              </>
+            )}
+            {others.length > 0 && (
+              <>
+                <li role="presentation" className="menu-label">
+                  {t("workspaces")}
+                </li>
+                {others.map((workspace) => (
+                  <WorkspaceItem
+                    key={workspace.id}
+                    workspace={workspace}
+                    current={workspace.id === currentId}
+                    onSwitch={() => {
+                      setOpen(false);
+                      onSwitch(workspace.id);
+                    }}
+                    onToggleFavorite={() => onToggleFavorite(workspace.id, true)}
+                  />
+                ))}
+              </>
+            )}
             <li role="separator" className="menu-separator" />
             <li role="none">
               <button type="button" role="menuitem" onClick={() => startEditing({ kind: "create" })}>
@@ -192,6 +221,43 @@ export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * A workspace in the menu: switches to it, with a star at the right that adds
+ * it to or removes it from the favorites without closing the menu.
+ */
+function WorkspaceItem(props: {
+  workspace: Workspace;
+  current: boolean;
+  onSwitch: () => void;
+  onToggleFavorite: () => void;
+}) {
+  const { workspace, current } = props;
+  const label = t(workspace.favorite ? "removeWorkspaceFavorite" : "addWorkspaceFavorite");
+  return (
+    <li role="none" className="workspace-menu-item">
+      <button type="button" role="menuitemradio" aria-checked={current} onClick={props.onSwitch}>
+        <WorkspaceAvatar workspace={workspace} />
+        <span className="menu-item-text">{workspaceLabel(workspace)}</span>
+        {current && (
+          <span className="menu-item-check">
+            <CheckIcon />
+          </span>
+        )}
+      </button>
+      <button
+        type="button"
+        className={workspace.favorite ? "workspace-favorite active" : "workspace-favorite"}
+        aria-pressed={workspace.favorite}
+        aria-label={`${label}: ${workspaceLabel(workspace)}`}
+        title={label}
+        onClick={props.onToggleFavorite}
+      >
+        <StarIcon filled={workspace.favorite} />
+      </button>
+    </li>
   );
 }
 
@@ -255,10 +321,12 @@ function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialo
             </button>
             <div className="workspace-appearance-actions">
               <button type="button" className="button" onClick={() => setPickerOpen(true)}>
+                <SmileIcon />
                 {icon ? t("changeIcon") : t("chooseIcon")}
               </button>
               {icon && (
                 <button type="button" className="button" onClick={() => setIcon(null)}>
+                  <InitialsIcon />
                   {t("useInitials")}
                 </button>
               )}
@@ -306,9 +374,11 @@ function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialo
 
         <div className="dialog-footer dialog-footer-inline">
           <button type="button" className="button" onClick={onCancel}>
+            <CloseIcon />
             {t("cancel")}
           </button>
           <button type="submit" className="button primary" disabled={creating && !trimmed}>
+            {creating ? <PlusIcon /> : <CheckIcon />}
             {creating ? t("create") : t("save")}
           </button>
         </div>

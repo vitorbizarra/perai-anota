@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { t } from "../i18n";
 import { AlertIcon, CheckIcon, CloseIcon } from "../sidebar/icons";
@@ -10,7 +10,7 @@ const ACTION_TIMEOUT_MS = 10000;
 export interface Notice {
   kind: "error" | "info";
   text: string;
-  action?: { label: string; onAction: () => void };
+  action?: { label: string; icon?: ReactNode; onAction: () => void };
 }
 
 /** A floating notice in the bottom-right corner. Info notices close by themselves. */
@@ -38,6 +38,7 @@ export function Toast({ notice, onDismiss }: { notice: Notice; onDismiss: () => 
               onDismiss();
             }}
           >
+            {notice.action.icon}
             {notice.action.label}
           </button>
         )}

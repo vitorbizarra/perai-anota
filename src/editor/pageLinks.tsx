@@ -1,8 +1,12 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { createReactInlineContentSpec } from "@blocknote/react";
 
+import { getPage } from "../api/pages";
 import { t } from "../i18n";
 import { PageGlyph } from "../sidebar/PageGlyph";
+import { RestoreIcon, TrashIcon } from "../sidebar/icons";
+import { ContextMenu, type ContextMenuEntry } from "../ui/ContextMenu";
 
 /**
  * Links to other pages are stored as `pageLink` inline content holding the
@@ -22,18 +26,27 @@ export interface LinkedPage {
 // --- Pages known to the app, kept up to date by App -------------------------
 
 let knownPages = new Map<number, LinkedPage>();
+/** Last title seen for each page, kept after it leaves, for links to it. */
+const lastTitles = new Map<number, string>();
 let openPageHandler: (id: number) => void = () => {};
+let restorePageHandler: (id: number) => void = () => {};
 const listeners = new Set<() => void>();
 
 /** Tells page links the current titles and icons of the workspace's pages. */
 export function setLinkedPages(pages: readonly LinkedPage[]): void {
   knownPages = new Map(pages.map((page) => [page.id, page]));
+  for (const page of pages) lastTitles.set(page.id, page.title);
   for (const listener of listeners) listener();
 }
 
 /** What clicking a page link does: App opens the page. */
 export function setOpenPageHandler(handler: (id: number) => void): void {
   openPageHandler = handler;
+}
+
+/** What "Restore" on a link to a trashed page does: App restores the page. */
+export function setRestorePageHandler(handler: (id: number) => void): void {
+  restorePageHandler = handler;
 }
 
 function subscribe(listener: () => void): () => void {
@@ -57,22 +70,71 @@ export const pageLinkSpec = createReactInlineContentSpec(
     content: "none",
   },
   {
-    render: ({ inlineContent }) => {
+    render: ({ inlineContent, editor, getPos }) => {
       const { pageId, title } = inlineContent.props;
       const page = useLinkedPage(pageId);
-      // A page that is no longer here (trashed or moved away) keeps its old title.
-      const label = (page ? page.title : title) || t("untitledPage");
+      const [menu, setMenu] = useState<{ x: number; y: number; trashed: boolean } | null>(null);
+      // A page that is no longer here (trashed or moved away) keeps its old
+      // title: the last one seen in this session, else the copy in the link.
+      const label = (page ? page.title : (lastTitles.get(pageId) ?? title)) || t("untitledPage");
+
+      /** Deletes this link, with the space inserted after it. */
+      const removeLink = () => {
+        editor.transact((tr) => {
+          const pos = getPos();
+          if (typeof pos !== "number") return;
+          let end = pos + 1;
+          if (end < tr.doc.content.size && tr.doc.textBetween(end, end + 1) === " ") end += 1;
+          tr.delete(pos, end);
+        });
+      };
+
+      // A missing page offers a way out: restore it when it is in the trash, or
+      // drop the link. Asking the backend tells a trashed page from one moved
+      // to another workspace or deleted for good.
+      const openMissingMenu = (x: number, y: number) => {
+        getPage(pageId)
+          .then((found) => setMenu({ x, y, trashed: found.deletedAt !== null }))
+          .catch(() => setMenu({ x, y, trashed: false }));
+      };
+
+      const menuEntries: ContextMenuEntry[] = [
+        ...(menu?.trashed
+          ? [
+              {
+                label: t("restoreFromTrash"),
+                icon: <RestoreIcon />,
+                onSelect: () => restorePageHandler(pageId),
+              },
+            ]
+          : []),
+        { label: t("removeLink"), icon: <TrashIcon />, danger: true, onSelect: removeLink },
+      ];
+
       return (
         <span
           className={page ? "page-link" : "page-link is-missing"}
           role="link"
           title={page ? t("openPage") : t("pageLinkMissing")}
-          onClick={() => {
+          onClick={(event) => {
+            // Clicks in the menu bubble here through the React portal.
+            if (!event.currentTarget.contains(event.target as Node)) return;
             if (page) openPageHandler(pageId);
+            else if (editor.isEditable) openMissingMenu(event.clientX, event.clientY);
           }}
         >
           <PageGlyph icon={page?.icon ?? null} />
           <span className="page-link-title">{label}</span>
+          {menu &&
+            createPortal(
+              <ContextMenu
+                x={menu.x}
+                y={menu.y}
+                entries={menuEntries}
+                onClose={() => setMenu(null)}
+              />,
+              document.body,
+            )}
         </span>
       );
     },
@@ -140,9 +202,11 @@ function mapBlocks<T>(blocks: readonly T[], map: (item: InlineLike) => unknown):
 export function withCurrentLinkTitles<T>(blocks: readonly T[]): T[] {
   return mapBlocks(blocks, (item) => {
     if (item.type !== "pageLink") return item;
-    const page = knownPages.get(Number(item.props?.pageId));
-    return page && page.title !== item.props?.title
-      ? { ...item, props: { ...item.props, title: page.title } }
+    const id = Number(item.props?.pageId);
+    // A page that just left (e.g. trashed) still has its last title known.
+    const current = knownPages.get(id)?.title ?? lastTitles.get(id);
+    return current !== undefined && current !== item.props?.title
+      ? { ...item, props: { ...item.props, title: current } }
       : item;
   });
 }

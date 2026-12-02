@@ -11,9 +11,10 @@
   --border: #e5e5e3;
   --danger-bg: #fdecea;
   --danger-text: #8a1c12;
-  --accent: #2f80ed;
-  --accent-soft: rgba(47, 128, 237, 0.16);
-  --accent-contrast: #ffffff;
+  /* Pear green, after the app icon. Text on it is dark green: white would not read. */
+  --accent: #7aab55;
+  --accent-soft: rgba(122, 171, 85, 0.2);
+  --accent-contrast: #1b2a10;
   --danger: #d93025;
   --danger-soft: rgba(217, 48, 37, 0.1);
 
@@ -38,8 +39,9 @@
   --border: #333333;
   --danger-bg: #4a1d19;
   --danger-text: #ffc9c2;
-  --accent: #5a9cf2;
-  --accent-soft: rgba(90, 156, 242, 0.22);
+  --accent: #a3d17f;
+  --accent-soft: rgba(163, 209, 127, 0.2);
+  --accent-contrast: #1b2a10;
   --danger: #ff7b72;
   --danger-soft: rgba(255, 123, 114, 0.14);
   --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45);
@@ -572,6 +574,46 @@ body.is-resizing-sidebar {
   list-style: none;
 }
 
+/* The star sits over the right end of the row, so the row keeps room for it. */
+.workspace-menu-item {
+  position: relative;
+}
+
+.menu .workspace-menu-item > button[role="menuitemradio"] {
+  padding-right: 38px;
+}
+
+.menu .workspace-favorite {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.menu .workspace-favorite svg {
+  width: 14px;
+  height: 14px;
+}
+
+.workspace-menu-item:hover .workspace-favorite,
+.menu .workspace-favorite:focus-visible,
+.menu .workspace-favorite.active {
+  opacity: 1;
+}
+
+.menu .workspace-favorite.active > svg {
+  color: #e2a400;
+}
+
+.menu .workspace-favorite:hover {
+  background: var(--bg-hover);
+}
+
 .menu-separator {
   height: 1px;
   margin: 4px 0;
@@ -824,11 +866,36 @@ body.is-selecting-blocks {
 
 .page-link.is-missing {
   color: var(--text-muted);
-  cursor: default;
+  cursor: pointer;
 }
 
 .page-link.is-missing .page-link-title {
   text-decoration: line-through;
+}
+
+/* The ⋮⋮ block menu (editor/BlockMenu.tsx): muted icons like the app's own
+   menus, and "Delete" in the danger color like every other trash action. */
+.bn-mantine .bn-drag-handle-menu .mantine-Menu-itemSection svg {
+  color: var(--text-muted);
+}
+
+.bn-mantine .bn-drag-handle-menu .mantine-Menu-item.block-menu-danger,
+.bn-mantine .bn-drag-handle-menu .mantine-Menu-item.block-menu-danger svg {
+  color: var(--danger);
+}
+
+.bn-mantine .bn-drag-handle-menu .mantine-Menu-item.block-menu-danger:hover,
+.bn-mantine .bn-drag-handle-menu .mantine-Menu-item.block-menu-danger[data-hovered] {
+  background-color: var(--danger-soft);
+}
+
+.block-menu-swatch {
+  width: 16px;
+  height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
 }
 
 /* BlockNote draws code blocks dark in both themes; in the light theme they use
@@ -916,6 +983,9 @@ body.is-selecting-blocks {
 }
 
 .page-cover-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 5px 10px;
   border: 0;
   background: transparent;
@@ -923,6 +993,11 @@ body.is-selecting-blocks {
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+}
+
+.page-cover-controls button svg {
+  width: 12px;
+  height: 12px;
 }
 
 .page-cover-controls button + button {
@@ -1135,8 +1210,12 @@ body.is-selecting-blocks {
 }
 
 .emoji-picker-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: none;
   padding: 5px 8px;
+  font-size: 13px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -1299,6 +1378,7 @@ body.is-selecting-blocks {
 .home-actions .button kbd {
   margin-left: 2px;
   font-size: 11px;
+  line-height: 1.4;
 }
 
 .home-section {
@@ -1315,6 +1395,41 @@ body.is-selecting-blocks {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--text-muted);
+}
+
+/* "Hide" at the right of a section title, shown on hover like the editor controls. */
+.home-section-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.home-section:hover .home-section-action,
+.home-section-action:focus-visible {
+  opacity: 1;
+}
+
+.home-section-action:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.home-section-action svg {
+  width: 12px;
+  height: 12px;
 }
 
 .home-empty {
@@ -1606,18 +1721,130 @@ kbd {
   display: flex;
   justify-content: flex-end;
   height: 0;
-  padding-right: 12px;
+  padding-right: 14px;
+}
+
+/* Undo, redo and the page menu, floating over the top right of the page in a
+   small bar of their own so they stand out from the text and the cover. */
+.page-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: max-content;
+  margin-top: 12px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  backdrop-filter: blur(8px);
 }
 
 .page-history {
   display: flex;
   gap: 2px;
-  margin: 10px 6px 0 0;
+}
+
+.page-toolbar-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--border);
+}
+
+.toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.toolbar-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.toolbar-button:hover:not(:disabled),
+.toolbar-button.active {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.toolbar-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.toolbar-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .page-menu {
   position: relative;
-  margin-top: 10px;
+}
+
+/* The page menu: sections with headings, a switch for on/off options and
+   when the page was edited at the bottom. */
+.page-actions-menu {
+  top: calc(100% + 8px);
+  right: -4px;
+  min-width: 260px;
+}
+
+.page-actions-menu .menu-label {
+  padding-top: 8px;
+}
+
+.page-actions-menu li:first-child .menu-label {
+  padding-top: 4px;
+}
+
+.menu-switch {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--bg-selected);
+  transition: background 0.15s;
+}
+
+.menu-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+
+.menu-switch.on {
+  background: var(--accent);
+}
+
+.menu-switch.on::after {
+  transform: translateX(12px);
+}
+
+.page-actions-info {
+  margin-top: 4px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .menu {
@@ -1663,8 +1890,9 @@ kbd {
   grid-template-columns: 200px minmax(0, 1fr);
   /* One row as tall as the modal, so the content pane scrolls inside it. */
   grid-template-rows: minmax(0, 1fr);
-  width: min(760px, calc(100vw - 32px));
-  height: min(540px, calc(100vh - 64px));
+  /* Grows with the window, so most sections fit without scrolling. */
+  width: min(920px, calc(100vw - 64px));
+  height: min(860px, calc(100vh - 48px));
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1723,6 +1951,41 @@ kbd {
   background: var(--bg-selected);
   color: var(--text);
   font-weight: 500;
+}
+
+/* A group of settings pages: its heading, then its pages indented below. */
+.settings-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-nav-children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 17px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+
+.settings-nav button.settings-nav-parent.open {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.settings-header-parent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.settings-header-parent svg {
+  width: 14px;
+  height: 14px;
 }
 
 .settings-main {
@@ -1939,7 +2202,8 @@ kbd {
   margin-top: 16px;
 }
 
-.custom-theme-reset {
+.custom-theme-reset,
+.settings-group-reset {
   margin-top: 10px;
 }
 
@@ -2032,18 +2296,41 @@ kbd {
   flex: none;
 }
 
+/* Every text button has the same height, type and icon size, whatever it
+   holds (an icon, a <kbd>), so buttons side by side always line up. */
 .button {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 12px;
+  height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* A smaller variant, for buttons laid over content (e.g. a code snippet). */
+.button.small {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+/* Buttons that sit in a column (settings rows) or a dialog footer share a
+   width, so a short label does not make a narrower button than its neighbor. */
+.setting-row-action .button {
+  min-width: 136px;
+}
+
+.dialog-footer .button {
+  min-width: 112px;
 }
 
 .button:hover:not(:disabled) {
@@ -2057,6 +2344,8 @@ kbd {
 
 .button svg {
   flex: none;
+  width: 14px;
+  height: 14px;
 }
 
 .button.primary {
@@ -2487,7 +2776,6 @@ kbd {
 
 .toast .button {
   flex: none;
-  padding: 4px 10px;
 }
 
 /* --- Trash -------------------------------------------------------------- */
@@ -2560,6 +2848,73 @@ kbd {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* The icon and text of a trash entry open the page to read it. */
+.trash-entry-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trash-entry-open .setting-row-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.trash-entry-open:hover .trash-entry-title {
+  text-decoration: underline;
+}
+
+/* Over a page opened from the trash: what it is and what can be done. */
+.trash-banner {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, var(--bg));
+}
+
+.trash-banner-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--danger);
+}
+
+.trash-banner-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.trash-banner-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.trash-banner-text span {
+  color: var(--text-muted);
+}
+
+.trash-banner-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
 }
 
 .trash-actions {
@@ -2703,6 +3058,51 @@ kbd {
   letter-spacing: 0.04em;
 }
 
+/* A native select that looks like a .button, with a chevron at its right. */
+.select {
+  position: relative;
+  display: inline-flex;
+}
+
+.select select {
+  box-sizing: border-box;
+  height: 32px;
+  min-width: 136px;
+  max-width: 260px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  appearance: none;
+}
+
+.select select:hover {
+  background: var(--bg-hover);
+}
+
+.select select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.select svg {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+  transform: translateY(-50%) rotate(90deg) !important;
+  pointer-events: none;
+}
+
 .choice-check {
   display: inline-flex;
   flex: none;
@@ -2711,6 +3111,318 @@ kbd {
 
 .settings-group + .settings-group {
   margin-top: 28px;
+}
+
+/* --- Text and layout (see appearance.ts) ------------------------------------
+   Page font and text size apply to the page title and its blocks; code keeps
+   its monospace font. The compact density tightens blocks, the page header and
+   the sidebar rows. */
+
+:root {
+  --page-text-size: 16px;
+  --page-title-size: 40px;
+}
+
+:root[data-page-font="serif"] {
+  --page-font: Georgia, Cambria, "Times New Roman", ui-serif, serif;
+}
+
+:root[data-page-font="mono"] {
+  --page-font: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+}
+
+:root[data-text-size="small"] {
+  --page-text-size: 14px;
+  --page-title-size: 34px;
+}
+
+:root[data-text-size="large"] {
+  --page-text-size: 18px;
+  --page-title-size: 46px;
+}
+
+:root:is([data-page-font="serif"], [data-page-font="mono"]) .page-editor :is(.page-title, .bn-default-styles) {
+  font-family: var(--page-font);
+}
+
+.page-editor .bn-editor.bn-default-styles {
+  font-size: var(--page-text-size);
+}
+
+.page-editor .page-title {
+  font-size: var(--page-title-size);
+}
+
+:root[data-density="compact"] .page-editor {
+  padding-top: 32px;
+}
+
+:root[data-density="compact"] .page-editor .page-title {
+  margin-bottom: 8px;
+}
+
+:root[data-density="compact"] .page-editor .page-icon {
+  font-size: 48px;
+}
+
+:root[data-density="compact"] .page-editor .bn-block-outer {
+  line-height: 1.4;
+}
+
+:root[data-density="compact"] .page-editor .bn-block-content {
+  padding-block: 1px;
+}
+
+:root[data-density="compact"] .tree-row {
+  height: 26px;
+}
+
+:root[data-density="compact"] .sidebar-home {
+  height: 26px;
+}
+
+:root[data-density="compact"] .sidebar-actions button {
+  padding-block: 3px;
+}
+
+/* The preview in Appearance › Text and Layout: a bit of page in the chosen
+   font, size and density. */
+.appearance-preview {
+  padding: 18px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  font-family: var(--page-font, inherit);
+  font-size: var(--page-text-size);
+  line-height: 1.5;
+}
+
+.appearance-preview-title {
+  margin-bottom: 8px;
+  font-size: 1.6em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.appearance-preview p {
+  margin: 0;
+  padding: 3px 0;
+}
+
+.appearance-preview ul {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.appearance-preview li {
+  padding: 3px 0;
+}
+
+:root[data-density="compact"] .appearance-preview {
+  line-height: 1.4;
+}
+
+:root[data-density="compact"] .appearance-preview-title {
+  margin-bottom: 4px;
+}
+
+:root[data-density="compact"] .appearance-preview :is(p, li) {
+  padding-block: 1px;
+}
+
+/* Font choices: a large sample of each font above its name. */
+.font-options {
+  display: grid;
+  margin-top: 12px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.font-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.font-option:hover {
+  background: var(--bg-hover);
+}
+
+.font-option.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+
+.font-option-sample {
+  color: var(--text);
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.font-option[data-font="serif"] .font-option-sample {
+  font-family: Georgia, Cambria, "Times New Roman", ui-serif, serif;
+}
+
+.font-option[data-font="mono"] .font-option-sample {
+  font-family: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+}
+
+.font-option-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The "A" tile of each text size, drawn at that size. */
+.text-size-tile {
+  font-weight: 600;
+}
+
+.text-size-tile[data-size="small"] {
+  font-size: 11px;
+}
+
+.text-size-tile[data-size="default"] {
+  font-size: 14px;
+}
+
+.text-size-tile[data-size="large"] {
+  font-size: 18px;
+}
+
+/* --- Tour (see tour/Tour.tsx) ---------------------------------------------------
+   A spotlight on one part of the screen, the rest dimmed by its huge shadow,
+   and a card that explains it. */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.tour-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--backdrop);
+}
+
+.tour-spotlight {
+  position: absolute;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 0 9999px var(--backdrop);
+  transition:
+    top 0.25s ease,
+    left 0.25s ease,
+    width 0.25s ease,
+    height 0.25s ease;
+  pointer-events: none;
+}
+
+.tour-card {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-modal);
+  transition:
+    top 0.25s ease,
+    left 0.25s ease;
+  outline: none;
+}
+
+.tour-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.tour-card-header .icon-tile {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tour-progress {
+  flex: 1;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tour-title {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.tour-body {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.tour-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tour-dots {
+  display: flex;
+  gap: 5px;
+  margin: 14px 0 12px;
+}
+
+.tour-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-selected);
+  transition: width 0.2s;
+}
+
+.tour-dots span.active {
+  width: 18px;
+  background: var(--accent);
+}
+
+.tour-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tour-actions .button {
+  min-width: 112px;
+}
+
+.about-tour {
+  margin-top: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-spotlight,
+  .tour-card,
+  .tour-dots span {
+    transition: none;
+  }
 }
 
 /* --- Printing (export as PDF) -------------------------------------------- */
@@ -2854,8 +3566,6 @@ kbd {
   position: absolute;
   top: 8px;
   right: 8px;
-  padding: 4px 10px;
-  font-size: 12px;
 }
 
 .mcp-privacy > svg {

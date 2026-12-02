@@ -1,28 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { deleteFromTrash, emptyTrash, listTrash, type TrashedPage } from "../api/trash";
+import { formatTrashDate, useDateFormats } from "../dateFormats";
 import { format, locale, t } from "../i18n";
 import { CloseIcon, RestoreIcon, SearchIcon, TrashIcon } from "../sidebar/icons";
 import { PageGlyph } from "../sidebar/PageGlyph";
 import { useConfirm } from "../ui/confirm";
-
-function formatDate(timestamp: number): string {
-  return new Intl.DateTimeFormat(locale(), { dateStyle: "short", timeStyle: "short" }).format(
-    timestamp,
-  );
-}
 
 interface TrashDialogProps {
   workspaceId: number;
   workspaceName: string;
   /** Restores a page; resolves once the tree has been updated. */
   onRestore: (id: number) => Promise<void>;
+  /** Opens a page of the trash to read it before restoring or deleting it. */
+  onOpen: (id: number) => void;
   onError: (error: unknown) => void;
   onClose: () => void;
 }
 
-export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, onClose }: TrashDialogProps) {
+export function TrashDialog(props: TrashDialogProps) {
+  const { workspaceId, workspaceName, onRestore, onOpen, onError, onClose } = props;
   const confirm = useConfirm();
+  // Re-render the dates below when their format changes.
+  useDateFormats();
   const [entries, setEntries] = useState<TrashedPage[] | null>(null);
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
@@ -67,6 +67,7 @@ export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, on
       title: t("deleteForeverTitle"),
       description: format("deleteForeverDescription", { title: entry.title || t("untitledPage") }),
       confirmLabel: t("delete"),
+      confirmIcon: <TrashIcon />,
       tone: "danger",
     });
     if (confirmed) await run(() => deleteFromTrash(entry.id));
@@ -77,6 +78,7 @@ export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, on
       title: t("emptyTrashTitle"),
       description: format("emptyTrashDescription", { workspace: workspaceName }),
       confirmLabel: t("emptyTrashAction"),
+      confirmIcon: <TrashIcon />,
       tone: "danger",
     });
     if (confirmed) await run(() => emptyTrash(workspaceId));
@@ -148,19 +150,26 @@ export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, on
             <div className="setting-rows">
               {visible.map((entry) => (
                 <div key={entry.id} className="setting-row">
-                  <span className="icon-tile">
-                    <PageGlyph icon={entry.icon} />
-                  </span>
-                  <div className="setting-row-text">
-                    <div className="setting-row-title trash-entry-title">
-                      {entry.title || t("untitledPage")}
-                    </div>
-                    <div className="settings-description">
-                      {format("trashedAt", { date: formatDate(entry.deletedAt) })}
-                      {entry.parentTitle !== null &&
-                        ` · ${format("trashedFrom", { parent: entry.parentTitle || t("untitledPage") })}`}
-                    </div>
-                  </div>
+                  <button
+                    type="button"
+                    className="trash-entry-open"
+                    onClick={() => onOpen(entry.id)}
+                    title={t("trashOpenPage")}
+                  >
+                    <span className="icon-tile">
+                      <PageGlyph icon={entry.icon} />
+                    </span>
+                    <span className="setting-row-text">
+                      <span className="setting-row-title trash-entry-title">
+                        {entry.title || t("untitledPage")}
+                      </span>
+                      <span className="settings-description">
+                        {format("trashedAt", { date: formatTrashDate(new Date(entry.deletedAt)) })}
+                        {entry.parentTitle !== null &&
+                          ` · ${format("trashedFrom", { parent: entry.parentTitle || t("untitledPage") })}`}
+                      </span>
+                    </span>
+                  </button>
                   <div className="setting-row-action trash-actions">
                     <button
                       type="button"

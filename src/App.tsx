@@ -16,11 +16,14 @@ import {
   type PageSummary,
 } from "./api/pages";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
-import { restorePage, trashPage } from "./api/trash";
+import { formatRecentTime, formatShortDate, formatTrashDate } from "./dateFormats";
+import { importMarkdownFiles, importMarkdownFolder, type ImportResult } from "./api/imports";
+import { deleteFromTrash, restorePage, trashPage } from "./api/trash";
 import {
   createWorkspace,
   deleteWorkspace,
   listWorkspaces,
+  setWorkspaceFavorite,
   updateWorkspace,
   type Workspace,
 } from "./api/workspaces";
@@ -31,14 +34,17 @@ import type { PageTemplate } from "./templates/pageTemplates";
 import { PageEditor } from "./editor/PageEditor";
 import { EmptyState } from "./editor/EmptyState";
 import { PageMenu } from "./editor/PageMenu";
-import { setLinkedPages, setOpenPageHandler } from "./editor/pageLinks";
+import { setLinkedPages, setOpenPageHandler, setRestorePageHandler } from "./editor/pageLinks";
 import { pageToMarkdown } from "./export/markdown";
 import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
+import { Tour } from "./tour/Tour";
+import { markTourSeen, tourSeen } from "./tour/tourState";
+import { tourSteps } from "./tour/tourSteps";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
@@ -76,6 +82,14 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  // The tour opens by itself on the first launch; Settings › About starts it again.
+  const [tourOpen, setTourOpen] = useState(() => !tourSeen());
+  const closeTour = useCallback(() => {
+    markTourSeen();
+    setTourOpen(false);
+  }, []);
+  /** A page opened from the trash, shown read-only until restored or deleted. */
+  const [trashedPage, setTrashedPage] = useState<Page | null>(null);
   /** Page being moved with the "move to" picker. */
   const [moveTargetId, setMoveTargetId] = useState<number | null>(null);
   const theme = useTheme();
@@ -204,6 +218,7 @@ function App() {
           title: t("confirmCloseTitle"),
           description: t("confirmCloseUnsaved"),
           confirmLabel: t("closeAnyway"),
+          confirmIcon: <CloseIcon />,
           tone: "danger",
         }))
       ) {
@@ -221,6 +236,7 @@ function App() {
   useEffect(() => {
     setOpenPage(null);
     if (selectedId === null) return;
+    setTrashedPage(null);
     let cancelled = false;
     (async () => {
       await autosaver.flush(selectedId);
@@ -312,6 +328,55 @@ function App() {
     [reloadPages, showError],
   );
 
+  /** Shows a page of the trash in the editor area, read-only. */
+  const handleOpenTrashedPage = useCallback(
+    async (id: number) => {
+      try {
+        const page = await getPage(id);
+        setSelectedId(null);
+        setTrashedPage(page);
+        setTrashOpen(false);
+      } catch (err) {
+        showError(err);
+      }
+    },
+    [showError],
+  );
+
+  /** Restores the page opened from the trash and opens it for editing. */
+  const handleRestoreTrashedPage = async (id: number) => {
+    try {
+      await restorePage(id);
+      reloadPages();
+      setTrashedPage(null);
+      setSelectedId(id);
+      setNotice({ kind: "info", text: t("pageRestored") });
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  const handleDeleteTrashedPage = async (page: Page) => {
+    const confirmed = await confirm({
+      title: t("deleteForeverTitle"),
+      description: format("deleteForeverDescription", { title: page.title || t("untitledPage") }),
+      confirmLabel: t("delete"),
+      confirmIcon: <TrashIcon />,
+      tone: "danger",
+    });
+    if (!confirmed) return;
+    try {
+      await deleteFromTrash(page.id);
+      setTrashedPage(null);
+      setNotice({ kind: "info", text: t("pageDeletedForever") });
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  // A link to a trashed page offers to restore it.
+  useEffect(() => setRestorePageHandler((id) => void handleRestorePage(id)), [handleRestorePage]);
+
   /** Moves a page and its subpages to the trash, offering to undo. */
   const handleTrashPage = async (id: number) => {
     const page = pages.find((p) => p.id === id);
@@ -329,6 +394,7 @@ function App() {
               count: String(subpages),
             }),
       confirmLabel: t("confirmTrashAction"),
+      confirmIcon: <TrashIcon />,
       tone: "danger",
     });
     if (!confirmed) return;
@@ -341,7 +407,11 @@ function App() {
       setNotice({
         kind: "info",
         text: format("pageTrashed", { title: page.title || t("untitledPage") }),
-        action: { label: t("undo"), onAction: () => void handleRestorePage(id) },
+        action: {
+          label: t("undo"),
+          icon: <UndoIcon />,
+          onAction: () => void handleRestorePage(id),
+        },
       });
     } catch (err) {
       showError(err);
@@ -372,6 +442,7 @@ function App() {
         text: format("pageMovedToWorkspace", { title, workspace: workspaceLabel(target) }),
         action: {
           label: t("goToPage"),
+          icon: <ArrowRightIcon />,
           onAction: () => {
             void switchWorkspace(targetWorkspaceId).then(() => setSelectedId(id));
           },
@@ -388,6 +459,7 @@ function App() {
     if (id === workspaceId) return;
     await autosaver.flushAll();
     setSelectedId(null);
+    setTrashedPage(null);
     setPages([]);
     setWorkspaceId(id);
   };
@@ -416,6 +488,17 @@ function App() {
     }
   };
 
+  const handleToggleWorkspaceFavorite = async (id: number, favorite: boolean) => {
+    const previous = workspaces;
+    setWorkspaces((current) => current.map((w) => (w.id === id ? { ...w, favorite } : w)));
+    try {
+      await setWorkspaceFavorite(id, favorite);
+    } catch (err) {
+      setWorkspaces(previous);
+      showError(err);
+    }
+  };
+
   const handleDeleteWorkspace = async (id: number) => {
     const workspace = workspaces.find((w) => w.id === id);
     const remaining = workspaces.filter((w) => w.id !== id);
@@ -424,6 +507,7 @@ function App() {
       title: t("confirmDeleteWorkspaceTitle"),
       description: format("confirmDeleteWorkspace", { name: workspaceLabel(workspace) }),
       confirmLabel: t("delete"),
+      confirmIcon: <TrashIcon />,
       tone: "danger",
     });
     if (!confirmed) return;
@@ -524,6 +608,18 @@ function App() {
     }
   };
 
+  /** When the open page was last edited and created, for the bottom of its menu. */
+  const openPageId = openPage?.id ?? null;
+  const loadPageInfo = useCallback(async () => {
+    if (openPageId === null) return [];
+    await autosaver.flush(openPageId);
+    const page = await getPage(openPageId);
+    return [
+      format("pageEditedAt", { time: formatRecentTime(new Date(page.updatedAt)) }),
+      format("pageCreatedAt", { date: formatShortDate(new Date(page.createdAt)) }),
+    ];
+  }, [openPageId]);
+
   const handleExportAll = () =>
     runFileTask(async () => {
       await autosaver.flushAll();
@@ -541,6 +637,41 @@ function App() {
         })),
       );
     }, "exportAllDone");
+
+  /**
+   * Imports Markdown files or a folder under `parentId` (or at the top level),
+   * then opens the first page imported.
+   */
+  const handleImport = async (source: "files" | "folder", parentId: number | null) => {
+    if (busy || workspaceId === null) return;
+    setBusy(true);
+    try {
+      const result: ImportResult | null =
+        source === "files"
+          ? await importMarkdownFiles(t("importFilesDialogTitle"), workspaceId, parentId)
+          : await importMarkdownFolder(t("importFolderDialogTitle"), workspaceId, parentId);
+      if (!result) return;
+      if (result.count === 0) {
+        setNotice({ kind: "info", text: t("importNothing") });
+        return;
+      }
+      reloadPages();
+      if (result.firstId !== null) setSelectedId(result.firstId);
+      setSettingsOpen(false);
+      setNotice({
+        kind: "info",
+        text:
+          result.count === 1
+            ? t("importDoneOne")
+            : format("importDoneMany", { count: String(result.count) }),
+      });
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleBackup = () =>
     runFileTask(async () => {
@@ -598,7 +729,10 @@ function App() {
           onMove={handleMovePage}
           onMoveTo={setMoveTargetId}
           onSearch={() => setSearchOpen(true)}
-          onHome={() => setSelectedId(null)}
+          onHome={() => {
+            setSelectedId(null);
+            setTrashedPage(null);
+          }}
           onCollapse={() => setSidebarCollapsed(true)}
           header={
             <WorkspaceSwitcher
@@ -607,15 +741,21 @@ function App() {
               onSwitch={switchWorkspace}
               onCreate={handleCreateWorkspace}
               onUpdate={handleUpdateWorkspace}
+              onToggleFavorite={(id, favorite) => void handleToggleWorkspaceFavorite(id, favorite)}
               onDelete={handleDeleteWorkspace}
             />
           }
           footer={
             <div className="sidebar-actions">
-              <button type="button" className="sidebar-trash" onClick={() => setTrashOpen(true)}>
+              <button
+                type="button"
+                className="sidebar-trash"
+                onClick={() => setTrashOpen(true)}
+                data-tour="trash"
+              >
                 <TrashIcon /> {t("trash")}
               </button>
-              <button type="button" onClick={() => setSettingsOpen(true)}>
+              <button type="button" onClick={() => setSettingsOpen(true)} data-tour="settings">
                 <GearIcon /> {t("settings")}
               </button>
             </div>
@@ -637,44 +777,107 @@ function App() {
         )}
         {openPage && (
           <div className="page-toolbar">
-            {/* PageEditor renders its undo and redo buttons here. */}
-            <div className="page-history" ref={setHistorySlot} />
-            <PageMenu
-              items={[
-                {
-                  label: "fullWidth",
-                  icon: <FullWidthIcon />,
-                  checked: openPage.fullWidth,
-                  onSelect: () => void handleToggleFullWidth(),
-                },
-                {
-                  label: "copyMarkdown",
-                  icon: <CopyIcon />,
-                  onSelect: () => void handleCopyMarkdown(),
-                },
-                {
-                  label: "exportPage",
-                  icon: <DownloadIcon />,
-                  onSelect: handleExportPage,
-                  disabled: busy,
-                },
-                {
-                  label: "exportPdf",
-                  icon: <FileTextIcon />,
-                  onSelect: () => void handleExportPdf(),
-                  disabled: busy,
-                },
-                {
-                  label: "moveToTrash",
-                  icon: <TrashIcon />,
-                  danger: true,
-                  onSelect: () => void handleTrashPage(openPage.id),
-                },
-              ]}
-            />
+            <div className="page-toolbar-group">
+              {/* PageEditor renders its undo and redo buttons here. */}
+              <div className="page-history" ref={setHistorySlot} />
+              <span className="page-toolbar-divider" aria-hidden="true" />
+              <PageMenu
+                loadInfo={loadPageInfo}
+                items={[
+                  {
+                    section: "menuSectionView",
+                    label: "fullWidth",
+                    icon: <FullWidthIcon />,
+                    checked: openPage.fullWidth,
+                    onSelect: () => void handleToggleFullWidth(),
+                  },
+                  {
+                    section: "menuSectionExport",
+                    label: "copyMarkdown",
+                    icon: <CopyIcon />,
+                    onSelect: () => void handleCopyMarkdown(),
+                  },
+                  {
+                    label: "exportPage",
+                    icon: <DownloadIcon />,
+                    onSelect: handleExportPage,
+                    disabled: busy,
+                  },
+                  {
+                    label: "exportPdf",
+                    icon: <FileTextIcon />,
+                    onSelect: () => void handleExportPdf(),
+                    disabled: busy,
+                  },
+                  {
+                    section: "menuSectionImport",
+                    label: "importSubpages",
+                    icon: <UploadIcon />,
+                    onSelect: () => void handleImport("files", openPage.id),
+                    disabled: busy,
+                  },
+                  {
+                    label: "moveToTrash",
+                    icon: <TrashIcon />,
+                    danger: true,
+                    onSelect: () => void handleTrashPage(openPage.id),
+                  },
+                ]}
+              />
+            </div>
           </div>
         )}
-        {openPage ? (
+        {trashedPage ? (
+          <>
+            <div className="trash-banner" role="status">
+              <span className="trash-banner-icon">
+                <TrashIcon />
+              </span>
+              <div className="trash-banner-text">
+                <strong>{t("trashBannerTitle")}</strong>
+                <span>
+                  {format("trashBannerHint", {
+                    date: format("trashedAt", {
+                      date: formatTrashDate(new Date(trashedPage.deletedAt ?? Date.now())),
+                    }),
+                  })}
+                </span>
+              </div>
+              <div className="trash-banner-actions">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => void handleRestoreTrashedPage(trashedPage.id)}
+                >
+                  <RestoreIcon />
+                  {t("restore")}
+                </button>
+                <button
+                  type="button"
+                  className="button danger"
+                  onClick={() => void handleDeleteTrashedPage(trashedPage)}
+                >
+                  <TrashIcon />
+                  {t("deleteForever")}
+                </button>
+              </div>
+            </div>
+            <PageEditor
+              key={`trash:${trashedPage.id}:${language}`}
+              page={trashedPage}
+              title={trashedPage.title}
+              onTitleChange={() => {}}
+              icon={trashedPage.icon}
+              onIconChange={() => {}}
+              theme={theme.resolved}
+              historySlot={null}
+              onCreateSubpage={async () => null}
+              onOpenPage={setSelectedId}
+              onCoverChange={() => {}}
+              readOnly
+            />
+          </>
+        ) : openPage ? (
           <PageEditor
             // A new revision (an external edit) remounts the editor with the new content.
             key={`${openPage.id}:${editorRevision}`}
@@ -699,6 +902,12 @@ function App() {
               recent={recentPages()}
               onOpenPage={setSelectedId}
               onUseTemplate={(template) => void handleUseTemplate(template)}
+              onSectionHidden={(section) =>
+                setNotice({
+                  kind: "info",
+                  text: t(section === "recent" ? "recentPagesHidden" : "templatesHidden"),
+                })
+              }
             />
           ) : (
             <div className="empty-state">
@@ -709,6 +918,8 @@ function App() {
       </main>
 
       {notice && <Toast notice={notice} onDismiss={dismissNotice} />}
+
+      {tourOpen && <Tour steps={tourSteps()} onClose={closeTour} />}
 
       {settingsOpen && (
         <SettingsDialog
@@ -721,6 +932,16 @@ function App() {
           busy={busy}
           onExportAll={handleExportAll}
           onBackup={handleBackup}
+          onImportFiles={() => void handleImport("files", null)}
+          onImportFolder={() => void handleImport("folder", null)}
+          onStartTour={() => {
+            setSettingsOpen(false);
+            // Start from the start screen, where every part of the tour is visible.
+            setSelectedId(null);
+            setTrashedPage(null);
+            setSidebarCollapsed(false);
+            setTourOpen(true);
+          }}
           onClose={closeSettings}
         />
       )}
@@ -743,6 +964,7 @@ function App() {
           workspaceId={workspaceId}
           workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
           onRestore={handleRestorePage}
+          onOpen={(id) => void handleOpenTrashedPage(id)}
           onError={showError}
           onClose={closeTrash}
         />

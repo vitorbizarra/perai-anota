@@ -29,7 +29,7 @@ function Snippet({ code, label }: { code: string; label?: string }) {
         <pre>
           <code>{code}</code>
         </pre>
-        <button type="button" className="button snippet-copy" onClick={() => void copy()}>
+        <button type="button" className="button small snippet-copy" onClick={() => void copy()}>
           {copied ? <CheckIcon /> : <CopyIcon />}
           {copied ? t("copied") : t("copy")}
         </button>

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from
 import { resolveMediaUrl, saveMedia } from "../api/media";
 import { format, t } from "../i18n";
 import { translateError } from "../i18n/errors";
-import { ImageIcon } from "../sidebar/icons";
+import { ArrowsMoveIcon, CheckIcon, CloseIcon, ImageIcon, TrashIcon } from "../sidebar/icons";
 import { isImageIcon } from "../ui/IconContent";
 
 /** Backgrounds offered in the cover gallery, stored as `preset:<name>`. */
@@ -46,10 +46,12 @@ interface PageCoverProps {
   position: number;
   /** A new cover (or null to remove it) and the position of a cover image. */
   onChange: (cover: string | null, position: number) => void;
+  /** Shows the cover without its change, reposition and remove actions. */
+  readOnly?: boolean;
 }
 
 /** The banner at the top of a page, with its change, reposition and remove actions. */
-export function PageCover({ cover, position, onChange }: PageCoverProps) {
+export function PageCover({ cover, position, onChange, readOnly = false }: PageCoverProps) {
   const isImage = isImageIcon(cover);
   const [pickerOpen, setPickerOpen] = useState(false);
   /** Position shown while repositioning; null when not repositioning. */
@@ -104,7 +106,7 @@ export function PageCover({ cover, position, onChange }: PageCoverProps) {
         />
       )}
 
-      {draft !== null ? (
+      {readOnly ? null : draft !== null ? (
         <>
           <span className="page-cover-hint">{t("coverDragHint")}</span>
           <div className="page-cover-controls is-visible">
@@ -115,9 +117,11 @@ export function PageCover({ cover, position, onChange }: PageCoverProps) {
                 setDraft(null);
               }}
             >
+              <CheckIcon />
               {t("savePosition")}
             </button>
             <button type="button" onClick={() => setDraft(null)}>
+              <CloseIcon />
               {t("cancel")}
             </button>
           </div>
@@ -125,14 +129,17 @@ export function PageCover({ cover, position, onChange }: PageCoverProps) {
       ) : (
         <div className={pickerOpen ? "page-cover-controls is-visible" : "page-cover-controls"}>
           <button type="button" onClick={() => setPickerOpen((open) => !open)}>
+            <ImageIcon />
             {t("changeCover")}
           </button>
           {isImage && (
             <button type="button" onClick={() => setDraft(position)}>
+              <ArrowsMoveIcon />
               {t("repositionCover")}
             </button>
           )}
           <button type="button" onClick={() => onChange(null, 50)}>
+            <TrashIcon />
             {t("removeCover")}
           </button>
         </div>

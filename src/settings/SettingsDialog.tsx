@@ -5,40 +5,106 @@ import {
   format,
   LANGUAGES,
   setLanguage,
+  systemLanguage,
   t,
   useLanguage,
+  useLanguagePreference,
   type Language,
   type MessageKey,
 } from "../i18n";
 import {
   CheckIcon,
+  ChevronIcon,
+  DensityIcon,
+  ClockIcon,
   CloseIcon,
   DatabaseIcon,
   DownloadIcon,
+  EyeIcon,
+  EyeOffIcon,
+  FileTextIcon,
+  FolderIcon,
   GlobeIcon,
+  HomeIcon,
   InfoIcon,
   LockIcon,
+  MapIcon,
+  MonitorIcon,
   MoonIcon,
   PaletteIcon,
   PlugIcon,
+  PlusIcon,
+  RestoreIcon,
   SunIcon,
+  TextIcon,
+  TrashIcon,
+  UploadIcon,
 } from "../sidebar/icons";
+import {
+  formatRecentTime,
+  formatTemplateDate,
+  formatTime,
+  formatTrashDate,
+  HOUR_CYCLES,
+  isDefaultDateFormats,
+  RECENT_TIME_FORMATS,
+  resetDateFormats,
+  setDateFormat,
+  TEMPLATE_DATE_FORMATS,
+  TRASH_DATE_FORMATS,
+  useDateFormats,
+  type DateFormats,
+} from "../dateFormats";
 import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import { resolveTheme, type ThemePreference } from "../theme";
+import { setHomeSectionHidden, useHomeSectionHidden, type HomeSection } from "../homePreferences";
 import { SettingRow } from "../ui/SettingRow";
+import { ChoiceRow } from "./ChoiceRow";
+import { LayoutSection, TextSection } from "./TextLayoutSections";
 import { IntegrationsSection } from "./IntegrationsSection";
 // The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
 import fluentEmojiLicense from "../../licenses/fluent-emoji.txt?raw";
 
-type SectionId = "language" | "appearance" | "data" | "integrations" | "about";
+type SectionId =
+  | "language"
+  | "appearance-theme"
+  | "appearance-text"
+  | "appearance-layout"
+  | "appearance-home"
+  | "data"
+  | "integrations"
+  | "about";
 
-const SECTIONS: { id: SectionId; label: MessageKey; icon: ReactNode }[] = [
+interface Section {
+  id: SectionId;
+  label: MessageKey;
+  icon: ReactNode;
+}
+
+/** A page of the settings, or a group of subpages under one heading. */
+type NavEntry = Section | { label: MessageKey; icon: ReactNode; children: Section[] };
+
+const NAV: NavEntry[] = [
   { id: "language", label: "language", icon: <GlobeIcon /> },
-  { id: "appearance", label: "appearance", icon: <PaletteIcon /> },
+  {
+    label: "appearance",
+    icon: <PaletteIcon />,
+    children: [
+      { id: "appearance-theme", label: "theme", icon: <SunIcon /> },
+      { id: "appearance-text", label: "appearanceText", icon: <TextIcon /> },
+      { id: "appearance-layout", label: "appearanceLayout", icon: <DensityIcon /> },
+      { id: "appearance-home", label: "homeSettingsTitle", icon: <HomeIcon /> },
+    ],
+  },
   { id: "integrations", label: "integrations", icon: <PlugIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
   { id: "about", label: "about", icon: <InfoIcon /> },
 ];
+
+/** Each page with the group it belongs to, if any. */
+const SECTIONS: (Section & { parent?: MessageKey })[] = NAV.flatMap((entry) =>
+  "children" in entry ? entry.children.map((child) => ({ ...child, parent: entry.label })) : [entry],
+);
 
 /** Light, dark or following the system: the app's own colors. */
 const MODE_OPTIONS: { value: ThemePreference; label: MessageKey }[] = [
@@ -73,6 +139,9 @@ interface SettingsDialogProps {
   busy: boolean;
   onExportAll: () => void;
   onBackup: () => void;
+  onImportFiles: () => void;
+  onImportFolder: () => void;
+  onStartTour: () => void;
   onClose: () => void;
 }
 
@@ -108,23 +177,44 @@ export function SettingsDialog(props: SettingsDialogProps) {
       >
         <nav className="settings-nav" aria-label={t("settings")}>
           <div className="settings-nav-title">{t("settings")}</div>
-          {SECTIONS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={item.id === section ? "active" : undefined}
-              aria-current={item.id === section ? "page" : undefined}
-              onClick={() => setSection(item.id)}
-            >
-              {item.icon}
-              <span>{t(item.label)}</span>
-            </button>
-          ))}
+          {NAV.map((entry) => {
+            if (!("children" in entry)) {
+              return <NavButton key={entry.id} item={entry} current={section} onSelect={setSection} />;
+            }
+            const open = entry.children.some((child) => child.id === section);
+            return (
+              <div key={entry.label} className="settings-nav-group">
+                {/* The heading opens the group's first page. */}
+                <button
+                  type="button"
+                  className={open ? "settings-nav-parent open" : "settings-nav-parent"}
+                  aria-expanded={open}
+                  onClick={() => setSection(entry.children[0].id)}
+                >
+                  {entry.icon}
+                  <span>{t(entry.label)}</span>
+                </button>
+                <div className="settings-nav-children">
+                  {entry.children.map((child) => (
+                    <NavButton key={child.id} item={child} current={section} onSelect={setSection} />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </nav>
 
         <div className="settings-main">
           <header className="settings-header">
-            <h2>{t(current.label)}</h2>
+            <h2>
+              {current.parent && (
+                <span className="settings-header-parent">
+                  {t(current.parent)}
+                  <ChevronIcon expanded={false} />
+                </span>
+              )}
+              {t(current.label)}
+            </h2>
             <button
               type="button"
               className="icon-button"
@@ -138,14 +228,32 @@ export function SettingsDialog(props: SettingsDialogProps) {
 
           <div className="settings-content">
             {section === "language" && <LanguageGroup />}
-            {section === "appearance" && <ThemeGroup {...props} />}
+            {section === "appearance-theme" && <ThemeGroup {...props} />}
+            {section === "appearance-text" && <TextSection />}
+            {section === "appearance-layout" && <LayoutSection />}
+            {section === "appearance-home" && <HomeGroup />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
-            {section === "about" && <AboutSection info={info} />}
+            {section === "about" && <AboutSection info={info} onStartTour={props.onStartTour} />}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function NavButton(props: { item: Section; current: SectionId; onSelect: (id: SectionId) => void }) {
+  const { item, current } = props;
+  return (
+    <button
+      type="button"
+      className={item.id === current ? "active" : undefined}
+      aria-current={item.id === current ? "page" : undefined}
+      onClick={() => props.onSelect(item.id)}
+    >
+      {item.icon}
+      <span>{t(item.label)}</span>
+    </button>
   );
 }
 
@@ -155,35 +263,208 @@ const LANGUAGE_OPTIONS: Record<Language, { name: MessageKey; code: string }> = {
   en: { name: "languageNameEn", code: "EN" },
 };
 
+/** One choice of the language list: a language, or following the system. */
+function LanguageRow(props: {
+  selected: boolean;
+  tile: ReactNode;
+  title: string;
+  description?: string;
+  lang?: string;
+  onSelect: () => void;
+}) {
+  const { selected } = props;
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      lang={props.lang}
+      className={selected ? "setting-row choice-row selected" : "setting-row choice-row"}
+      onClick={props.onSelect}
+    >
+      <span className="icon-tile language-code">{props.tile}</span>
+      <span className="setting-row-text">
+        <span className="setting-row-title">{props.title}</span>
+        {props.description && <span className="settings-description">{props.description}</span>}
+      </span>
+      {selected && (
+        <span className="choice-check">
+          <CheckIcon />
+        </span>
+      )}
+    </button>
+  );
+}
+
 function LanguageGroup() {
-  const language = useLanguage();
+  const preference = useLanguagePreference();
+  return (
+    <>
+      <section className="settings-group">
+        <h3>{t("languageChoiceTitle")}</h3>
+        <p className="settings-description">{t("languageDescription")}</p>
+        <div className="setting-rows language-options" role="radiogroup" aria-label={t("language")}>
+          <LanguageRow
+            selected={preference === "system"}
+            tile={<MonitorIcon />}
+            title={t("languageSystem")}
+            description={format("languageSystemDescription", {
+              language: t(LANGUAGE_OPTIONS[systemLanguage()].name),
+            })}
+            onSelect={() => setLanguage("system")}
+          />
+          {LANGUAGES.map((option) => (
+            <LanguageRow
+              key={option}
+              selected={preference === option}
+              tile={LANGUAGE_OPTIONS[option].code}
+              title={t(LANGUAGE_OPTIONS[option].name)}
+              lang={option}
+              onSelect={() => setLanguage(option)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <DateFormatsGroup />
+
+      <section className="settings-group">
+        <h3>{t("moreLanguagesTitle")}</h3>
+        <div className="storage-card">
+          <GlobeIcon />
+          <p className="settings-description">{t("moreLanguagesDescription")}</p>
+        </div>
+      </section>
+    </>
+  );
+}
+
+/** A choice among formats, each shown by how it writes a sample date. */
+function FormatSelect<V extends string>(props: {
+  label: string;
+  value: V;
+  options: readonly V[];
+  /** Marked "(default)"; leave out when the labels already say it. */
+  defaultValue?: V;
+  sample: (value: V) => string;
+  onChange: (value: V) => void;
+}) {
+  return (
+    <span className="select">
+      <select
+        aria-label={props.label}
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value as V)}
+      >
+        {props.options.map((option) => (
+          <option key={option} value={option}>
+            {option === props.defaultValue
+              ? format("formatDefaultOption", { sample: props.sample(option) })
+              : props.sample(option)}
+          </option>
+        ))}
+      </select>
+      <ChevronIcon expanded />
+    </span>
+  );
+}
+
+const HOUR_CYCLE_LABELS: Record<DateFormats["hourCycle"], MessageKey> = {
+  auto: "hourCycleAuto",
+  h23: "hourCycle24",
+  h12: "hourCycle12",
+};
+
+/** How each place in the app writes dates, and 24 or 12 hours for every time. */
+function DateFormatsGroup() {
+  // Re-render the samples when the language changes too.
+  useLanguage();
+  const formats = useDateFormats();
+  // An afternoon time, so the 24 and 12 hour samples differ.
+  const sample = new Date();
+  sample.setHours(14, 30, 0, 0);
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+  const rows: { icon: ReactNode; label: MessageKey; select: ReactNode }[] = [
+    {
+      icon: <FileTextIcon />,
+      label: "formatTemplateDate",
+      select: (
+        <FormatSelect
+          label={t("formatTemplateDate")}
+          value={formats.template}
+          options={TEMPLATE_DATE_FORMATS}
+          defaultValue="long"
+          sample={(template) => formatTemplateDate(sample, { template })}
+          onChange={(value) => setDateFormat("template", value)}
+        />
+      ),
+    },
+    {
+      icon: <TrashIcon />,
+      label: "formatTrashDate",
+      select: (
+        <FormatSelect
+          label={t("formatTrashDate")}
+          value={formats.trash}
+          options={TRASH_DATE_FORMATS}
+          defaultValue="short"
+          sample={(trash) => formatTrashDate(sample, { trash })}
+          onChange={(value) => setDateFormat("trash", value)}
+        />
+      ),
+    },
+    {
+      icon: <HomeIcon />,
+      label: "formatRecentTime",
+      select: (
+        <FormatSelect
+          label={t("formatRecentTime")}
+          value={formats.recent}
+          options={RECENT_TIME_FORMATS}
+          defaultValue="relative"
+          sample={(recent) => formatRecentTime(recent === "relative" ? fiveMinutesAgo : sample, { recent })}
+          onChange={(value) => setDateFormat("recent", value)}
+        />
+      ),
+    },
+    {
+      icon: <ClockIcon />,
+      label: "formatHourCycle",
+      select: (
+        <FormatSelect
+          label={t("formatHourCycle")}
+          value={formats.hourCycle}
+          options={HOUR_CYCLES}
+          sample={(hourCycle) =>
+            format(HOUR_CYCLE_LABELS[hourCycle], { time: formatTime(sample, { hourCycle }) })
+          }
+          onChange={(value) => setDateFormat("hourCycle", value)}
+        />
+      ),
+    },
+  ];
   return (
     <section className="settings-group">
-      <p className="settings-description">{t("languageDescription")}</p>
-      <div className="setting-rows language-options" role="radiogroup" aria-label={t("language")}>
-        {LANGUAGES.map((option) => {
-          const selected = option === language;
-          return (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              lang={option}
-              className={selected ? "setting-row choice-row selected" : "setting-row choice-row"}
-              onClick={() => setLanguage(option)}
-            >
-              <span className="icon-tile language-code">{LANGUAGE_OPTIONS[option].code}</span>
-              <span className="setting-row-text setting-row-title">{t(LANGUAGE_OPTIONS[option].name)}</span>
-              {selected && (
-                <span className="choice-check">
-                  <CheckIcon />
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <h3>{t("formatsTitle")}</h3>
+      <p className="settings-description">{t("formatsDescription")}</p>
+      <div className="setting-rows">
+        {rows.map((row) => (
+          <div key={row.label} className="setting-row">
+            <span className="icon-tile">{row.icon}</span>
+            <div className="setting-row-text setting-row-title">{t(row.label)}</div>
+            <div className="setting-row-action">{row.select}</div>
+          </div>
+        ))}
       </div>
+      <button
+        type="button"
+        className="button settings-group-reset"
+        onClick={resetDateFormats}
+        disabled={isDefaultDateFormats(formats)}
+      >
+        <RestoreIcon />
+        {t("formatsReset")}
+      </button>
     </section>
   );
 }
@@ -268,6 +549,7 @@ function CustomThemeEditor({
         className="button custom-theme-reset"
         onClick={() => onChange({ ...CUSTOM_THEME_DEFAULTS[theme.base] })}
       >
+        <RestoreIcon />
         {t("customReset")}
       </button>
     </div>
@@ -275,41 +557,6 @@ function CustomThemeEditor({
 }
 
 /** A theme in a list: a tile, its name, an optional note and a check when chosen. */
-function ThemeRow({
-  selected,
-  tile,
-  label,
-  description,
-  onSelect,
-}: {
-  selected: boolean;
-  tile: ReactNode;
-  label: string;
-  description?: string;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      className={selected ? "setting-row choice-row selected" : "setting-row choice-row"}
-      onClick={onSelect}
-    >
-      {tile}
-      <span className="setting-row-text">
-        <span className="setting-row-title">{label}</span>
-        {description && <span className="settings-description">{description}</span>}
-      </span>
-      {selected && (
-        <span className="choice-check">
-          <CheckIcon />
-        </span>
-      )}
-    </button>
-  );
-}
-
 /** A small picture of a theme's window: sidebar, page and a few lines. */
 function ThemeSwatch({ theme, style }: { theme: string; style?: CSSProperties }) {
   return (
@@ -334,11 +581,11 @@ function ThemeGroup({ theme, onThemeChange, customTheme, onCustomThemeChange }: 
   return (
     <>
       <section className="settings-group">
-        <h3>{t("theme")}</h3>
+        <h3>{t("themeModeTitle")}</h3>
         <p className="settings-description">{t("themeDescription")}</p>
-        <div className="setting-rows" role="radiogroup" aria-label={t("theme")}>
+        <div className="setting-rows" role="radiogroup" aria-label={t("themeModeTitle")}>
           {MODE_OPTIONS.map((option) => (
-            <ThemeRow
+            <ChoiceRow
               key={option.value}
               selected={theme === option.value}
               tile={<ThemeSwatch theme={option.value} />}
@@ -354,7 +601,7 @@ function ThemeGroup({ theme, onThemeChange, customTheme, onCustomThemeChange }: 
         <p className="settings-description">{t("palettesDescription")}</p>
         <div className="setting-rows" role="radiogroup" aria-label={t("palettesTitle")}>
           {PALETTE_OPTIONS.map((option) => (
-            <ThemeRow
+            <ChoiceRow
               key={option.value}
               selected={theme === option.value}
               tile={<ThemeSwatch theme={option.value} />}
@@ -370,7 +617,7 @@ function ThemeGroup({ theme, onThemeChange, customTheme, onCustomThemeChange }: 
         <h3>{t("customThemeTitle")}</h3>
         <p className="settings-description">{t("customThemeDescription")}</p>
         <div className="setting-rows" role="radiogroup" aria-label={t("customThemeTitle")}>
-          <ThemeRow
+          <ChoiceRow
             selected={theme === "custom"}
             tile={<ThemeSwatch theme="custom" style={customPreviewStyle(customTheme)} />}
             label={t("themeCustom")}
@@ -386,8 +633,50 @@ function ThemeGroup({ theme, onThemeChange, customTheme, onCustomThemeChange }: 
   );
 }
 
+/** Start screen sections the user can show or hide, in screen order. */
+const HOME_SECTIONS: { id: HomeSection; icon: ReactNode; title: MessageKey; description: MessageKey }[] = [
+  { id: "recent", icon: <ClockIcon />, title: "showRecentTitle", description: "showRecentDescription" },
+  { id: "templates", icon: <PlusIcon />, title: "showTemplatesTitle", description: "showTemplatesDescription" },
+];
+
+function HomeSectionRow({ section }: { section: (typeof HOME_SECTIONS)[number] }) {
+  const hidden = useHomeSectionHidden(section.id);
+  return (
+    <SettingRow
+      icon={section.icon}
+      title={t(section.title)}
+      description={t(section.description)}
+      action={
+        <button
+          type="button"
+          className="button"
+          aria-pressed={!hidden}
+          onClick={() => setHomeSectionHidden(section.id, !hidden)}
+        >
+          {hidden ? <EyeIcon /> : <EyeOffIcon />}
+          {t(hidden ? "show" : "hide")}
+        </button>
+      }
+    />
+  );
+}
+
+/** What the start screen shows. */
+function HomeGroup() {
+  return (
+    <section className="settings-group">
+      <div className="setting-rows">
+        {HOME_SECTIONS.map((section) => (
+          <HomeSectionRow key={section.id} section={section} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
   const { workspaceName, canExportAll, busy, onExportAll, onBackup, info } = props;
+  const { onImportFiles, onImportFolder } = props;
   return (
     <>
       <section className="settings-group">
@@ -424,6 +713,34 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
       </section>
 
       <section className="settings-group">
+        <h3>{t("importTitle")}</h3>
+        <div className="setting-rows">
+          <SettingRow
+            icon={<UploadIcon />}
+            title={t("importFiles")}
+            description={t("importFilesDescription")}
+            action={
+              <button type="button" className="button" onClick={onImportFiles} disabled={busy}>
+                <UploadIcon />
+                {t("importAction")}
+              </button>
+            }
+          />
+          <SettingRow
+            icon={<FolderIcon />}
+            title={t("importFolder")}
+            description={t("importFolderDescription")}
+            action={
+              <button type="button" className="button" onClick={onImportFolder} disabled={busy}>
+                <FolderIcon />
+                {t("importAction")}
+              </button>
+            }
+          />
+        </div>
+      </section>
+
+      <section className="settings-group">
         <h3>{t("storage")}</h3>
         <div className="storage-card">
           <LockIcon />
@@ -442,7 +759,7 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
   );
 }
 
-function AboutSection({ info }: { info: AppInfo | null }) {
+function AboutSection({ info, onStartTour }: { info: AppInfo | null; onStartTour: () => void }) {
   const facts: MessageKey[] = ["aboutLocal", "aboutNoAccount", "aboutNoTelemetry", "aboutOpenSource"];
   return (
     <section className="settings-group about">
@@ -457,6 +774,19 @@ function AboutSection({ info }: { info: AppInfo | null }) {
           </li>
         ))}
       </ul>
+      <div className="setting-rows about-tour">
+        <SettingRow
+          icon={<MapIcon />}
+          title={t("tourRestartTitle")}
+          description={t("tourRestartDescription")}
+          action={
+            <button type="button" className="button" onClick={onStartTour}>
+              <MapIcon />
+              {t("tourRestartAction")}
+            </button>
+          }
+        />
+      </div>
       <details className="about-credits">
         <summary>{t("aboutCredits")}</summary>
         <p className="settings-description">{t("aboutIconCredit")}</p>
