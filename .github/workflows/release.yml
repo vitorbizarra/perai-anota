@@ -2,6 +2,15 @@ name: Release
 
 # Push a tag like v0.2.0 (matching "version" in tauri.conf.json) to build the
 # installers and attach them to a draft GitHub Release for review.
+#
+# The release notes come from .github/release-notes/<tag>.md, committed before
+# tagging. They become the release body and the notes the app shows before
+# installing an update (in latest.json), so edit that file, not the draft.
+#
+# Updates are signed with the key in the TAURI_SIGNING_PRIVATE_KEY and
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD secrets; its public half is the updater
+# "pubkey" in tauri.conf.json. Losing the key means installed apps can no
+# longer update themselves.
 on:
   push:
     tags:
@@ -37,6 +46,22 @@ jobs:
             exit 1
           fi
 
+      - name: Read the release notes
+        id: notes
+        shell: bash
+        run: |
+          file=".github/release-notes/$GITHUB_REF_NAME.md"
+          if [ ! -s "$file" ]; then
+            echo "::error::Missing release notes: $file"
+            exit 1
+          fi
+          {
+            echo 'body<<RELEASE_NOTES_EOF'
+            cat "$file"
+            echo
+            echo 'RELEASE_NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
@@ -62,10 +87,16 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'Peraí, Anota! ${{ github.ref_name }}'
-          releaseBody: 'Download the installer for your system from the assets below.'
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+          # The app updates with the same kind of package it was installed from
+          # (NSIS, MSI, .deb, .rpm, AppImage); the plain "windows-x86_64" entry,
+          # for anything else, points to the NSIS installer.
+          updaterJsonPreferNsis: true
