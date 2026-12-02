@@ -2800,6 +2800,14 @@ kbd {
   letter-spacing: 0.04em;
 }
 
+/* A date or time as the chosen language writes it, at the right of a row. */
+.format-sample {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .choice-check {
   display: inline-flex;
   flex: none;

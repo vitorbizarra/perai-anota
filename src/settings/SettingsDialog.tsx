@@ -4,9 +4,11 @@ import { appInfo, type AppInfo } from "../api/app";
 import {
   format,
   LANGUAGES,
+  locale,
   setLanguage,
   systemLanguage,
   t,
+  useLanguage,
   useLanguagePreference,
   type Language,
   type MessageKey,
@@ -19,6 +21,7 @@ import {
   DownloadIcon,
   EyeIcon,
   EyeOffIcon,
+  FileTextIcon,
   GlobeIcon,
   InfoIcon,
   LockIcon,
@@ -29,6 +32,7 @@ import {
   PlusIcon,
   RestoreIcon,
   SunIcon,
+  TrashIcon,
 } from "../sidebar/icons";
 import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import { resolveTheme, type ThemePreference } from "../theme";
@@ -203,31 +207,76 @@ function LanguageRow(props: {
 
 function LanguageGroup() {
   const preference = useLanguagePreference();
+  // Re-render the samples below when the language changes.
+  useLanguage();
+  const now = new Date();
+  const formats: { icon: ReactNode; label: MessageKey; sample: string }[] = [
+    {
+      icon: <FileTextIcon />,
+      label: "formatTemplateDate",
+      sample: now.toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" }),
+    },
+    {
+      icon: <TrashIcon />,
+      label: "formatTrashDate",
+      sample: new Intl.DateTimeFormat(locale(), { dateStyle: "short", timeStyle: "short" }).format(now),
+    },
+    {
+      icon: <ClockIcon />,
+      label: "formatRecentTime",
+      sample: new Intl.RelativeTimeFormat(locale(), { numeric: "auto" }).format(-5, "minute"),
+    },
+  ];
   return (
-    <section className="settings-group">
-      <p className="settings-description">{t("languageDescription")}</p>
-      <div className="setting-rows language-options" role="radiogroup" aria-label={t("language")}>
-        <LanguageRow
-          selected={preference === "system"}
-          tile={<MonitorIcon />}
-          title={t("languageSystem")}
-          description={format("languageSystemDescription", {
-            language: t(LANGUAGE_OPTIONS[systemLanguage()].name),
-          })}
-          onSelect={() => setLanguage("system")}
-        />
-        {LANGUAGES.map((option) => (
+    <>
+      <section className="settings-group">
+        <h3>{t("languageChoiceTitle")}</h3>
+        <p className="settings-description">{t("languageDescription")}</p>
+        <div className="setting-rows language-options" role="radiogroup" aria-label={t("language")}>
           <LanguageRow
-            key={option}
-            selected={preference === option}
-            tile={LANGUAGE_OPTIONS[option].code}
-            title={t(LANGUAGE_OPTIONS[option].name)}
-            lang={option}
-            onSelect={() => setLanguage(option)}
+            selected={preference === "system"}
+            tile={<MonitorIcon />}
+            title={t("languageSystem")}
+            description={format("languageSystemDescription", {
+              language: t(LANGUAGE_OPTIONS[systemLanguage()].name),
+            })}
+            onSelect={() => setLanguage("system")}
           />
-        ))}
-      </div>
-    </section>
+          {LANGUAGES.map((option) => (
+            <LanguageRow
+              key={option}
+              selected={preference === option}
+              tile={LANGUAGE_OPTIONS[option].code}
+              title={t(LANGUAGE_OPTIONS[option].name)}
+              lang={option}
+              onSelect={() => setLanguage(option)}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section className="settings-group">
+        <h3>{t("formatsTitle")}</h3>
+        <p className="settings-description">{t("formatsDescription")}</p>
+        <div className="setting-rows">
+          {formats.map((item) => (
+            <div key={item.label} className="setting-row">
+              <span className="icon-tile">{item.icon}</span>
+              <div className="setting-row-text setting-row-title">{t(item.label)}</div>
+              <div className="format-sample">{item.sample}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="settings-group">
+        <h3>{t("moreLanguagesTitle")}</h3>
+        <div className="storage-card">
+          <GlobeIcon />
+          <p className="settings-description">{t("moreLanguagesDescription")}</p>
+        </div>
+      </section>
+    </>
   );
 }
 

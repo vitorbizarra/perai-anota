@@ -36,8 +36,17 @@ export const ptBR = {
   appearance: "Aparência",
   language: "Idioma",
   languageDescription: "Idioma dos menus, botões e mensagens do app.",
+  languageChoiceTitle: "Idioma do app",
   languageSystem: "Seguir o sistema",
   languageSystemDescription: "Agora: {language}",
+  formatsTitle: "Datas e horários",
+  formatsDescription: "Como as datas aparecem no idioma escolhido.",
+  formatTemplateDate: "Data nos modelos de página",
+  formatTrashDate: "Data e hora na lixeira",
+  formatRecentTime: "Páginas recentes",
+  moreLanguagesTitle: "Outros idiomas",
+  moreLanguagesDescription:
+    "Por enquanto o app está em português e inglês. Quer ver o seu idioma aqui? Traduções são bem-vindas no repositório do projeto no GitHub.",
   // Language names are always shown in their own language.
   languageNamePtBR: "Português (Brasil)",
   languageNameEn: "English",
