@@ -263,7 +263,7 @@ export function Sidebar(props: SidebarProps) {
           <PanelLeftIcon />
         </button>
       </div>
-      <button type="button" className="sidebar-search" onClick={onSearch}>
+      <button type="button" className="sidebar-search" onClick={onSearch} data-tour="search">
         <SearchIcon />
         <span className="sidebar-search-label">{t("search")}</span>
         <kbd>{SEARCH_SHORTCUT_LABEL}</kbd>
@@ -277,7 +277,7 @@ export function Sidebar(props: SidebarProps) {
         <HomeIcon />
         {t("home")}
       </button>
-      <div className="sidebar-header">
+      <div className="sidebar-header" data-tour="pages">
         <span className="sidebar-heading">{t("pagesHeading")}</span>
         <button
           type="button"

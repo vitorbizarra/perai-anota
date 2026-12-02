@@ -387,6 +387,14 @@ export function UploadIcon() {
   );
 }
 
+export function ArrowLeftIcon() {
+  return (
+    <svg {...common}>
+      <path d="M13.5 8h-11M6.5 4l-4 4 4 4" />
+    </svg>
+  );
+}
+
 export function ArrowRightIcon() {
   return (
     <svg {...common}>

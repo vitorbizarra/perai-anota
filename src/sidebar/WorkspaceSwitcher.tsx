@@ -109,7 +109,7 @@ export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
   };
 
   return (
-    <div className="workspace-switcher" ref={rootRef}>
+    <div className="workspace-switcher" ref={rootRef} data-tour="workspaces">
       <button
         type="button"
         className="workspace-button"

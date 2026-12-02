@@ -107,7 +107,7 @@ export function EmptyState(props: EmptyStateProps) {
         )}
 
         {!templatesHidden && (
-          <section className="home-section">
+          <section className="home-section" data-tour="templates">
             <h2 className="home-section-title">
               <PlusIcon />
               {t("templatesTitle")}

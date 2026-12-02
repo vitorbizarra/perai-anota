@@ -42,6 +42,9 @@ import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
 import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
+import { Tour } from "./tour/Tour";
+import { markTourSeen, tourSeen } from "./tour/tourState";
+import { tourSteps } from "./tour/tourSteps";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
@@ -79,6 +82,12 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  // The tour opens by itself on the first launch.
+  const [tourOpen, setTourOpen] = useState(() => !tourSeen());
+  const closeTour = useCallback(() => {
+    markTourSeen();
+    setTourOpen(false);
+  }, []);
   /** A page opened from the trash, shown read-only until restored or deleted. */
   const [trashedPage, setTrashedPage] = useState<Page | null>(null);
   /** Page being moved with the "move to" picker. */
@@ -738,10 +747,15 @@ function App() {
           }
           footer={
             <div className="sidebar-actions">
-              <button type="button" className="sidebar-trash" onClick={() => setTrashOpen(true)}>
+              <button
+                type="button"
+                className="sidebar-trash"
+                onClick={() => setTrashOpen(true)}
+                data-tour="trash"
+              >
                 <TrashIcon /> {t("trash")}
               </button>
-              <button type="button" onClick={() => setSettingsOpen(true)}>
+              <button type="button" onClick={() => setSettingsOpen(true)} data-tour="settings">
                 <GearIcon /> {t("settings")}
               </button>
             </div>
@@ -904,6 +918,8 @@ function App() {
       </main>
 
       {notice && <Toast notice={notice} onDismiss={dismissNotice} />}
+
+      {tourOpen && <Tour steps={tourSteps()} onClose={closeTour} />}
 
       {settingsOpen && (
         <SettingsDialog
