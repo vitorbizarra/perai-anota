@@ -354,8 +354,11 @@ export const en: Record<MessageKey, string> = {
   tourSettingsTitle: "Settings",
   tourSettingsBody:
     "Theme, font, density, language, date formats, import, backup and the integration with AI assistants.",
-  tourDoneBody: "Enjoy your notes.",
   tourDoneTitle: "All set!",
+  tourDoneBody: "To see this tour again, go to Settings › About.",
+  tourRestartTitle: "App tour",
+  tourRestartDescription: "A quick walk through the main features.",
+  tourRestartAction: "Start tour",
   pageRestored: "Page restored.",
   undo: "Undo",
   greetingMorning: "Good morning",

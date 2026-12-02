@@ -354,8 +354,11 @@ export const ptBR = {
   tourSettingsTitle: "Configurações",
   tourSettingsBody:
     "Tema, fonte, densidade, idioma, formatos de data, importação, backup e a integração com assistentes de IA.",
-  tourDoneBody: "Bom proveito das suas anotações.",
   tourDoneTitle: "Tudo pronto!",
+  tourDoneBody: "Para ver este tour de novo, vá em Configurações › Sobre.",
+  tourRestartTitle: "Tour pelo app",
+  tourRestartDescription: "Um passeio rápido pelas principais funções.",
+  tourRestartAction: "Começar tour",
   pageDeletedForever: "Página excluída permanentemente.",
   trashOpenPage: "Abrir página",
   trashBannerTitle: "Esta página está na lixeira",

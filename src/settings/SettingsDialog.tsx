@@ -28,6 +28,7 @@ import {
   HomeIcon,
   InfoIcon,
   LockIcon,
+  MapIcon,
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
@@ -140,6 +141,7 @@ interface SettingsDialogProps {
   onBackup: () => void;
   onImportFiles: () => void;
   onImportFolder: () => void;
+  onStartTour: () => void;
   onClose: () => void;
 }
 
@@ -232,7 +234,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {section === "appearance-home" && <HomeGroup />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
-            {section === "about" && <AboutSection info={info} />}
+            {section === "about" && <AboutSection info={info} onStartTour={props.onStartTour} />}
           </div>
         </div>
       </div>
@@ -757,7 +759,7 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
   );
 }
 
-function AboutSection({ info }: { info: AppInfo | null }) {
+function AboutSection({ info, onStartTour }: { info: AppInfo | null; onStartTour: () => void }) {
   const facts: MessageKey[] = ["aboutLocal", "aboutNoAccount", "aboutNoTelemetry", "aboutOpenSource"];
   return (
     <section className="settings-group about">
@@ -772,6 +774,19 @@ function AboutSection({ info }: { info: AppInfo | null }) {
           </li>
         ))}
       </ul>
+      <div className="setting-rows about-tour">
+        <SettingRow
+          icon={<MapIcon />}
+          title={t("tourRestartTitle")}
+          description={t("tourRestartDescription")}
+          action={
+            <button type="button" className="button" onClick={onStartTour}>
+              <MapIcon />
+              {t("tourRestartAction")}
+            </button>
+          }
+        />
+      </div>
       <details className="about-credits">
         <summary>{t("aboutCredits")}</summary>
         <p className="settings-description">{t("aboutIconCredit")}</p>

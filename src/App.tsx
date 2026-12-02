@@ -82,7 +82,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
-  // The tour opens by itself on the first launch.
+  // The tour opens by itself on the first launch; Settings › About starts it again.
   const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const closeTour = useCallback(() => {
     markTourSeen();
@@ -934,6 +934,14 @@ function App() {
           onBackup={handleBackup}
           onImportFiles={() => void handleImport("files", null)}
           onImportFolder={() => void handleImport("folder", null)}
+          onStartTour={() => {
+            setSettingsOpen(false);
+            // Start from the start screen, where every part of the tour is visible.
+            setSelectedId(null);
+            setTrashedPage(null);
+            setSidebarCollapsed(false);
+            setTourOpen(true);
+          }}
           onClose={closeSettings}
         />
       )}

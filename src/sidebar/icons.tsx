@@ -387,6 +387,16 @@ export function UploadIcon() {
   );
 }
 
+/** A folded map: the app tour. */
+export function MapIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2 4l4-1.5 4 1.5 4-1.5v9.5L10 13.5 6 12 2 13.5z" />
+      <path d="M6 2.5V12M10 4v9.5" />
+    </svg>
+  );
+}
+
 export function ArrowLeftIcon() {
   return (
     <svg {...common}>

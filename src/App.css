@@ -3409,6 +3409,10 @@ kbd {
   min-width: 112px;
 }
 
+.about-tour {
+  margin-top: 18px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tour-spotlight,
   .tour-card,
