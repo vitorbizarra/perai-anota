@@ -15,11 +15,12 @@ import {
 
 import { t } from "../i18n";
 import {
-  ClipboardIcon,
   ConvertIcon,
   CopyIcon,
   DuplicateIcon,
   PaletteIcon,
+  PasteAboveIcon,
+  PasteBelowIcon,
   ScissorsIcon,
   TrashIcon,
 } from "../sidebar/icons";
@@ -51,7 +52,7 @@ const TURN_INTO: Record<string, PartialBlock<any, any, any>> = {
 };
 
 /**
- * Blocks copied or cut from this menu, for "Paste below". The system clipboard
+ * Blocks copied or cut from this menu, for "Paste above" and "Paste below". The system clipboard
  * gets them too, but the app may not read it back without asking.
  */
 let copiedBlocks: PartialBlock<any, any, any>[] | null = null;
@@ -223,10 +224,11 @@ export function BlockMenu() {
     editor.removeBlocks(blocks);
   };
 
-  const pasteBelow = () => {
+  const paste = (placement: "before" | "after") => {
     if (!copiedBlocks) return;
     const blocks = targetBlocks(editor, block);
-    editor.insertBlocks(copiedBlocks, blocks[blocks.length - 1], "after");
+    const reference = placement === "before" ? blocks[0] : blocks[blocks.length - 1];
+    editor.insertBlocks(copiedBlocks, reference, placement);
   };
 
   return (
@@ -250,8 +252,16 @@ export function BlockMenu() {
       </Components.Generic.Menu.Item>
       <Components.Generic.Menu.Item
         className="bn-menu-item"
-        icon={<ClipboardIcon />}
-        onClick={pasteBelow}
+        icon={<PasteAboveIcon />}
+        onClick={() => paste("before")}
+        disabled={copiedBlocks === null}
+      >
+        {t("blockPasteAbove")}
+      </Components.Generic.Menu.Item>
+      <Components.Generic.Menu.Item
+        className="bn-menu-item"
+        icon={<PasteBelowIcon />}
+        onClick={() => paste("after")}
         disabled={copiedBlocks === null}
       >
         {t("blockPasteBelow")}

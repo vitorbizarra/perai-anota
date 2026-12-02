@@ -396,11 +396,24 @@ export function ScissorsIcon() {
   );
 }
 
-export function ClipboardIcon() {
+/** A clipboard with an arrow pointing up: paste above. */
+export function PasteAboveIcon() {
   return (
     <svg {...common}>
       <path d="M5.5 3H4.3A1.3 1.3 0 0 0 3 4.3v8.4A1.3 1.3 0 0 0 4.3 14h7.4a1.3 1.3 0 0 0 1.3-1.3V4.3A1.3 1.3 0 0 0 11.7 3h-1.2" />
       <rect x="5.5" y="1.8" width="5" height="2.4" rx="0.8" />
+      <path d="M8 11.5V7M6.2 8.8 8 7l1.8 1.8" />
+    </svg>
+  );
+}
+
+/** A clipboard with an arrow pointing down: paste below. */
+export function PasteBelowIcon() {
+  return (
+    <svg {...common}>
+      <path d="M5.5 3H4.3A1.3 1.3 0 0 0 3 4.3v8.4A1.3 1.3 0 0 0 4.3 14h7.4a1.3 1.3 0 0 0 1.3-1.3V4.3A1.3 1.3 0 0 0 11.7 3h-1.2" />
+      <rect x="5.5" y="1.8" width="5" height="2.4" rx="0.8" />
+      <path d="M8 6.5V11M6.2 9.2 8 11l1.8-1.8" />
     </svg>
   );
 }

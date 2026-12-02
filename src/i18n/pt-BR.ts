@@ -160,6 +160,7 @@ export const ptBR = {
   blockDuplicate: "Duplicar",
   blockCopy: "Copiar",
   blockCut: "Recortar",
+  blockPasteAbove: "Colar acima",
   blockPasteBelow: "Colar abaixo",
   titlePlaceholder: "Sem título",
   addIcon: "Adicionar ícone",
