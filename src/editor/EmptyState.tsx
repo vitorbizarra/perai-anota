@@ -1,6 +1,7 @@
 import type { PageSummary } from "../api/pages";
 import { format, locale, t, type MessageKey } from "../i18n";
-import { ClockIcon, PlusIcon, SearchIcon } from "../sidebar/icons";
+import { setTemplatesHidden, useTemplatesHidden } from "../homePreferences";
+import { ClockIcon, CloseIcon, PlusIcon, SearchIcon } from "../sidebar/icons";
 import { PageGlyph } from "../sidebar/PageGlyph";
 import { PAGE_TEMPLATES, type PageTemplate } from "../templates/pageTemplates";
 import { TemplatePreview } from "../templates/TemplatePreview";
@@ -20,6 +21,8 @@ interface EmptyStateProps {
   onSearch: () => void;
   onOpenPage: (id: number) => void;
   onUseTemplate: (template: PageTemplate) => void;
+  /** Called after the user hides the templates section, to say how to bring it back. */
+  onTemplatesHidden: () => void;
 }
 
 function greetingKey(): MessageKey {
@@ -48,6 +51,8 @@ function timeAgo(at: number): string {
 export function EmptyState(props: EmptyStateProps) {
   const { workspaceName, searchShortcut, recent, onCreatePage, onSearch, onOpenPage, onUseTemplate } =
     props;
+  const { onTemplatesHidden } = props;
+  const templatesHidden = useTemplatesHidden();
   return (
     <div className="empty-state">
       <div className="home">
@@ -92,28 +97,41 @@ export function EmptyState(props: EmptyStateProps) {
           )}
         </section>
 
-        <section className="home-section">
-          <h2 className="home-section-title">
-            <PlusIcon />
-            {t("templatesTitle")}
-          </h2>
-          <div className="template-grid">
-            {PAGE_TEMPLATES.map((template) => (
+        {!templatesHidden && (
+          <section className="home-section">
+            <h2 className="home-section-title">
+              <PlusIcon />
+              {t("templatesTitle")}
               <button
-                key={template.id}
                 type="button"
-                className="template-card"
-                onClick={() => onUseTemplate(template)}
+                className="home-section-action"
+                onClick={() => {
+                  setTemplatesHidden(true);
+                  onTemplatesHidden();
+                }}
               >
-                <TemplatePreview template={template} />
-                <span className="template-text">
-                  <span className="template-name">{t(template.label)}</span>
-                  <span className="settings-description">{t(template.description)}</span>
-                </span>
+                <CloseIcon />
+                {t("hide")}
               </button>
-            ))}
-          </div>
-        </section>
+            </h2>
+            <div className="template-grid">
+              {PAGE_TEMPLATES.map((template) => (
+                <button
+                  key={template.id}
+                  type="button"
+                  className="template-card"
+                  onClick={() => onUseTemplate(template)}
+                >
+                  <TemplatePreview template={template} />
+                  <span className="template-text">
+                    <span className="template-name">{t(template.label)}</span>
+                    <span className="settings-description">{t(template.description)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

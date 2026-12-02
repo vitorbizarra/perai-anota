@@ -16,6 +16,7 @@ import {
   DatabaseIcon,
   DownloadIcon,
   GlobeIcon,
+  HomeIcon,
   InfoIcon,
   LockIcon,
   MoonIcon,
@@ -25,6 +26,7 @@ import {
 } from "../sidebar/icons";
 import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import { resolveTheme, type ThemePreference } from "../theme";
+import { setTemplatesHidden, useTemplatesHidden } from "../homePreferences";
 import { SettingRow } from "../ui/SettingRow";
 import { IntegrationsSection } from "./IntegrationsSection";
 // The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
@@ -138,7 +140,12 @@ export function SettingsDialog(props: SettingsDialogProps) {
 
           <div className="settings-content">
             {section === "language" && <LanguageGroup />}
-            {section === "appearance" && <ThemeGroup {...props} />}
+            {section === "appearance" && (
+              <>
+                <ThemeGroup {...props} />
+                <HomeGroup />
+              </>
+            )}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
             {section === "about" && <AboutSection info={info} />}
@@ -383,6 +390,33 @@ function ThemeGroup({ theme, onThemeChange, customTheme, onCustomThemeChange }: 
         )}
       </section>
     </>
+  );
+}
+
+/** What the start screen shows. */
+function HomeGroup() {
+  const templatesHidden = useTemplatesHidden();
+  return (
+    <section className="settings-group">
+      <h3>{t("homeSettingsTitle")}</h3>
+      <div className="setting-rows">
+        <SettingRow
+          icon={<HomeIcon />}
+          title={t("showTemplatesTitle")}
+          description={t("showTemplatesDescription")}
+          action={
+            <button
+              type="button"
+              className="button"
+              aria-pressed={!templatesHidden}
+              onClick={() => setTemplatesHidden(!templatesHidden)}
+            >
+              {t(templatesHidden ? "show" : "hide")}
+            </button>
+          }
+        />
+      </div>
+    </section>
   );
 }
 

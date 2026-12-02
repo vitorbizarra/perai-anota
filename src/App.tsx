@@ -702,6 +702,7 @@ function App() {
               recent={recentPages()}
               onOpenPage={setSelectedId}
               onUseTemplate={(template) => void handleUseTemplate(template)}
+              onTemplatesHidden={() => setNotice({ kind: "info", text: t("templatesHidden") })}
             />
           ) : (
             <div className="empty-state">
