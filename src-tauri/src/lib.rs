@@ -67,7 +67,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::PendingUpdate::default())
         .setup(|app| {
-            let data_dir = app.path().app_data_dir()?;
+            let data_dir = app.path().data_dir()?.join(app_paths::DATA_FOLDER);
             std::fs::create_dir_all(&data_dir)?;
             let database = data_dir.join(DATABASE_FILE);
             let conn = db::open(&database)?;

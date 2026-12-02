@@ -8,9 +8,20 @@ use std::path::PathBuf;
 /// it to name the app data folder.
 pub const APP_IDENTIFIER: &str = "io.github.vitorbizarra.perai-anota";
 
+/// Name of the folder holding the database, media and update backups, inside
+/// the platform data folder. Debug builds (`tauri dev`, `cargo build`) keep
+/// their own, so developing never touches, or migrates, the installed app’s
+/// notes. Release builds use the identifier, as Tauri’s `app_data_dir` does.
+pub const DATA_FOLDER: &str = if cfg!(debug_assertions) {
+    "io.github.vitorbizarra.perai-anota.dev"
+} else {
+    APP_IDENTIFIER
+};
+
 pub const DATABASE_FILE: &str = "notes.db";
 
-/// The platform data folder Tauri uses as the base of `app_data_dir`.
+/// The platform data folder Tauri uses as the base of `app_data_dir`; the
+/// same as `PathResolver::data_dir`.
 fn data_dir() -> Option<PathBuf> {
     let non_empty = |name: &str| {
         env::var_os(name)
@@ -29,7 +40,7 @@ fn data_dir() -> Option<PathBuf> {
 
 /// Path of the app's database file, as the app itself would open it.
 pub fn default_database_path() -> Option<PathBuf> {
-    data_dir().map(|dir| dir.join(APP_IDENTIFIER).join(DATABASE_FILE))
+    data_dir().map(|dir| dir.join(DATA_FOLDER).join(DATABASE_FILE))
 }
 
 #[cfg(test)]
@@ -44,8 +55,13 @@ mod tests {
     }
 
     #[test]
-    fn database_path_ends_with_identifier_and_file() {
+    fn database_path_ends_with_data_folder_and_file() {
         let path = default_database_path().expect("data folder available in tests");
-        assert!(path.ends_with(PathBuf::from(APP_IDENTIFIER).join(DATABASE_FILE)));
+        assert!(path.ends_with(PathBuf::from(DATA_FOLDER).join(DATABASE_FILE)));
+    }
+
+    #[test]
+    fn only_release_builds_use_the_installed_app_folder() {
+        assert_eq!(DATA_FOLDER == APP_IDENTIFIER, !cfg!(debug_assertions));
     }
 }
