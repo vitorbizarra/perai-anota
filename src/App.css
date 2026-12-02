@@ -831,6 +831,31 @@ body.is-selecting-blocks {
   text-decoration: line-through;
 }
 
+/* The ⋮⋮ block menu (editor/BlockMenu.tsx): muted icons like the app's own
+   menus, and "Delete" in the danger color like every other trash action. */
+.bn-mantine .bn-drag-handle-menu .mantine-Menu-itemSection svg {
+  color: var(--text-muted);
+}
+
+.bn-mantine .bn-drag-handle-menu .mantine-Menu-item.block-menu-danger,
+.bn-mantine .bn-drag-handle-menu .mantine-Menu-item.block-menu-danger svg {
+  color: var(--danger);
+}
+
+.bn-mantine .bn-drag-handle-menu .mantine-Menu-item.block-menu-danger:hover,
+.bn-mantine .bn-drag-handle-menu .mantine-Menu-item.block-menu-danger[data-hovered] {
+  background-color: var(--danger-soft);
+}
+
+.block-menu-swatch {
+  width: 16px;
+  height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
 /* BlockNote draws code blocks dark in both themes; in the light theme they use
    the light surface and Shiki's light token colors instead. */
 .bn-container[data-color-scheme="light"] .bn-block-content[data-content-type="codeBlock"] {

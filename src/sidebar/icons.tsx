@@ -366,3 +366,41 @@ export function ArrowsMoveIcon() {
     </svg>
   );
 }
+
+/** Two arrows in a loop, for turning something into something else. */
+export function ConvertIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 6.5a5 5 0 0 1 9-2.3M13.5 9.5a5 5 0 0 1-9 2.3" />
+      <path d="M11.8 1.8v2.6H9.2M4.2 14.2v-2.6h2.6" />
+    </svg>
+  );
+}
+
+export function DuplicateIcon() {
+  return (
+    <svg {...common}>
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+      <path d="M10.5 5.5V3.8a1.3 1.3 0 0 0-1.3-1.3H3.8a1.3 1.3 0 0 0-1.3 1.3v5.4a1.3 1.3 0 0 0 1.3 1.3h1.7M9.5 7.7v3.6M7.7 9.5h3.6" />
+    </svg>
+  );
+}
+
+export function ScissorsIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="4" cy="4.5" r="2" />
+      <circle cx="4" cy="11.5" r="2" />
+      <path d="M5.7 5.6 13.5 12M5.7 10.4 13.5 4" />
+    </svg>
+  );
+}
+
+export function ClipboardIcon() {
+  return (
+    <svg {...common}>
+      <path d="M5.5 3H4.3A1.3 1.3 0 0 0 3 4.3v8.4A1.3 1.3 0 0 0 4.3 14h7.4a1.3 1.3 0 0 0 1.3-1.3V4.3A1.3 1.3 0 0 0 11.7 3h-1.2" />
+      <rect x="5.5" y="1.8" width="5" height="2.4" rx="0.8" />
+    </svg>
+  );
+}

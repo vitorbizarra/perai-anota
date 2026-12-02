@@ -2,10 +2,8 @@ import { useEffect } from "react";
 import type { Block, BlockNoteEditor, PartialBlock } from "@blocknote/core";
 import { SideMenuExtension } from "@blocknote/core/extensions";
 import {
-  BlockColorsItem,
   DragHandleMenu,
   getDefaultReactSlashMenuItems,
-  RemoveBlockItem,
   TableColumnHeaderItem,
   TableRowHeaderItem,
   useBlockNoteEditor,
@@ -16,6 +14,15 @@ import {
 } from "@blocknote/react";
 
 import { t } from "../i18n";
+import {
+  ClipboardIcon,
+  ConvertIcon,
+  CopyIcon,
+  DuplicateIcon,
+  PaletteIcon,
+  ScissorsIcon,
+  TrashIcon,
+} from "../sidebar/icons";
 import { requestBlockSelection } from "./blockSelection";
 import { extractPlainText } from "./plainText";
 
@@ -91,7 +98,7 @@ function TurnIntoItem({ block }: { block: AnyBlock }) {
   return (
     <Components.Generic.Menu.Root position="right" sub portalElement={portalElement}>
       <Components.Generic.Menu.Trigger sub>
-        <Components.Generic.Menu.Item className="bn-menu-item" subTrigger>
+        <Components.Generic.Menu.Item className="bn-menu-item" subTrigger icon={<ConvertIcon />}>
           {t("blockTurnInto")}
         </Components.Generic.Menu.Item>
       </Components.Generic.Menu.Trigger>
@@ -115,6 +122,71 @@ function TurnIntoItem({ block }: { block: AnyBlock }) {
             </Components.Generic.Menu.Item>
           );
         })}
+      </Components.Generic.Menu.Dropdown>
+    </Components.Generic.Menu.Root>
+  );
+}
+
+/** BlockNote's colors, kept apart from its picker so the item has an icon like the rest. */
+const COLORS = ["default", "gray", "brown", "red", "orange", "yellow", "green", "blue", "purple", "pink"] as const;
+
+/** A colored "A", as BlockNote draws it, using its data-*-color styles. */
+function ColorSwatch({ text, background }: { text?: string; background?: string }) {
+  return (
+    <div
+      className="bn-color-icon block-menu-swatch"
+      data-text-color={text ?? "default"}
+      data-background-color={background ?? "default"}
+    >
+      A
+    </div>
+  );
+}
+
+function ColorsItem({ block }: { block: AnyBlock }) {
+  const Components = useComponentsContext()!;
+  const portalElement = usePortalElement();
+  const editor = useBlockNoteEditor<any, any, any>();
+  const dict = useDictionary();
+  const hasText = typeof block.props?.textColor === "string";
+  const hasBackground = typeof block.props?.backgroundColor === "string";
+  if (!hasText && !hasBackground) return null;
+
+  const setColor = (prop: "textColor" | "backgroundColor", color: string) => {
+    editor.transact(() => {
+      for (const target of targetBlocks(editor, block)) {
+        if (typeof target.props?.[prop] === "string") editor.updateBlock(target, { props: { [prop]: color } });
+      }
+    });
+  };
+
+  const section = (prop: "textColor" | "backgroundColor", title: string) => (
+    <>
+      <Components.Generic.Menu.Label>{title}</Components.Generic.Menu.Label>
+      {COLORS.map((color) => (
+        <Components.Generic.Menu.Item
+          key={prop + color}
+          className="bn-menu-item"
+          icon={prop === "textColor" ? <ColorSwatch text={color} /> : <ColorSwatch background={color} />}
+          checked={block.props[prop] === color}
+          onClick={() => setColor(prop, color)}
+        >
+          {dict.color_picker.colors[color]}
+        </Components.Generic.Menu.Item>
+      ))}
+    </>
+  );
+
+  return (
+    <Components.Generic.Menu.Root position="right" sub portalElement={portalElement}>
+      <Components.Generic.Menu.Trigger sub>
+        <Components.Generic.Menu.Item className="bn-menu-item" subTrigger icon={<PaletteIcon />}>
+          {dict.drag_handle.colors_menuitem}
+        </Components.Generic.Menu.Item>
+      </Components.Generic.Menu.Trigger>
+      <Components.Generic.Menu.Dropdown sub className="bn-menu-dropdown bn-color-picker-dropdown">
+        {hasText && section("textColor", dict.color_picker.text_title)}
+        {hasBackground && section("backgroundColor", dict.color_picker.background_title)}
       </Components.Generic.Menu.Dropdown>
     </Components.Generic.Menu.Root>
   );
@@ -161,29 +233,37 @@ export function BlockMenu() {
     <DragHandleMenu>
       <SelectOnOpen blockId={block.id} />
       <TurnIntoItem block={block} />
-      <BlockColorsItem>{dict.drag_handle.colors_menuitem}</BlockColorsItem>
+      <ColorsItem block={block} />
       <Components.Generic.Menu.Divider className="bn-menu-divider" />
-      <Components.Generic.Menu.Item className="bn-menu-item" onClick={duplicate}>
+      <Components.Generic.Menu.Item className="bn-menu-item" icon={<DuplicateIcon />} onClick={duplicate}>
         {t("blockDuplicate")}
       </Components.Generic.Menu.Item>
       <Components.Generic.Menu.Item
         className="bn-menu-item"
+        icon={<CopyIcon />}
         onClick={() => copyBlocks(editor, targetBlocks(editor, block))}
       >
         {t("blockCopy")}
       </Components.Generic.Menu.Item>
-      <Components.Generic.Menu.Item className="bn-menu-item" onClick={cut}>
+      <Components.Generic.Menu.Item className="bn-menu-item" icon={<ScissorsIcon />} onClick={cut}>
         {t("blockCut")}
       </Components.Generic.Menu.Item>
       <Components.Generic.Menu.Item
         className="bn-menu-item"
+        icon={<ClipboardIcon />}
         onClick={pasteBelow}
         disabled={copiedBlocks === null}
       >
         {t("blockPasteBelow")}
       </Components.Generic.Menu.Item>
       <Components.Generic.Menu.Divider className="bn-menu-divider" />
-      <RemoveBlockItem>{dict.drag_handle.delete_menuitem}</RemoveBlockItem>
+      <Components.Generic.Menu.Item
+        className="bn-menu-item block-menu-danger"
+        icon={<TrashIcon />}
+        onClick={() => editor.removeBlocks(targetBlocks(editor, block))}
+      >
+        {dict.drag_handle.delete_menuitem}
+      </Components.Generic.Menu.Item>
       <TableRowHeaderItem>{dict.drag_handle.header_row_menuitem}</TableRowHeaderItem>
       <TableColumnHeaderItem>{dict.drag_handle.header_column_menuitem}</TableColumnHeaderItem>
     </DragHandleMenu>
