@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { Block, BlockNoteEditor, PartialBlock } from "@blocknote/core";
 import { SideMenuExtension } from "@blocknote/core/extensions";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@blocknote/react";
 
 import { t } from "../i18n";
+import { requestBlockSelection } from "./blockSelection";
 import { extractPlainText } from "./plainText";
 
 /**
@@ -118,6 +120,13 @@ function TurnIntoItem({ block }: { block: AnyBlock }) {
   );
 }
 
+/** Rendered inside the open menu: selects the block while the menu is open. */
+function SelectOnOpen({ blockId }: { blockId: string }) {
+  const editor = useBlockNoteEditor<any, any, any>();
+  useEffect(() => requestBlockSelection(editor, blockId), [editor, blockId]);
+  return null;
+}
+
 export function BlockMenu() {
   const Components = useComponentsContext()!;
   const dict = useDictionary();
@@ -150,6 +159,7 @@ export function BlockMenu() {
 
   return (
     <DragHandleMenu>
+      <SelectOnOpen blockId={block.id} />
       <TurnIntoItem block={block} />
       <BlockColorsItem>{dict.drag_handle.colors_menuitem}</BlockColorsItem>
       <Components.Generic.Menu.Divider className="bn-menu-divider" />

@@ -103,6 +103,13 @@ function contentRect(container: HTMLElement, element: Element) {
   };
 }
 
+const SELECT_BLOCK_EVENT = "perai-anota:select-block";
+
+/** Selects a block as Esc would, from outside the hook (e.g. the ⋮⋮ menu). */
+export function requestBlockSelection(editor: AnyEditor, id: string): void {
+  editor.domElement?.dispatchEvent(new CustomEvent(SELECT_BLOCK_EVENT, { detail: id, bubbles: true }));
+}
+
 export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const root = rootRef.current;
@@ -325,7 +332,8 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
       }
 
       if (!container.contains(target) || target.closest(NO_BOX_START)) {
-        if (!target.closest(".bn-side-menu")) clear();
+        // The ⋮⋮ handle and its menu act on the selection: keep it.
+        if (!target.closest(".bn-side-menu, .bn-menu-dropdown")) clear();
         return;
       }
       // An empty spot: a drag draws a selection box, a click places the cursor.
@@ -356,6 +364,8 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
 
     const handleSelectionKeys = (event: KeyboardEvent) => {
       if (!selected) return;
+      // While a menu (e.g. the ⋮⋮ one) has the focus, its keys are its own.
+      if ((document.activeElement as HTMLElement | null)?.closest("[role='menu']")) return;
       const mod = event.ctrlKey || event.metaKey;
       const stop = () => {
         event.preventDefault();
@@ -428,11 +438,21 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
     });
     const handleResize = () => drawHighlights();
 
+    // Opening a block's ⋮⋮ menu selects that block, unless it is already part
+    // of the selection, whose blocks the menu then acts on.
+    const handleSelectRequest = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      if (selected?.ids.includes(id)) return;
+      select({ ids: [id], anchor: id, head: id });
+    };
+    root.addEventListener(SELECT_BLOCK_EVENT, handleSelectRequest);
+
     document.addEventListener("mousedown", handleMouseDown, true);
     window.addEventListener("keydown", handleSelectionKeys, true);
     window.addEventListener("keydown", handleEscape);
     window.addEventListener("resize", handleResize);
     return () => {
+      root.removeEventListener(SELECT_BLOCK_EVENT, handleSelectRequest);
       document.removeEventListener("mousedown", handleMouseDown, true);
       window.removeEventListener("keydown", handleSelectionKeys, true);
       window.removeEventListener("keydown", handleEscape);
