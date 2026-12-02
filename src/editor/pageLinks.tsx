@@ -26,6 +26,8 @@ export interface LinkedPage {
 // --- Pages known to the app, kept up to date by App -------------------------
 
 let knownPages = new Map<number, LinkedPage>();
+/** Last title seen for each page, kept after it leaves, for links to it. */
+const lastTitles = new Map<number, string>();
 let openPageHandler: (id: number) => void = () => {};
 let restorePageHandler: (id: number) => void = () => {};
 const listeners = new Set<() => void>();
@@ -33,6 +35,7 @@ const listeners = new Set<() => void>();
 /** Tells page links the current titles and icons of the workspace's pages. */
 export function setLinkedPages(pages: readonly LinkedPage[]): void {
   knownPages = new Map(pages.map((page) => [page.id, page]));
+  for (const page of pages) lastTitles.set(page.id, page.title);
   for (const listener of listeners) listener();
 }
 
@@ -71,8 +74,9 @@ export const pageLinkSpec = createReactInlineContentSpec(
       const { pageId, title } = inlineContent.props;
       const page = useLinkedPage(pageId);
       const [menu, setMenu] = useState<{ x: number; y: number; trashed: boolean } | null>(null);
-      // A page that is no longer here (trashed or moved away) keeps its old title.
-      const label = (page ? page.title : title) || t("untitledPage");
+      // A page that is no longer here (trashed or moved away) keeps its old
+      // title: the last one seen in this session, else the copy in the link.
+      const label = (page ? page.title : (lastTitles.get(pageId) ?? title)) || t("untitledPage");
 
       /** Deletes this link, with the space inserted after it. */
       const removeLink = () => {
@@ -198,9 +202,11 @@ function mapBlocks<T>(blocks: readonly T[], map: (item: InlineLike) => unknown):
 export function withCurrentLinkTitles<T>(blocks: readonly T[]): T[] {
   return mapBlocks(blocks, (item) => {
     if (item.type !== "pageLink") return item;
-    const page = knownPages.get(Number(item.props?.pageId));
-    return page && page.title !== item.props?.title
-      ? { ...item, props: { ...item.props, title: page.title } }
+    const id = Number(item.props?.pageId);
+    // A page that just left (e.g. trashed) still has its last title known.
+    const current = knownPages.get(id)?.title ?? lastTitles.get(id);
+    return current !== undefined && current !== item.props?.title
+      ? { ...item, props: { ...item.props, title: current } }
       : item;
   });
 }
