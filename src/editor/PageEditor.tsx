@@ -153,6 +153,27 @@ export function PageEditor(props: PageEditorProps) {
     editor.focus();
   };
 
+  // The editor handles Ctrl+Z and Ctrl+Y only while it has the focus. After a
+  // click elsewhere, such as a block's ⋮⋮ menu or the sidebar, they still undo
+  // and redo the open page, unless the focus is in a field with its own undo
+  // (the title, a search box) or a dialog is open.
+  useEffect(() => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented) return;
+      const key = event.key.toLowerCase();
+      const redo = key === "y" || (key === "z" && event.shiftKey);
+      if (key !== "z" && !redo) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active?.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (document.querySelector("[role='dialog']")) return;
+      event.preventDefault();
+      if (redo) editor.redo();
+      else editor.undo();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [editor]);
+
   /** "/página": creates a subpage, links to it where the cursor is and opens it. */
   const createSubpageItem: DefaultReactSuggestionItem = {
     title: t("slashPageTitle"),
