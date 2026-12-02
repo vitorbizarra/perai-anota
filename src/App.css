@@ -2817,6 +2817,7 @@ kbd {
 }
 
 .calendar-day {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2850,8 +2851,57 @@ kbd {
   color: var(--text-muted);
 }
 
+/* Chosen days: tinted, with an accent outline around each block of days next
+   to each other (the joins-* classes drop the outline on the sides shared
+   with a neighbor; the dividers between the days stay, tinted with the accent). */
 .calendar-day.selected {
   background: var(--accent-soft);
+}
+
+.calendar-day.selected::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+.calendar-day.joins-after {
+  border-right-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.calendar-day.joins-below {
+  border-bottom-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.calendar-day.joins-before::after {
+  border-left-width: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.calendar-day.joins-after::after {
+  border-right-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.calendar-day.joins-above::after {
+  border-top-width: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.calendar-day.joins-below::after {
+  border-bottom-width: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Where a Shift + click range starts. */
+.calendar-day.anchor .calendar-day-number {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 .calendar-day-number {
@@ -2995,6 +3045,32 @@ kbd {
   margin-top: 0;
 }
 
+/* "Clear selection" stays visible, unlike the start screen’s hover actions. */
+.calendar-agenda .home-section-action {
+  opacity: 1;
+}
+
+.calendar-agenda-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.calendar-agenda-day {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.calendar-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
 .calendar-agenda-item {
   align-items: stretch;
   width: 100%;
@@ -3064,6 +3140,26 @@ kbd {
 
 .event-form-row.single {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.event-form-row.event-times {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 4px;
+}
+
+/* The days apart a new event goes on, one chip each. */
+.event-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.event-day-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .event-form-error {

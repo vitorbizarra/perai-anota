@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from "react";
 
 import {
   createEvent,
@@ -11,10 +11,11 @@ import {
 import { WORKSPACE_COLORS } from "../api/workspaces";
 import { useDateFormats } from "../dateFormats";
 import { format, t } from "../i18n";
-import { CalendarIcon, ChevronIcon, ChevronLeftIcon, PlusIcon, UndoIcon } from "../sidebar/icons";
+import { CalendarIcon, ChevronIcon, ChevronLeftIcon, CloseIcon, PlusIcon, UndoIcon } from "../sidebar/icons";
 import type { Notice } from "../ui/Toast";
 import {
   addDays,
+  formatDayRange,
   formatDayTitle,
   formatEventTime,
   formatEventWhen,
@@ -26,10 +27,14 @@ import {
   todayIso,
   weekdayNames,
 } from "./calendarDates";
+import { clickDay, isContiguous, singleDay, sortedDays, type DaySelection } from "./daySelection";
 import { EventDialog } from "./EventDialog";
 
 /** Events shown in a day cell before "+N more". */
 const MAX_CHIPS = 3;
+
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
+const TOGGLE_KEY_LABEL = IS_MAC ? "⌘" : "Ctrl";
 
 interface CalendarViewProps {
   workspaceId: number;
@@ -39,7 +44,7 @@ interface CalendarViewProps {
 }
 
 /** What the event dialog is doing, if it is open. */
-type Editing = { kind: "create"; date: string } | { kind: "edit"; event: CalendarEvent };
+type Editing = { kind: "create"; dates: string[] } | { kind: "edit"; event: CalendarEvent };
 
 /**
  * Order of the events on one day: those taking several days first, so their
@@ -62,9 +67,16 @@ function eventStyle(event: CalendarEvent): CSSProperties {
   return { "--event-color": color ?? "var(--accent)" } as CSSProperties;
 }
 
-/** The calendar page: a month of events, and the agenda of the chosen day. */
+/** The title of the chosen days: one day, a run of days, or how many. */
+function selectionTitle(days: readonly string[]): string {
+  if (days.length === 1) return formatDayTitle(days[0]);
+  if (isContiguous(days)) return formatDayRange(days[0], days[days.length - 1]);
+  return format("calendarDaysSelected", { count: String(days.length) });
+}
+
+/** The calendar page: a month of events, and the agenda of the chosen days. */
 export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: CalendarViewProps) {
-  const [selected, setSelected] = useState(todayIso);
+  const [selection, setSelection] = useState<DaySelection>(() => singleDay(todayIso()));
   const [month, setMonth] = useState(() => {
     const today = new Date();
     return { year: today.getFullYear(), month: today.getMonth() };
@@ -75,8 +87,12 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
   useDateFormats();
 
   const days = useMemo(() => monthGrid(month.year, month.month), [month]);
-  const from = toIsoDate(days[0]);
-  const to = toIsoDate(days[days.length - 1]);
+  const chosen = useMemo(() => sortedDays(selection), [selection]);
+  // Load the days on screen and every chosen day, which may be in other months.
+  const gridFirst = toIsoDate(days[0]);
+  const gridLast = toIsoDate(days[days.length - 1]);
+  const from = chosen[0] < gridFirst ? chosen[0] : gridFirst;
+  const to = chosen[chosen.length - 1] > gridLast ? chosen[chosen.length - 1] : gridLast;
 
   const reload = useCallback(() => {
     listEvents(workspaceId, from, to).then(setEvents).catch(onError);
@@ -84,11 +100,11 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
 
   useEffect(reload, [reload]);
 
-  /** Each day on screen with the events taking place on it. */
+  /** Each loaded day with the events taking place on it. */
   const eventsByDay = useMemo(() => {
     const byDay = new Map<string, CalendarEvent[]>();
     for (const event of events) {
-      // Only the days on screen: an event may start before or end after them.
+      // Only the loaded days: an event may start before or end after them.
       const last = event.endDate < to ? event.endDate : to;
       for (let day = event.startDate > from ? event.startDate : from; day <= last; day = addDays(day, 1)) {
         const list = byDay.get(day);
@@ -100,30 +116,102 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
     return byDay;
   }, [events, from, to]);
 
-  /** Selects a day, showing its month if it is outside the one on screen. */
-  const selectDay = (iso: string) => {
-    setSelected(iso);
+  /**
+   * The agenda: the chosen days that have events, each event listed once,
+   * under the first chosen day it takes place on.
+   */
+  const agenda = useMemo(() => {
+    const listed = new Set<number>();
+    return chosen.flatMap((day) => {
+      const fresh = (eventsByDay.get(day) ?? []).filter((event) => !listed.has(event.id));
+      for (const event of fresh) listed.add(event.id);
+      return fresh.length > 0 ? [{ day, events: fresh }] : [];
+    });
+  }, [chosen, eventsByDay]);
+
+  const showMonthOf = (iso: string) => {
     const date = parseIsoDate(iso);
     if (date.getFullYear() !== month.year || date.getMonth() !== month.month) {
       setMonth({ year: date.getFullYear(), month: date.getMonth() });
     }
   };
 
+  /** Chooses only this day, showing its month. */
+  const selectOnly = (iso: string) => {
+    setSelection(singleDay(iso));
+    showMonthOf(iso);
+  };
+
+  /** A click on a day: Ctrl/⌘ adds or removes it, Shift chooses a range. */
+  const handleDayClick = (iso: string, event: MouseEvent) => {
+    event.stopPropagation();
+    const toggle = IS_MAC ? event.metaKey : event.ctrlKey;
+    if (!toggle && !event.shiftKey) {
+      selectOnly(iso);
+      return;
+    }
+    // Picking several days never jumps to another month under the pointer.
+    setSelection((current) => clickDay(current, iso, { toggle, shift: event.shiftKey }));
+  };
+
+  /** Shift + click would otherwise select the text of the days in between. */
+  const preventTextSelection = (event: MouseEvent) => {
+    if (event.shiftKey || event.ctrlKey || event.metaKey) event.preventDefault();
+  };
+
+  // Escape goes back from several days to the last one clicked.
+  useEffect(() => {
+    if (editing || selection.days.size < 2) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelection((current) => singleDay(current.anchor));
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [editing, selection.days.size]);
+
   const shiftMonth = (delta: number) => {
     const next = new Date(month.year, month.month + delta, 1);
     setMonth({ year: next.getFullYear(), month: next.getMonth() });
   };
 
+  /** Creates the same event on each of several days apart, offering to undo. */
+  const createOnEachDay = async (dates: readonly string[], fields: EventFields) => {
+    const created = await Promise.all(
+      dates.map((day) => createEvent(workspaceId, { ...fields, startDate: day, endDate: day })),
+    );
+    onNotice({
+      kind: "info",
+      text: format("eventsCreated", { count: String(created.length) }),
+      action: {
+        label: t("undo"),
+        icon: <UndoIcon />,
+        onAction: () => {
+          Promise.all(created.map((event) => deleteEvent(event.id)))
+            .then(reload)
+            .catch(onError);
+        },
+      },
+    });
+  };
+
   const handleSubmit = async (fields: EventFields) => {
     if (!editing) return;
     try {
-      if (editing.kind === "create") await createEvent(workspaceId, fields);
-      else await updateEvent(editing.event.id, fields);
+      if (editing.kind === "edit") {
+        await updateEvent(editing.event.id, fields);
+        if (!selection.days.has(fields.startDate)) selectOnly(fields.startDate);
+      } else if (editing.dates.length > 1 && !isContiguous(editing.dates)) {
+        await createOnEachDay(editing.dates, fields);
+      } else {
+        await createEvent(workspaceId, fields);
+        if (!selection.days.has(fields.startDate)) selectOnly(fields.startDate);
+      }
       setEditing(null);
-      selectDay(fields.startDate);
-      reload();
     } catch (err) {
       onError(err);
+    } finally {
+      // Some events may exist even when creating others failed.
+      reload();
     }
   };
 
@@ -150,7 +238,7 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
   };
 
   const today = todayIso();
-  const selectedEvents = eventsByDay.get(selected) ?? [];
+  const several = chosen.length > 1;
 
   return (
     <div className="calendar">
@@ -160,7 +248,7 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
           <p className="settings-description">{format("homeWorkspace", { workspace: workspaceName })}</p>
         </div>
         <div className="calendar-controls">
-          <button type="button" className="button" onClick={() => selectDay(today)}>
+          <button type="button" className="button" onClick={() => selectOnly(today)}>
             {t("calendarToday")}
           </button>
           <div className="calendar-step">
@@ -186,7 +274,7 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
           <button
             type="button"
             className="button primary"
-            onClick={() => setEditing({ kind: "create", date: selected })}
+            onClick={() => setEditing({ kind: "create", dates: chosen })}
           >
             <PlusIcon />
             {t("newEvent")}
@@ -195,7 +283,12 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
       </header>
 
       <div className="calendar-body">
-        <div className="calendar-month" role="grid" aria-label={formatMonthTitle(month.year, month.month)}>
+        <div
+          className="calendar-month"
+          role="grid"
+          aria-multiselectable="true"
+          aria-label={formatMonthTitle(month.year, month.month)}
+        >
           <div className="calendar-weekdays" role="row">
             {weekdayNames().map((name) => (
               <span key={name} role="columnheader">
@@ -207,13 +300,20 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
             {days.map((day, index) => {
               const iso = toIsoDate(day);
               const weekStart = index % 7 === 0;
+              const isSelected = selection.days.has(iso);
               const dayEvents = eventsByDay.get(iso) ?? [];
               const hidden = dayEvents.length - MAX_CHIPS;
               const className = [
                 "calendar-day",
                 day.getMonth() !== month.month && "outside",
                 iso === today && "today",
-                iso === selected && "selected",
+                isSelected && "selected",
+                // Chosen neighbors join into one highlighted block.
+                isSelected && !weekStart && selection.days.has(addDays(iso, -1)) && "joins-before",
+                isSelected && index % 7 !== 6 && selection.days.has(addDays(iso, 1)) && "joins-after",
+                isSelected && index >= 7 && selection.days.has(addDays(iso, -7)) && "joins-above",
+                isSelected && index < days.length - 7 && selection.days.has(addDays(iso, 7)) && "joins-below",
+                several && iso === selection.anchor && "anchor",
               ]
                 .filter(Boolean)
                 .join(" ");
@@ -221,20 +321,18 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
                 <div
                   key={iso}
                   role="gridcell"
-                  aria-selected={iso === selected}
+                  aria-selected={isSelected}
                   className={className}
-                  onClick={() => selectDay(iso)}
-                  onDoubleClick={() => setEditing({ kind: "create", date: iso })}
+                  onMouseDown={preventTextSelection}
+                  onClick={(e) => handleDayClick(iso, e)}
+                  onDoubleClick={() => setEditing({ kind: "create", dates: [iso] })}
                 >
                   <button
                     type="button"
                     className="calendar-day-number"
                     aria-label={formatDayTitle(iso)}
                     aria-current={iso === today ? "date" : undefined}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      selectDay(iso);
-                    }}
+                    onClick={(e) => handleDayClick(iso, e)}
                   >
                     {day.getDate()}
                   </button>
@@ -264,7 +362,7 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
                         aria-label={`${title}, ${formatEventWhen(event)}`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelected(iso);
+                          if (!selection.days.has(iso)) setSelection(singleDay(iso));
                           setEditing({ kind: "edit", event });
                         }}
                         onDoubleClick={(e) => e.stopPropagation()}
@@ -280,10 +378,8 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
                     <button
                       type="button"
                       className="calendar-more"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        selectDay(iso);
-                      }}
+                      onMouseDown={preventTextSelection}
+                      onClick={(e) => handleDayClick(iso, e)}
                     >
                       {format("calendarMoreEvents", { count: String(hidden + 1) })}
                     </button>
@@ -297,46 +393,71 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
         <aside className="calendar-agenda" aria-live="polite">
           <h2 className="home-section-title">
             <CalendarIcon />
-            {formatDayTitle(selected)}
+            {selectionTitle(chosen)}
+            {several && (
+              <button
+                type="button"
+                className="home-section-action"
+                onClick={() => setSelection((current) => singleDay(current.anchor))}
+              >
+                <CloseIcon />
+                {t("calendarClearSelection")}
+              </button>
+            )}
           </h2>
-          {selectedEvents.length > 0 ? (
-            <div className="setting-rows calendar-agenda-list">
-              {selectedEvents.map((event) => (
-                <button
-                  key={event.id}
-                  type="button"
-                  className="setting-row calendar-agenda-item"
-                  style={eventStyle(event)}
-                  onClick={() => setEditing({ kind: "edit", event })}
-                >
-                  <span className="calendar-agenda-bar" aria-hidden="true" />
-                  <span className="setting-row-text">
-                    <span className="setting-row-title">{event.title || t("untitledEvent")}</span>
-                    <span className="settings-description">{formatEventWhen(event)}</span>
-                    {event.notes && <span className="calendar-agenda-notes">{event.notes}</span>}
-                  </span>
-                </button>
-              ))}
-            </div>
+          {agenda.length > 0 ? (
+            agenda.map(({ day, events: dayEvents }) => (
+              <section key={day} className="calendar-agenda-group">
+                {several && <h3 className="calendar-agenda-day">{formatDayTitle(day)}</h3>}
+                <div className="setting-rows calendar-agenda-list">
+                  {dayEvents.map((event) => (
+                    <button
+                      key={event.id}
+                      type="button"
+                      className="setting-row calendar-agenda-item"
+                      style={eventStyle(event)}
+                      onClick={() => setEditing({ kind: "edit", event })}
+                    >
+                      <span className="calendar-agenda-bar" aria-hidden="true" />
+                      <span className="setting-row-text">
+                        <span className="setting-row-title">{event.title || t("untitledEvent")}</span>
+                        <span className="settings-description">{formatEventWhen(event)}</span>
+                        {event.notes && <span className="calendar-agenda-notes">{event.notes}</span>}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ))
           ) : (
-            <p className="home-empty settings-description">{t("calendarDayEmpty")}</p>
+            <p className="home-empty settings-description">
+              {t(several ? "calendarSelectionEmpty" : "calendarDayEmpty")}
+            </p>
           )}
           <button
             type="button"
             className="button calendar-agenda-add"
-            onClick={() => setEditing({ kind: "create", date: selected })}
+            onClick={() => setEditing({ kind: "create", dates: chosen })}
           >
             <PlusIcon />
             {t("calendarAddEvent")}
           </button>
+          <div className="calendar-hints settings-description">
+            <span>
+              <kbd>{TOGGLE_KEY_LABEL}</kbd> {t("calendarHintToggle")}
+            </span>
+            <span>
+              <kbd>Shift</kbd> {t("calendarHintRange")}
+            </span>
+          </div>
         </aside>
       </div>
 
       {editing && (
         <EventDialog
-          key={editing.kind === "edit" ? editing.event.id : `new:${editing.date}`}
+          key={editing.kind === "edit" ? editing.event.id : `new:${editing.dates.join(",")}`}
           event={editing.kind === "edit" ? editing.event : null}
-          date={editing.kind === "edit" ? editing.event.startDate : editing.date}
+          dates={editing.kind === "edit" ? [editing.event.startDate] : editing.dates}
           onSubmit={(fields) => void handleSubmit(fields)}
           onDelete={editing.kind === "edit" ? () => void handleDelete(editing.event) : undefined}
           onCancel={() => setEditing(null)}

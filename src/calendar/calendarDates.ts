@@ -94,6 +94,24 @@ export function formatDayTitle(iso: string): string {
   );
 }
 
+/** "2 – 5 de dezembro", "December 2 – 5"; the year only outside the current one. */
+export function formatDayRange(first: string, last: string): string {
+  const start = parseIsoDate(first);
+  const end = parseIsoDate(last);
+  const thisYear = new Date().getFullYear();
+  const showYear = start.getFullYear() !== thisYear || end.getFullYear() !== thisYear;
+  return new Intl.DateTimeFormat(locale(), {
+    day: "numeric",
+    month: "long",
+    ...(showYear ? { year: "numeric" } : {}),
+  }).formatRange(start, end);
+}
+
+/** "2 de dez.", "Dec 2": a day in a list of days. */
+export function formatShortDay(iso: string): string {
+  return new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short" }).format(parseIsoDate(iso));
+}
+
 /** A stored HH:MM, as the chosen hour format writes it. */
 export function formatEventTime(time: string): string {
   const [hour, minute] = time.split(":").map(Number);
