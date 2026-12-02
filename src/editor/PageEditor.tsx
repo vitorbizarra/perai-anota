@@ -9,6 +9,8 @@ import {
 import { en as blockNoteEn, pt as blockNotePt } from "@blocknote/core/locales";
 import {
   getDefaultReactSlashMenuItems,
+  SideMenu,
+  SideMenuController,
   SuggestionMenuController,
   useCreateBlockNote,
   type DefaultReactSuggestionItem,
@@ -27,6 +29,7 @@ import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
 import { ImageIcon, PageIcon, RedoIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
+import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
 import { editorSchema, syntaxHighlighter } from "./schema";
 import { IconContent } from "../ui/IconContent";
@@ -293,8 +296,15 @@ export function PageEditor(props: PageEditorProps) {
           onKeyDown={handleTitleKeyDown}
           aria-label={t("titlePlaceholder")}
         />
-        <BlockNoteView editor={editor} theme={theme} onChange={handleEditorChange} slashMenu={false}>
+        <BlockNoteView
+          editor={editor}
+          theme={theme}
+          onChange={handleEditorChange}
+          slashMenu={false}
+          sideMenu={false}
+        >
           <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
+          <SideMenuController sideMenu={(props) => <SideMenu {...props} dragHandleMenu={BlockMenu} />} />
         </BlockNoteView>
       </div>
     </div>
