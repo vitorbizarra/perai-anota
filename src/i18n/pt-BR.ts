@@ -162,7 +162,7 @@ export const ptBR = {
   blockCut: "Recortar",
   blockPasteBelow: "Colar abaixo",
   titlePlaceholder: "Sem título",
-  addIcon: "☺ Adicionar ícone",
+  addIcon: "Adicionar ícone",
   addCover: "Adicionar capa",
   changeCover: "Trocar capa",
   repositionCover: "Reposicionar",

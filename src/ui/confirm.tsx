@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 
 import { t } from "../i18n";
-import { AlertIcon } from "../sidebar/icons";
+import { AlertIcon, CheckIcon, CloseIcon } from "../sidebar/icons";
 import { Dialog } from "./Dialog";
 
 export interface ConfirmOptions {
@@ -10,6 +10,8 @@ export interface ConfirmOptions {
   confirmLabel: string;
   /** "danger" styles the confirm button for destructive actions. */
   tone?: "default" | "danger";
+  /** Icon of the confirm button; a check mark by default. */
+  confirmIcon?: ReactNode;
 }
 
 type Confirm = (options: ConfirmOptions) => Promise<boolean>;
@@ -49,6 +51,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           footer={
             <>
               <button type="button" className="button" onClick={() => answer(false)}>
+                <CloseIcon />
                 {t("cancel")}
               </button>
               <button
@@ -57,6 +60,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 autoFocus
                 onClick={() => answer(true)}
               >
+                {options.confirmIcon ?? <CheckIcon />}
                 {options.confirmLabel}
               </button>
             </>

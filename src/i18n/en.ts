@@ -161,7 +161,7 @@ export const en: Record<MessageKey, string> = {
   blockCut: "Cut",
   blockPasteBelow: "Paste below",
   titlePlaceholder: "Untitled",
-  addIcon: "☺ Add icon",
+  addIcon: "Add icon",
   addCover: "Add cover",
   changeCover: "Change cover",
   repositionCover: "Reposition",

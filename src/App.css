@@ -916,6 +916,9 @@ body.is-selecting-blocks {
 }
 
 .page-cover-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 5px 10px;
   border: 0;
   background: transparent;
@@ -923,6 +926,11 @@ body.is-selecting-blocks {
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+}
+
+.page-cover-controls button svg {
+  width: 12px;
+  height: 12px;
 }
 
 .page-cover-controls button + button {
@@ -1135,8 +1143,12 @@ body.is-selecting-blocks {
 }
 
 .emoji-picker-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: none;
   padding: 5px 8px;
+  font-size: 13px;
   border: 0;
   border-radius: 6px;
   background: transparent;

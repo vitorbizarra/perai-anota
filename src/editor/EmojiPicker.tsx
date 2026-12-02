@@ -9,6 +9,7 @@ import {
 import { saveMedia } from "../api/media";
 import { getLanguage, t, type MessageKey } from "../i18n";
 import { translateError } from "../i18n/errors";
+import { ShuffleIcon, TrashIcon, UploadIcon } from "../sidebar/icons";
 import { supportedEmojiVersion } from "./emojiSupport";
 
 // Emoji names and keywords in the UI language, bundled with BlockNote (no
@@ -242,6 +243,7 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
           }}
         />
         <button type="button" className="emoji-picker-action" onClick={chooseRandom} disabled={!data}>
+          <ShuffleIcon />
           {t("randomEmoji")}
         </button>
         <button
@@ -251,6 +253,7 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
           disabled={uploading}
           onClick={() => fileInputRef.current?.click()}
         >
+          <UploadIcon />
           {t("uploadIcon")}
         </button>
         <input
@@ -272,6 +275,7 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
               onClose();
             }}
           >
+            <TrashIcon />
             {t("removeIcon")}
           </button>
         )}

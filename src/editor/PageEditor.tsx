@@ -27,7 +27,7 @@ import "@blocknote/mantine/style.css";
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
-import { ImageIcon, PageIcon, RedoIcon, UndoIcon } from "../sidebar/icons";
+import { ImageIcon, PageIcon, RedoIcon, SmileIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
@@ -286,6 +286,7 @@ export function PageEditor(props: PageEditorProps) {
             <div className="page-header-actions">
               {!icon && (
                 <button type="button" className="add-icon" onClick={() => setPickerOpen(true)}>
+                  <SmileIcon />
                   {t("addIcon")}
                 </button>
               )}

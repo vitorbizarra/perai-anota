@@ -16,6 +16,8 @@ import {
   CloseIcon,
   DatabaseIcon,
   DownloadIcon,
+  EyeIcon,
+  EyeOffIcon,
   GlobeIcon,
   InfoIcon,
   LockIcon,
@@ -23,6 +25,7 @@ import {
   PaletteIcon,
   PlugIcon,
   PlusIcon,
+  RestoreIcon,
   SunIcon,
 } from "../sidebar/icons";
 import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
@@ -276,6 +279,7 @@ function CustomThemeEditor({
         className="button custom-theme-reset"
         onClick={() => onChange({ ...CUSTOM_THEME_DEFAULTS[theme.base] })}
       >
+        <RestoreIcon />
         {t("customReset")}
       </button>
     </div>
@@ -414,6 +418,7 @@ function HomeSectionRow({ section }: { section: (typeof HOME_SECTIONS)[number] }
           aria-pressed={!hidden}
           onClick={() => setHomeSectionHidden(section.id, !hidden)}
         >
+          {hidden ? <EyeIcon /> : <EyeOffIcon />}
           {t(hidden ? "show" : "hide")}
         </button>
       }

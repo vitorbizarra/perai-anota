@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from
 import { resolveMediaUrl, saveMedia } from "../api/media";
 import { format, t } from "../i18n";
 import { translateError } from "../i18n/errors";
-import { ImageIcon } from "../sidebar/icons";
+import { ArrowsMoveIcon, CheckIcon, CloseIcon, ImageIcon, TrashIcon } from "../sidebar/icons";
 import { isImageIcon } from "../ui/IconContent";
 
 /** Backgrounds offered in the cover gallery, stored as `preset:<name>`. */
@@ -115,9 +115,11 @@ export function PageCover({ cover, position, onChange }: PageCoverProps) {
                 setDraft(null);
               }}
             >
+              <CheckIcon />
               {t("savePosition")}
             </button>
             <button type="button" onClick={() => setDraft(null)}>
+              <CloseIcon />
               {t("cancel")}
             </button>
           </div>
@@ -125,14 +127,17 @@ export function PageCover({ cover, position, onChange }: PageCoverProps) {
       ) : (
         <div className={pickerOpen ? "page-cover-controls is-visible" : "page-cover-controls"}>
           <button type="button" onClick={() => setPickerOpen((open) => !open)}>
+            <ImageIcon />
             {t("changeCover")}
           </button>
           {isImage && (
             <button type="button" onClick={() => setDraft(position)}>
+              <ArrowsMoveIcon />
               {t("repositionCover")}
             </button>
           )}
           <button type="button" onClick={() => onChange(null, 50)}>
+            <TrashIcon />
             {t("removeCover")}
           </button>
         </div>

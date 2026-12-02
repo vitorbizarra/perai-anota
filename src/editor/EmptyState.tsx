@@ -1,7 +1,7 @@
 import type { PageSummary } from "../api/pages";
 import { format, locale, t, type MessageKey } from "../i18n";
 import { setHomeSectionHidden, useHomeSectionHidden, type HomeSection } from "../homePreferences";
-import { ClockIcon, CloseIcon, PlusIcon, SearchIcon } from "../sidebar/icons";
+import { ClockIcon, EyeOffIcon, PlusIcon, SearchIcon } from "../sidebar/icons";
 import { PageGlyph } from "../sidebar/PageGlyph";
 import { PAGE_TEMPLATES, type PageTemplate } from "../templates/pageTemplates";
 import { TemplatePreview } from "../templates/TemplatePreview";
@@ -36,7 +36,7 @@ function HideSectionButton(props: { section: HomeSection; onHidden: (section: Ho
         props.onHidden(props.section);
       }}
     >
-      <CloseIcon />
+      <EyeOffIcon />
       {t("hide")}
     </button>
   );

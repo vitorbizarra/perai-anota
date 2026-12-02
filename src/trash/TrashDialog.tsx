@@ -67,6 +67,7 @@ export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, on
       title: t("deleteForeverTitle"),
       description: format("deleteForeverDescription", { title: entry.title || t("untitledPage") }),
       confirmLabel: t("delete"),
+      confirmIcon: <TrashIcon />,
       tone: "danger",
     });
     if (confirmed) await run(() => deleteFromTrash(entry.id));
@@ -77,6 +78,7 @@ export function TrashDialog({ workspaceId, workspaceName, onRestore, onError, on
       title: t("emptyTrashTitle"),
       description: format("emptyTrashDescription", { workspace: workspaceName }),
       confirmLabel: t("emptyTrashAction"),
+      confirmIcon: <TrashIcon />,
       tone: "danger",
     });
     if (confirmed) await run(() => emptyTrash(workspaceId));

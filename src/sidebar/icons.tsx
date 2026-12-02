@@ -294,3 +294,75 @@ export function RedoIcon() {
     </svg>
   );
 }
+
+export function EyeIcon() {
+  return (
+    <svg {...common}>
+      <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" />
+      <circle cx="8" cy="8" r="2" />
+    </svg>
+  );
+}
+
+export function EyeOffIcon() {
+  return (
+    <svg {...common}>
+      <path d="M6.6 3.7A6.6 6.6 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11.6 11.6 0 0 1-1.7 2.2M10.1 11.9A6.3 6.3 0 0 1 8 12.5C4 12.5 1.5 8 1.5 8a11.4 11.4 0 0 1 2.6-3" />
+      <path d="M6.6 6.6a2 2 0 0 0 2.8 2.8M2 2l12 12" />
+    </svg>
+  );
+}
+
+export function SmileIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="8" cy="8" r="6.2" />
+      <path d="M5.5 9.5a3 3 0 0 0 5 0M6 6.3h.01M10 6.3h.01" />
+    </svg>
+  );
+}
+
+/** A letter, for "use initials". */
+export function InitialsIcon() {
+  return (
+    <svg {...common}>
+      <path d="M3.5 13 8 3l4.5 10M5.2 9.5h5.6" />
+    </svg>
+  );
+}
+
+export function ShuffleIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2 4.5h2.5c3 0 4 7 7 7H14M2 11.5h2.5c1.2 0 2-1 2.7-2.3M9 6.8c.7-1.3 1.5-2.3 2.5-2.3H14" />
+      <path d="M12 2.5l2 2-2 2M12 9.5l2 2-2 2" />
+    </svg>
+  );
+}
+
+export function UploadIcon() {
+  return (
+    <svg {...common}>
+      <path d="M8 10.5V2.5M5 5.5l3-3 3 3" />
+      <path d="M2.5 10.5v2a1.3 1.3 0 0 0 1.3 1.3h8.4a1.3 1.3 0 0 0 1.3-1.3v-2" />
+    </svg>
+  );
+}
+
+export function ArrowRightIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 8h11M9.5 4l4 4-4 4" />
+    </svg>
+  );
+}
+
+/** Four arrows, for moving something around (e.g. repositioning a cover). */
+export function ArrowsMoveIcon() {
+  return (
+    <svg {...common}>
+      <path d="M8 1.8v12.4M1.8 8h12.4" />
+      <path d="M6 3.8l2-2 2 2M6 12.2l2 2 2-2M3.8 6l-2 2 2 2M12.2 6l2 2-2 2" />
+    </svg>
+  );
+}

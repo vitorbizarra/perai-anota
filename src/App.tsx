@@ -37,7 +37,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, TrashIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, TrashIcon, UndoIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
@@ -204,6 +204,7 @@ function App() {
           title: t("confirmCloseTitle"),
           description: t("confirmCloseUnsaved"),
           confirmLabel: t("closeAnyway"),
+          confirmIcon: <CloseIcon />,
           tone: "danger",
         }))
       ) {
@@ -332,6 +333,7 @@ function App() {
               count: String(subpages),
             }),
       confirmLabel: t("confirmTrashAction"),
+      confirmIcon: <TrashIcon />,
       tone: "danger",
     });
     if (!confirmed) return;
@@ -344,7 +346,11 @@ function App() {
       setNotice({
         kind: "info",
         text: format("pageTrashed", { title: page.title || t("untitledPage") }),
-        action: { label: t("undo"), onAction: () => void handleRestorePage(id) },
+        action: {
+          label: t("undo"),
+          icon: <UndoIcon />,
+          onAction: () => void handleRestorePage(id),
+        },
       });
     } catch (err) {
       showError(err);
@@ -375,6 +381,7 @@ function App() {
         text: format("pageMovedToWorkspace", { title, workspace: workspaceLabel(target) }),
         action: {
           label: t("goToPage"),
+          icon: <ArrowRightIcon />,
           onAction: () => {
             void switchWorkspace(targetWorkspaceId).then(() => setSelectedId(id));
           },
@@ -427,6 +434,7 @@ function App() {
       title: t("confirmDeleteWorkspaceTitle"),
       description: format("confirmDeleteWorkspace", { name: workspaceLabel(workspace) }),
       confirmLabel: t("delete"),
+      confirmIcon: <TrashIcon />,
       tone: "danger",
     });
     if (!confirmed) return;

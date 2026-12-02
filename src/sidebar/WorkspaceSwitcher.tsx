@@ -5,7 +5,16 @@ import { EmojiPicker } from "../editor/EmojiPicker";
 import { t } from "../i18n";
 import { Dialog } from "../ui/Dialog";
 import { IconContent } from "../ui/IconContent";
-import { CheckIcon, ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
+import {
+  CheckIcon,
+  ChevronIcon,
+  CloseIcon,
+  InitialsIcon,
+  PencilIcon,
+  PlusIcon,
+  SmileIcon,
+  TrashIcon,
+} from "./icons";
 
 export function workspaceLabel(workspace: Pick<Workspace, "name"> | undefined): string {
   return workspace?.name || t("defaultWorkspaceName");
@@ -255,10 +264,12 @@ function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialo
             </button>
             <div className="workspace-appearance-actions">
               <button type="button" className="button" onClick={() => setPickerOpen(true)}>
+                <SmileIcon />
                 {icon ? t("changeIcon") : t("chooseIcon")}
               </button>
               {icon && (
                 <button type="button" className="button" onClick={() => setIcon(null)}>
+                  <InitialsIcon />
                   {t("useInitials")}
                 </button>
               )}
@@ -306,9 +317,11 @@ function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialo
 
         <div className="dialog-footer dialog-footer-inline">
           <button type="button" className="button" onClick={onCancel}>
+            <CloseIcon />
             {t("cancel")}
           </button>
           <button type="submit" className="button primary" disabled={creating && !trimmed}>
+            {creating ? <PlusIcon /> : <CheckIcon />}
             {creating ? t("create") : t("save")}
           </button>
         </div>
