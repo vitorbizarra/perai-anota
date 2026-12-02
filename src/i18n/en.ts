@@ -25,6 +25,9 @@ export const en: Record<MessageKey, string> = {
   workspaceNamePlaceholder: "E.g. Work, Studies, Personal",
   workspaceNameLabel: "Name",
   workspaces: "Workspaces",
+  favoriteWorkspaces: "Favorites",
+  addWorkspaceFavorite: "Add to favorites",
+  removeWorkspaceFavorite: "Remove from favorites",
   newWorkspaceDescription:
     "Each workspace keeps its own pages. Search and export only cover the current one.",
   confirmDeleteWorkspaceTitle: "Delete workspace?",

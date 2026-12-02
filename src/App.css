@@ -572,6 +572,46 @@ body.is-resizing-sidebar {
   list-style: none;
 }
 
+/* The star sits over the right end of the row, so the row keeps room for it. */
+.workspace-menu-item {
+  position: relative;
+}
+
+.menu .workspace-menu-item > button[role="menuitemradio"] {
+  padding-right: 38px;
+}
+
+.menu .workspace-favorite {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.menu .workspace-favorite svg {
+  width: 14px;
+  height: 14px;
+}
+
+.workspace-menu-item:hover .workspace-favorite,
+.menu .workspace-favorite:focus-visible,
+.menu .workspace-favorite.active {
+  opacity: 1;
+}
+
+.menu .workspace-favorite.active > svg {
+  color: #e2a400;
+}
+
+.menu .workspace-favorite:hover {
+  background: var(--bg-hover);
+}
+
 .menu-separator {
   height: 1px;
   margin: 4px 0;

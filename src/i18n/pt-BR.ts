@@ -23,6 +23,9 @@ export const ptBR = {
   workspaceNamePlaceholder: "Ex.: Trabalho, Estudos, Pessoal",
   workspaceNameLabel: "Nome",
   workspaces: "Workspaces",
+  favoriteWorkspaces: "Favoritos",
+  addWorkspaceFavorite: "Adicionar aos favoritos",
+  removeWorkspaceFavorite: "Remover dos favoritos",
   newWorkspaceDescription:
     "Cada workspace guarda suas próprias páginas. A busca e a exportação valem só para o atual.",
   confirmDeleteWorkspaceTitle: "Excluir workspace?",

@@ -22,6 +22,7 @@ import {
   createWorkspace,
   deleteWorkspace,
   listWorkspaces,
+  setWorkspaceFavorite,
   updateWorkspace,
   type Workspace,
 } from "./api/workspaces";
@@ -427,6 +428,17 @@ function App() {
     }
   };
 
+  const handleToggleWorkspaceFavorite = async (id: number, favorite: boolean) => {
+    const previous = workspaces;
+    setWorkspaces((current) => current.map((w) => (w.id === id ? { ...w, favorite } : w)));
+    try {
+      await setWorkspaceFavorite(id, favorite);
+    } catch (err) {
+      setWorkspaces(previous);
+      showError(err);
+    }
+  };
+
   const handleDeleteWorkspace = async (id: number) => {
     const workspace = workspaces.find((w) => w.id === id);
     const remaining = workspaces.filter((w) => w.id !== id);
@@ -654,6 +666,7 @@ function App() {
               onSwitch={switchWorkspace}
               onCreate={handleCreateWorkspace}
               onUpdate={handleUpdateWorkspace}
+              onToggleFavorite={(id, favorite) => void handleToggleWorkspaceFavorite(id, favorite)}
               onDelete={handleDeleteWorkspace}
             />
           }
