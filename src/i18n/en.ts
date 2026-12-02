@@ -153,6 +153,8 @@ export const en: Record<MessageKey, string> = {
   slashPageAliases: "page,subpage,link,pagina,subpagina",
   openPage: "Open page",
   pageLinkMissing: "This page was moved or is in the trash",
+  restoreFromTrash: "Restore from trash",
+  removeLink: "Remove link",
   titlePlaceholder: "Untitled",
   addIcon: "☺ Add icon",
   addCover: "Add cover",

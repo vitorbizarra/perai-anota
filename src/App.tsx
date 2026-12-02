@@ -31,7 +31,7 @@ import type { PageTemplate } from "./templates/pageTemplates";
 import { PageEditor } from "./editor/PageEditor";
 import { EmptyState } from "./editor/EmptyState";
 import { PageMenu } from "./editor/PageMenu";
-import { setLinkedPages, setOpenPageHandler } from "./editor/pageLinks";
+import { setLinkedPages, setOpenPageHandler, setRestorePageHandler } from "./editor/pageLinks";
 import { pageToMarkdown } from "./export/markdown";
 import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
@@ -311,6 +311,9 @@ function App() {
     },
     [reloadPages, showError],
   );
+
+  // A link to a trashed page offers to restore it.
+  useEffect(() => setRestorePageHandler((id) => void handleRestorePage(id)), [handleRestorePage]);
 
   /** Moves a page and its subpages to the trash, offering to undo. */
   const handleTrashPage = async (id: number) => {

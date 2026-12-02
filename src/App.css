@@ -824,7 +824,7 @@ body.is-selecting-blocks {
 
 .page-link.is-missing {
   color: var(--text-muted);
-  cursor: default;
+  cursor: pointer;
 }
 
 .page-link.is-missing .page-link-title {

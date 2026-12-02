@@ -154,6 +154,8 @@ export const ptBR = {
   slashPageAliases: "pagina,subpagina,page,subpage,link",
   openPage: "Abrir página",
   pageLinkMissing: "Esta página foi movida ou está na lixeira",
+  restoreFromTrash: "Restaurar da lixeira",
+  removeLink: "Remover link",
   titlePlaceholder: "Sem título",
   addIcon: "☺ Adicionar ícone",
   addCover: "Adicionar capa",
