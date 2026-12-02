@@ -85,6 +85,19 @@ export function formatMonthTitle(year: number, month: number): string {
   );
 }
 
+/** "Dezembro", "December": the month alone, for the page title. */
+export function formatMonthName(year: number, month: number): string {
+  return capitalize(new Intl.DateTimeFormat(locale(), { month: "long" }).format(new Date(year, month, 1)));
+}
+
+/** "QUA", "WED": the weekday of a day, for a date tile. */
+export function formatWeekdayShort(iso: string): string {
+  return new Intl.DateTimeFormat(locale(), { weekday: "short" })
+    .format(parseIsoDate(iso))
+    .replace(/.$/, "")
+    .toLocaleUpperCase(locale());
+}
+
 /** "Quarta-feira, 2 de dezembro", "Wednesday, December 2". */
 export function formatDayTitle(iso: string): string {
   return capitalize(

@@ -10,16 +10,26 @@ import {
 } from "../api/events";
 import { WORKSPACE_COLORS } from "../api/workspaces";
 import { useDateFormats } from "../dateFormats";
-import { format, t } from "../i18n";
-import { CalendarIcon, ChevronIcon, ChevronLeftIcon, CloseIcon, PlusIcon, UndoIcon } from "../sidebar/icons";
+import { format, t, type MessageKey } from "../i18n";
+import {
+  CalendarIcon,
+  ChevronIcon,
+  ChevronLeftIcon,
+  CloseIcon,
+  PlusIcon,
+  UndoIcon,
+} from "../sidebar/icons";
 import type { Notice } from "../ui/Toast";
 import {
   addDays,
+  daysBetween,
   formatDayRange,
   formatDayTitle,
   formatEventTime,
   formatEventWhen,
+  formatMonthName,
   formatMonthTitle,
+  formatWeekdayShort,
   isMultiDay,
   monthGrid,
   parseIsoDate,
@@ -65,6 +75,12 @@ function compareOnDay(a: CalendarEvent, b: CalendarEvent): number {
 function eventStyle(event: CalendarEvent): CSSProperties {
   const color = event.color ? WORKSPACE_COLORS[event.color] : undefined;
   return { "--event-color": color ?? "var(--accent)" } as CSSProperties;
+}
+
+/** "No events", "1 event", "3 events", with the given messages. */
+function countLabel(count: number, none: MessageKey, one: MessageKey, many: MessageKey): string {
+  if (count === 0) return t(none);
+  return count === 1 ? t(one) : format(many, { count: String(count) });
 }
 
 /** The title of the chosen days: one day, a run of days, or how many. */
@@ -115,6 +131,13 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
     for (const list of byDay.values()) list.sort(compareOnDay);
     return byDay;
   }, [events, from, to]);
+
+  /** Events taking place in the month on screen, for the page subtitle. */
+  const monthCount = useMemo(() => {
+    const first = toIsoDate(new Date(month.year, month.month, 1));
+    const last = toIsoDate(new Date(month.year, month.month + 1, 0));
+    return events.filter((event) => event.startDate <= last && event.endDate >= first).length;
+  }, [events, month]);
 
   /**
    * The agenda: the chosen days that have events, each event listed once,
@@ -239,31 +262,42 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
 
   const today = todayIso();
   const several = chosen.length > 1;
+  const todayIndex = days.findIndex((day) => toIsoDate(day) === today);
+  /** The weekday column holding today, when today is on screen. */
+  const todayColumn = todayIndex < 0 ? -1 : todayIndex % 7;
+  const agendaCount = agenda.reduce((total, group) => total + group.events.length, 0);
 
   return (
     <div className="calendar">
       <header className="calendar-header">
         <div className="calendar-heading">
-          <h1 className="calendar-title">{formatMonthTitle(month.year, month.month)}</h1>
-          <p className="settings-description">{format("homeWorkspace", { workspace: workspaceName })}</p>
+          <h1 className="calendar-title">
+            {formatMonthName(month.year, month.month)}{" "}
+            <span className="calendar-title-year">{month.year}</span>
+          </h1>
+          <p className="settings-description">
+            {format("homeWorkspace", { workspace: workspaceName })}
+            <span className="calendar-heading-dot" aria-hidden="true">
+              ·
+            </span>
+            {countLabel(monthCount, "calendarMonthEventsNone", "calendarMonthEventsOne", "calendarMonthEventsMany")}
+          </p>
         </div>
         <div className="calendar-controls">
-          <button type="button" className="button" onClick={() => selectOnly(today)}>
-            {t("calendarToday")}
-          </button>
-          <div className="calendar-step">
+          <div className="calendar-nav">
             <button
               type="button"
-              className="icon-button"
               onClick={() => shiftMonth(-1)}
               aria-label={t("calendarPreviousMonth")}
               title={t("calendarPreviousMonth")}
             >
               <ChevronLeftIcon />
             </button>
+            <button type="button" className="calendar-nav-today" onClick={() => selectOnly(today)}>
+              {t("calendarToday")}
+            </button>
             <button
               type="button"
-              className="icon-button"
               onClick={() => shiftMonth(1)}
               aria-label={t("calendarNextMonth")}
               title={t("calendarNextMonth")}
@@ -290,8 +324,12 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
           aria-label={formatMonthTitle(month.year, month.month)}
         >
           <div className="calendar-weekdays" role="row">
-            {weekdayNames().map((name) => (
-              <span key={name} role="columnheader">
+            {weekdayNames().map((name, column) => (
+              <span
+                key={name}
+                role="columnheader"
+                className={column === todayColumn ? "today" : undefined}
+              >
                 {name}
               </span>
             ))}
@@ -306,6 +344,7 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
               const className = [
                 "calendar-day",
                 day.getMonth() !== month.month && "outside",
+                (day.getDay() === 0 || day.getDay() === 6) && "weekend",
                 iso === today && "today",
                 isSelected && "selected",
                 // Chosen neighbors join into one highlighted block.
@@ -327,15 +366,30 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
                   onClick={(e) => handleDayClick(iso, e)}
                   onDoubleClick={() => setEditing({ kind: "create", dates: [iso] })}
                 >
-                  <button
-                    type="button"
-                    className="calendar-day-number"
-                    aria-label={formatDayTitle(iso)}
-                    aria-current={iso === today ? "date" : undefined}
-                    onClick={(e) => handleDayClick(iso, e)}
-                  >
-                    {day.getDate()}
-                  </button>
+                  <div className="calendar-day-head">
+                    <button
+                      type="button"
+                      className="calendar-day-number"
+                      aria-label={formatDayTitle(iso)}
+                      aria-current={iso === today ? "date" : undefined}
+                      onClick={(e) => handleDayClick(iso, e)}
+                    >
+                      {day.getDate()}
+                    </button>
+                    <button
+                      type="button"
+                      className="calendar-day-add"
+                      aria-label={format("calendarAddEventOn", { day: formatDayTitle(iso) })}
+                      title={format("calendarAddEventOn", { day: formatDayTitle(iso) })}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setEditing({ kind: "create", dates: [iso] });
+                      }}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                    >
+                      <PlusIcon />
+                    </button>
+                  </div>
                   {dayEvents.slice(0, hidden > 0 ? MAX_CHIPS - 1 : MAX_CHIPS).map((event) => {
                     const title = event.title || t("untitledEvent");
                     const multiDay = isMultiDay(event);
@@ -391,57 +445,97 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
         </div>
 
         <aside className="calendar-agenda" aria-live="polite">
-          <h2 className="home-section-title">
-            <CalendarIcon />
-            {selectionTitle(chosen)}
-            {several && (
-              <button
-                type="button"
-                className="home-section-action"
-                onClick={() => setSelection((current) => singleDay(current.anchor))}
-              >
-                <CloseIcon />
-                {t("calendarClearSelection")}
-              </button>
-            )}
-          </h2>
-          {agenda.length > 0 ? (
-            agenda.map(({ day, events: dayEvents }) => (
-              <section key={day} className="calendar-agenda-group">
-                {several && <h3 className="calendar-agenda-day">{formatDayTitle(day)}</h3>}
-                <div className="setting-rows calendar-agenda-list">
+          <div className="calendar-agenda-card">
+            <header className="calendar-agenda-header">
+              {several ? (
+                <span className="calendar-date-tile">
+                  <span className="calendar-date-tile-top">{t("calendarDaysUnit")}</span>
+                  <span className="calendar-date-tile-day">{chosen.length}</span>
+                </span>
+              ) : (
+                <span className="calendar-date-tile">
+                  <span className="calendar-date-tile-top">{formatWeekdayShort(chosen[0])}</span>
+                  <span className="calendar-date-tile-day">{parseIsoDate(chosen[0]).getDate()}</span>
+                </span>
+              )}
+              <div className="calendar-agenda-heading">
+                <h2>{selectionTitle(chosen)}</h2>
+                <span className="settings-description">
+                  {countLabel(agendaCount, "calendarEventsNone", "calendarEventsOne", "calendarEventsMany")}
+                </span>
+              </div>
+              {several && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setSelection((current) => singleDay(current.anchor))}
+                  aria-label={t("calendarClearSelection")}
+                  title={`${t("calendarClearSelection")} (Esc)`}
+                >
+                  <CloseIcon />
+                </button>
+              )}
+            </header>
+
+            {agenda.length > 0 ? (
+              agenda.map(({ day, events: dayEvents }) => (
+                <section key={day} className="calendar-agenda-group">
+                  {several && <h3 className="calendar-agenda-day">{formatDayTitle(day)}</h3>}
                   {dayEvents.map((event) => (
                     <button
                       key={event.id}
                       type="button"
-                      className="setting-row calendar-agenda-item"
+                      className="calendar-agenda-item"
                       style={eventStyle(event)}
                       onClick={() => setEditing({ kind: "edit", event })}
                     >
+                      <span className="calendar-agenda-time">
+                        {isMultiDay(event) ? (
+                          <strong>
+                            {format("calendarDaysCount", { count: String(daysBetween(event.startDate, event.endDate) + 1) })}
+                          </strong>
+                        ) : event.startTime ? (
+                          <>
+                            <strong>{formatEventTime(event.startTime)}</strong>
+                            {event.endTime && <span>{formatEventTime(event.endTime)}</span>}
+                          </>
+                        ) : (
+                          <strong>{t("calendarAllDay")}</strong>
+                        )}
+                      </span>
                       <span className="calendar-agenda-bar" aria-hidden="true" />
-                      <span className="setting-row-text">
-                        <span className="setting-row-title">{event.title || t("untitledEvent")}</span>
-                        <span className="settings-description">{formatEventWhen(event)}</span>
+                      <span className="calendar-agenda-text">
+                        <span className="calendar-agenda-title">{event.title || t("untitledEvent")}</span>
+                        {isMultiDay(event) && (
+                          <span className="settings-description">{formatEventWhen(event)}</span>
+                        )}
                         {event.notes && <span className="calendar-agenda-notes">{event.notes}</span>}
                       </span>
                     </button>
                   ))}
-                </div>
-              </section>
-            ))
-          ) : (
-            <p className="home-empty settings-description">
-              {t(several ? "calendarSelectionEmpty" : "calendarDayEmpty")}
-            </p>
-          )}
-          <button
-            type="button"
-            className="button calendar-agenda-add"
-            onClick={() => setEditing({ kind: "create", dates: chosen })}
-          >
-            <PlusIcon />
-            {t("calendarAddEvent")}
-          </button>
+                </section>
+              ))
+            ) : (
+              <div className="calendar-agenda-empty">
+                <span className="icon-tile">
+                  <CalendarIcon />
+                </span>
+                <span className="settings-description">
+                  {t(several ? "calendarSelectionEmpty" : "calendarDayEmpty")}
+                </span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="button calendar-agenda-add"
+              onClick={() => setEditing({ kind: "create", dates: chosen })}
+            >
+              <PlusIcon />
+              {t("calendarAddEvent")}
+            </button>
+          </div>
+
           <div className="calendar-hints settings-description">
             <span>
               <kbd>{TOGGLE_KEY_LABEL}</kbd> {t("calendarHintToggle")}

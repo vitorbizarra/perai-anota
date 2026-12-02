@@ -2762,8 +2762,17 @@ kbd {
   letter-spacing: -0.01em;
 }
 
+.calendar-title-year {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
 .calendar-heading .settings-description {
   margin: 4px 0 0;
+}
+
+.calendar-heading-dot {
+  margin: 0 6px;
 }
 
 .calendar-controls {
@@ -2772,15 +2781,41 @@ kbd {
   gap: 8px;
 }
 
-.calendar-step {
+/* Previous month, Today and next month, joined in one bordered control. */
+.calendar-nav {
   display: inline-flex;
-  gap: 2px;
+  box-sizing: border-box;
+  height: 32px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
 }
 
-.calendar-step .icon-button {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius);
+.calendar-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.calendar-nav button:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.calendar-nav .calendar-nav-today {
+  padding: 0 12px;
+  border-inline: 1px solid var(--border);
+  color: var(--text);
 }
 
 .calendar-body {
@@ -2837,6 +2872,15 @@ kbd {
 
 .calendar-day:nth-last-child(-n + 7) {
   border-bottom: 0;
+}
+
+.calendar-weekdays span.today {
+  color: var(--accent);
+}
+
+/* Weekends a shade apart from the week days. */
+.calendar-day.weekend {
+  background: color-mix(in srgb, var(--bg-sidebar) 55%, var(--bg));
 }
 
 .calendar-day:hover {
@@ -2911,7 +2955,6 @@ kbd {
   align-self: flex-start;
   min-width: 26px;
   height: 26px;
-  margin-bottom: 2px;
   padding: 0 6px;
   border: 0;
   border-radius: 13px;
@@ -2925,6 +2968,40 @@ kbd {
 
 .calendar-day-number:hover {
   background: var(--bg-selected);
+}
+
+.calendar-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+/* "+" at the top right of a day, shown while the pointer is over it. */
+.calendar-day-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.calendar-day:hover .calendar-day-add,
+.calendar-day-add:focus-visible {
+  opacity: 1;
+}
+
+.calendar-day-add:hover {
+  background: var(--bg-selected);
+  color: var(--text);
 }
 
 .calendar-day.today .calendar-day-number {
@@ -3024,83 +3101,154 @@ kbd {
   color: var(--text);
 }
 
-/* The chosen day: its events as setting rows, with a bar in each event's color. */
+/* Beside the month: a card with the chosen days and their events, then the
+   selection shortcuts. */
 .calendar-agenda {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 20px;
   position: sticky;
   top: 16px;
 }
 
-.calendar-agenda .home-section-title {
+.calendar-agenda-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.calendar-agenda-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.calendar-agenda-heading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.calendar-agenda-heading h2 {
   margin: 0;
-  text-transform: none;
-  letter-spacing: normal;
-  font-size: 14px;
-  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
-.calendar-agenda-list {
-  margin-top: 0;
+/* A desk calendar page: a colored band with the weekday (or month) over a big
+   day number. */
+.calendar-date-tile {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 48px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  text-align: center;
 }
 
-/* "Clear selection" stays visible, unlike the start screen’s hover actions. */
-.calendar-agenda .home-section-action {
-  opacity: 1;
+.calendar-date-tile-top {
+  padding: 2px 0;
+  background: var(--event-color, var(--accent));
+  color: var(--accent-contrast);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.calendar-date-tile-day {
+  padding: 3px 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .calendar-agenda-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .calendar-agenda-day {
-  margin: 4px 0 0;
+  margin: 6px 0 2px;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
 }
 
-.calendar-hints {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 4px;
-  font-size: 12px;
-}
-
+/* An event: its time on the left, a bar in its color, then its text. */
 .calendar-agenda-item {
-  align-items: stretch;
+  display: flex;
+  gap: 10px;
   width: 100%;
+  padding: 8px;
   border: 0;
+  border-radius: var(--radius);
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background 0.15s;
 }
 
 .calendar-agenda-item:hover {
   background: var(--bg-hover);
 }
 
-.calendar-agenda-item .setting-row-text {
+.calendar-agenda-time {
   display: flex;
+  flex: none;
   flex-direction: column;
+  width: 58px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-agenda-time strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .calendar-agenda-bar {
   flex: none;
-  width: 4px;
+  width: 3px;
   border-radius: 2px;
   background: var(--event-color);
 }
 
+.calendar-agenda-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.calendar-agenda-title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .calendar-agenda-notes {
   display: -webkit-box;
-  margin-top: 6px;
+  margin-top: 4px;
   overflow: hidden;
   font-size: 13px;
   color: var(--text-muted);
@@ -3109,8 +3257,27 @@ kbd {
   -webkit-line-clamp: 3;
 }
 
+.calendar-agenda-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  text-align: center;
+}
+
 .calendar-agenda-add {
-  align-self: flex-start;
+  align-self: stretch;
+  margin-top: 4px;
+}
+
+.calendar-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
 }
 
 @media (max-width: 1000px) {
