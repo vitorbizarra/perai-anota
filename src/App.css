@@ -1890,8 +1890,9 @@ kbd {
   grid-template-columns: 200px minmax(0, 1fr);
   /* One row as tall as the modal, so the content pane scrolls inside it. */
   grid-template-rows: minmax(0, 1fr);
-  width: min(760px, calc(100vw - 32px));
-  height: min(540px, calc(100vh - 64px));
+  /* Grows with the window, so most sections fit without scrolling. */
+  width: min(920px, calc(100vw - 64px));
+  height: min(860px, calc(100vh - 48px));
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
