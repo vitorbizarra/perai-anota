@@ -1,5 +1,6 @@
 pub mod backup;
 mod error;
+pub mod events;
 pub mod pages;
 pub mod search;
 pub mod trash;
@@ -22,6 +23,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0005_page_full_width.sql"),
     include_str!("../../migrations/0006_page_cover.sql"),
     include_str!("../../migrations/0007_workspace_favorite.sql"),
+    include_str!("../../migrations/0008_events.sql"),
 ];
 
 /// Opens (or creates) the database file and brings the schema up to date.

@@ -14,6 +14,7 @@ import { t } from "../i18n";
 import { PageGlyph } from "./PageGlyph";
 import { ContextMenu } from "../ui/ContextMenu";
 import {
+  CalendarIcon,
   ChevronIcon,
   DotsIcon,
   HomeIcon,
@@ -59,6 +60,10 @@ export interface SidebarProps {
   onSearch: () => void;
   /** Closes the open page and shows the start screen. */
   onHome: () => void;
+  /** Whether the calendar is showing instead of a page or the start screen. */
+  calendarOpen: boolean;
+  /** Closes the open page and shows the calendar. */
+  onCalendar: () => void;
   onCollapse: () => void;
   /** Shown at the top of the sidebar, next to the collapse button. */
   header?: ReactNode;
@@ -96,10 +101,13 @@ export function Sidebar(props: SidebarProps) {
     onMoveTo,
     onSearch,
     onHome,
+    calendarOpen,
+    onCalendar,
     onCollapse,
     header,
     footer,
   } = props;
+  const homeSelected = selectedId === null && !calendarOpen;
   const children = useMemo(() => buildChildrenMap(pages), [pages]);
   const pagesById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
   const [draggedId, setDraggedId] = useState<number | null>(null);
@@ -270,12 +278,22 @@ export function Sidebar(props: SidebarProps) {
       </button>
       <button
         type="button"
-        className={selectedId === null ? "sidebar-home selected" : "sidebar-home"}
-        aria-current={selectedId === null ? "page" : undefined}
+        className={homeSelected ? "sidebar-home selected" : "sidebar-home"}
+        aria-current={homeSelected ? "page" : undefined}
         onClick={onHome}
       >
         <HomeIcon />
         {t("home")}
+      </button>
+      <button
+        type="button"
+        className={calendarOpen ? "sidebar-home sidebar-calendar selected" : "sidebar-home sidebar-calendar"}
+        aria-current={calendarOpen ? "page" : undefined}
+        onClick={onCalendar}
+        data-tour="calendar"
+      >
+        <CalendarIcon />
+        {t("calendar")}
       </button>
       <div className="sidebar-header" data-tour="pages">
         <span className="sidebar-heading">{t("pagesHeading")}</span>

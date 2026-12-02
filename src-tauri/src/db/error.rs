@@ -14,6 +14,8 @@ pub enum Error {
     InvalidIcon,
     InvalidCover,
     InvalidColor,
+    EventNotFound,
+    InvalidEventDate,
     UnsupportedSchemaVersion(i64),
     MigrationIntegrity(i64),
     BackupTargetIsDatabase,
@@ -42,6 +44,8 @@ impl fmt::Display for Error {
             }
             Error::InvalidCover => write!(f, "invalid cover: expected a stored image or a preset"),
             Error::InvalidColor => write!(f, "invalid color"),
+            Error::EventNotFound => write!(f, "event not found"),
+            Error::InvalidEventDate => write!(f, "invalid event date or time"),
             Error::UnsupportedSchemaVersion(v) => {
                 write!(
                     f,

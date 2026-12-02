@@ -4,12 +4,23 @@
 
 # Peraí, Anota!
 
-**A local-first notes and pages app for the desktop, in the spirit of Notion.**<br>
-**Um app de notas e páginas para desktop, local-first, no espírito do Notion.**
+**A local-first notes, pages and calendar app for the desktop, in the spirit of Notion.**<br>
+**Um app de notas, páginas e calendário para desktop, local-first, no espírito do Notion.**
 
+[![Latest release](https://img.shields.io/github/v/release/vitorbizarra/perai-anota?label=release&color=7aab55)](https://github.com/vitorbizarra/perai-anota/releases/latest)
+[![Platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555)](https://github.com/vitorbizarra/perai-anota/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/github/license/vitorbizarra/perai-anota?color=555)](LICENSE)
+
+[**Download**](https://github.com/vitorbizarra/perai-anota/releases/latest) ·
 [English](#english) · [Português](#português)
 
-<img src="docs/screenshots/main-window.png" alt="Peraí, Anota! showing a page in the editor, with the page tree in the sidebar" width="900">
+<br>
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/main-window.png" alt="Peraí, Anota! start screen, with recent pages, templates and the page tree in the sidebar" width="100%"></td>
+  </tr>
+</table>
 
 </div>
 
@@ -17,55 +28,158 @@
 
 ## English
 
-Everything stays on your computer: no server, no account, no telemetry. Your notes live in a
-single SQLite file that you can back up or move whenever you want.
+Everything stays on your computer: no server, no account, no telemetry. Your notes and events
+live in a single SQLite file that you can back up or move whenever you want.
+
+- [Features](#features)
+- [Download](#download)
+- [Connecting AI assistants (MCP)](#connecting-ai-assistants-mcp)
+- [More details](#more-details): updates, files, development, releasing
+- [License](#license)
 
 ### Features
 
-- **Block editor**: headings, lists, to-dos, quotes, code with syntax highlighting, columns,
-  tables with merged and colored cells, and more, with a `/` menu, Markdown shortcuts and
-  undo/redo buttons. Select whole blocks as in Notion: drag a box around them, or press
-  <kbd>Esc</kbd>. Each block has a menu to turn it into another type, duplicate, copy, cut or
-  paste above and below.
-- **Nested pages**: organize pages in a tree, drag them around the sidebar (or resize it), and
-  create linked subpages with `/page`. Give each page an emoji or an image as icon, a cover,
-  and a full-width layout if you like.
-- **Start screen** with your recent pages and templates (meeting notes, to-do list, journal,
-  reading list, project, weekly plan).
-- **Workspaces**: keep separate sets of pages (work, personal…), each with its own emoji, image
-  or colored initials. Star your favorites to keep them at the top.
-- **Images, video and audio** stored locally, next to your notes.
-- **Search** across every page with <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).
+#### ✍️ Write
+
+- **Block editor**: headings, lists, to-dos, quotes, code with syntax highlighting, columns, and
+  tables with merged and colored cells, with a `/` menu, Markdown shortcuts and undo/redo.
+- **Work with blocks** as in Notion: drag a box around them or press <kbd>Esc</kbd> to select
+  them, then turn them into another type, duplicate, copy, cut or paste above and below.
+- **Images, video, audio and files** stored locally, next to your notes.
+- **Templates** to start from: meeting notes, to-do list, journal, reading list, project and
+  weekly plan.
+
+#### 🗂️ Organize
+
+- **Nested pages** in a tree you can drag around, with linked subpages (`/page`), an emoji or
+  image icon, a cover and a full-width layout.
+- **Workspaces** keep separate sets of pages and events (work, personal…), each with its own
+  emoji, image or colored initials. Star your favorites to keep them at the top.
+- **Search** every page with <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).
+- **Start screen** with your recent pages and the templates.
 - **Trash**: open a deleted page to read it, then restore it or delete it for good.
-- **Export** a page or a whole workspace as Markdown, or a page as PDF, or copy a page as
-  Markdown; **import** Markdown files or exported folders back as pages; **back up** the whole
-  database in one click.
-- **AI assistants (MCP)**: let Claude and other assistants read and write your pages.
+
+#### 📅 Plan
+
+- **Calendar** with a month of events, all day or at a time, over one day or several (a trip, a
+  conference), each with a color and notes.
+- **Agenda** of the chosen day beside the month, and the next upcoming events below it.
+- **Pick several days** with <kbd>Ctrl</kbd>+click and a range with <kbd>Shift</kbd>+click,
+  then create one event over the range, or the same event on each day.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/calendar.png" alt="The calendar: a month of events, the chosen day’s agenda and the upcoming events" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/edit-calendar-event.png" alt="Editing an event: title, all day or at a time, start, end, color and notes" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>A month of events, with the day’s agenda and what comes next</sub></td>
+    <td align="center"><sub>Events over whole days or at a time, with a color and notes</sub></td>
+  </tr>
+</table>
+
+#### 🤖 Ask your assistant
+
+- **AI assistants (MCP)**: let Claude and other assistants search, read and write your pages and
+  your calendar: "note this down in Perai", "what do I have this week?". See
+  [Connecting AI assistants](#connecting-ai-assistants-mcp).
+
+#### 🎨 Make it yours
+
 - **Appearance**: light, dark or system, eleven palettes (Dracula, Nord, Catppuccin, Rosé Pine,
   Sakura…) or your own colors; serif or monospace page font, three text sizes and a compact
   layout.
-- **Language and dates**: interface in English or Brazilian Portuguese (or following the
-  system), with each date format and 24 or 12 hours of your choice.
+- **Language and dates**: English or Brazilian Portuguese (or following the system), with each
+  date format and 24 or 12 hours of your choice.
 - **A quick tour** of the app on first launch, which you can take again from Settings → About.
 
-<p align="center">
-  <img src="docs/screenshots/theme-settings.png" alt="Theme settings, with the light, dark and system modes and the palettes" width="440">
-  <img src="docs/screenshots/text-settings.png" alt="Text settings, with a preview, the page font and the text size" width="440">
-</p>
-<p align="center">
-  <img src="docs/screenshots/language-settings.png" alt="Language settings, with the app language and the format of each date" width="440">
-  <img src="docs/screenshots/trashed-page.png" alt="A page opened from the trash, read-only, with Restore and Delete forever" width="440">
-</p>
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/theme-settings.png" alt="Theme settings, with the light, dark and system modes and the palettes" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/text-settings.png" alt="Text settings, with a preview, the page font and the text size" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Color modes and palettes</sub></td>
+    <td align="center"><sub>Page font and text size, with a live preview</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/language-settings.png" alt="Language settings, with the app language and the format of each date" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/trashed-page.png" alt="A page opened from the trash, read-only, with Restore and Delete forever" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>App language and the format of each date</sub></td>
+    <td align="center"><sub>A page in the trash, ready to restore</sub></td>
+  </tr>
+</table>
+
+#### 🔒 Keep your data
+
+- **Local-first**: one SQLite file on your computer, and the app never goes online unless you let
+  it check for updates.
+- **Export** a page or a whole workspace as Markdown, a page as PDF, or copy a page as Markdown;
+  **import** Markdown files or exported folders back as pages.
+- **Back up** the whole database, with its files, in one click.
 
 ### Download
 
-Installers for Windows, macOS (Apple Silicon and Intel) and Linux are on the
-[Releases](https://github.com/vitorbizarra/perai-anota/releases) page.
+Get the installer for your system from the
+[latest release](https://github.com/vitorbizarra/perai-anota/releases/latest):
+
+| System | Files |
+| --- | --- |
+| Windows | `.exe` installer or `.msi` |
+| macOS | `.dmg` for Apple Silicon or Intel |
+| Linux | `.AppImage`, `.deb` or `.rpm` |
 
 The builds are not signed with paid certificates. On macOS, right-click the app and choose
-**Open** the first time; on Windows, SmartScreen may ask you to confirm.
+**Open** the first time; on Windows, SmartScreen may ask you to confirm. From then on, the app can
+update itself (see [Updates](#updates)).
 
-### Updates
+### Connecting AI assistants (MCP)
+
+The app includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants
+such as Claude can search, read, create and edit your pages ("note this down in Perai", "update my
+book list") and your calendar ("what do I have this week?", "add the dentist on Friday at 3pm").
+
+Open **Settings → Integrations** for ready-to-paste setup for Claude Desktop, Claude Code, Codex,
+Gemini CLI, VS Code (Copilot) and other apps that support local (stdio) MCP servers, with the
+path of your installed executable.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/integration-settings.png" alt="Integrations settings, with setup instructions for each AI assistant" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Setup for each assistant, ready to copy</sub></td>
+  </tr>
+</table>
+
+The server runs locally over stdio, started by the assistant:
+
+```sh
+perai-anota --mcp            # uses the app's notes.db
+perai-anota --mcp --db PATH  # uses another database file
+```
+
+| Tools | |
+| --- | --- |
+| Pages | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `update_page`, `move_page_to_trash` |
+| Calendar | `list_events`, `create_event`, `update_event`, `delete_event` |
+
+Pages are exchanged as Markdown. The assistant can never delete pages permanently (events have
+no trash), and the app refreshes itself when pages or events change. Apps that only connect to
+remote MCP servers by URL (ChatGPT on the web, the Gemini app) cannot use it, since the server
+never leaves your computer.
+
+The app itself never sends your pages anywhere, but whatever the assistant reads or writes is
+part of your conversation with it.
+
+### More details
+
+<details>
+<summary><strong>Updates</strong></summary>
+
+<a id="updates"></a>
 
 From version 0.1.3, the app can tell you when a new version is out and install it with one click.
 It asks once, on first launch, whether it may check; change your mind anytime in
@@ -80,7 +194,10 @@ in a way older versions cannot read. It updates with the same kind of package yo
 (the Windows installer or MSI, the macOS app, the AppImage, .deb or .rpm); .deb and .rpm ask for an
 administrator password. Updates are signed, and the app refuses any file that is not.
 
-### Images, video and audio
+</details>
+
+<details>
+<summary><strong>Images, video and audio</strong></summary>
 
 Add them with the `/` menu (Image, Video, Audio, File), or by pasting or dropping a file into a
 page. Files are copied into a `media` folder next to `notes.db` and shown from there. Links to files
@@ -94,34 +211,10 @@ trash is emptied.
 A backup writes `<name>.db` plus a `<name>-media` folder with the files its pages use. To restore
 one, put both back as `notes.db` and `media`.
 
-### Connecting AI assistants (MCP)
+</details>
 
-The app includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so assistants
-such as Claude can search, read, create and edit your pages ("note this down in Perai", "update my
-book list"). It runs locally over stdio, started by the assistant as:
-
-```sh
-perai-anota --mcp            # uses the app's notes.db
-perai-anota --mcp --db PATH  # uses another database file
-```
-
-Open **Settings → Integrations** in the app for ready-to-paste setup for Claude Desktop, Claude
-Code, Codex, Gemini CLI, VS Code (Copilot) and other apps that support local (stdio) MCP servers,
-with the path of your installed executable. Apps that only connect to remote MCP servers by URL
-(ChatGPT on the web, the Gemini app) cannot use it, since the server never leaves your computer.
-
-<p align="center">
-  <img src="docs/screenshots/integration-settings.png" alt="Integrations settings, with setup instructions for each AI assistant" width="720">
-</p>
-
-Tools: `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`,
-`append_to_page`, `update_page` and `move_page_to_trash`. Pages are exchanged as Markdown. The
-assistant can never delete pages permanently, and the app refreshes itself when pages change.
-
-The app itself never sends your pages anywhere, but whatever the assistant reads or writes is
-part of your conversation with it.
-
-### Development
+<details>
+<summary><strong>Development</strong></summary>
 
 Built with [Tauri 2](https://tauri.app), React, TypeScript, [BlockNote](https://www.blocknotejs.org)
 and SQLite.
@@ -141,16 +234,21 @@ npx tsc --noEmit
 cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
+Development builds keep their data apart from the installed app, in an
+`io.github.vitorbizarra.perai-anota.dev` folder, so trying a change never touches your real notes.
 If an assistant is connected to the development build (`target/debug/perai-anota.exe --mcp`),
 close it before rebuilding: Windows cannot replace an executable that is running.
 
-### Releasing
+</details>
+
+<details>
+<summary><strong>Releasing</strong></summary>
 
 1. Bump `version` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
-2. Write the release notes in `.github/release-notes/v0.2.0.md` (English, a `---` line, then
+2. Write the release notes in `.github/release-notes/vX.Y.Z.md` (English, a `---` line, then
    Portuguese under `## Novidades`). They become the release body and what the app shows before
    updating, so fix them there, not in the draft; the workflow fails without the file.
-3. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+3. Commit, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. The release workflow builds the Windows, macOS (Apple Silicon and Intel) and Linux
    installers and the signed update files, and attaches them to a draft GitHub Release. Review it
    and publish: installed apps only see the new version once the release is published.
@@ -162,6 +260,8 @@ apps can no longer update themselves. A local `npm run tauri build` needs those 
 too, or skip the update files with
 `npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'`.
 
+</details>
+
 ### License
 
 [GPL-3.0](LICENSE). The app icon is the pear from
@@ -172,58 +272,161 @@ MIT license: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Português
 
-Tudo fica no seu computador: sem servidor, sem conta, sem telemetria. Suas notas ficam num único
-arquivo SQLite, que você pode copiar ou mover quando quiser.
+Tudo fica no seu computador: sem servidor, sem conta, sem telemetria. Suas notas e eventos ficam
+num único arquivo SQLite, que você pode copiar ou mover quando quiser.
+
+- [Funcionalidades](#funcionalidades)
+- [Download](#download-1)
+- [Conectando assistentes de IA (MCP)](#conectando-assistentes-de-ia-mcp)
+- [Mais detalhes](#mais-detalhes): atualizações, arquivos, desenvolvimento, publicação
+- [Licença](#licença)
 
 ### Funcionalidades
 
+#### ✍️ Escreva
+
 - **Editor de blocos**: títulos, listas, tarefas, citações, código com destaque de sintaxe,
-  colunas, tabelas com células mescladas e coloridas, e mais, com menu `/`, atalhos de Markdown
-  e botões de desfazer/refazer. Selecione blocos inteiros como no Notion: arraste uma caixa em
-  volta deles ou aperte <kbd>Esc</kbd>. Cada bloco tem um menu para mudar o tipo, duplicar,
-  copiar, recortar ou colar acima e abaixo.
-- **Páginas aninhadas**: organize as páginas em árvore, arraste-as pela barra lateral (que também
-  pode ser redimensionada) e crie subpáginas com link usando `/página`. Dê a cada página um
-  emoji ou uma imagem de ícone, uma capa e, se quiser, largura total.
-- **Tela inicial** com as páginas recentes e modelos (notas de reunião, lista de tarefas, diário,
-  lista de leitura, projeto, planejamento semanal).
-- **Workspaces**: conjuntos separados de páginas (trabalho, pessoal…), cada um com seu emoji,
-  imagem ou iniciais coloridas. Marque os favoritos com a estrela para deixá-los no topo.
-- **Imagens, vídeo e áudio** guardados localmente, junto das suas notas.
+  colunas e tabelas com células mescladas e coloridas, com menu `/`, atalhos de Markdown e
+  desfazer/refazer.
+- **Trabalhe com blocos** como no Notion: arraste uma caixa em volta deles ou aperte
+  <kbd>Esc</kbd> para selecioná-los, e mude o tipo, duplique, copie, recorte ou cole acima e abaixo.
+- **Imagens, vídeo, áudio e arquivos** guardados localmente, junto das suas notas.
+- **Modelos** para começar: notas de reunião, lista de tarefas, diário, lista de leitura, projeto
+  e planejamento semanal.
+
+#### 🗂️ Organize
+
+- **Páginas aninhadas** numa árvore que você arrasta como quiser, com subpáginas com link
+  (`/página`), ícone de emoji ou imagem, capa e largura total.
+- **Workspaces** separam conjuntos de páginas e eventos (trabalho, pessoal…), cada um com seu
+  emoji, imagem ou iniciais coloridas. Marque os favoritos com a estrela para deixá-los no topo.
 - **Busca** em todas as páginas com <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> no macOS).
-- **Lixeira**: abra uma página excluída para lê-la e decida se quer restaurá-la ou excluí-la de
-  vez.
-- **Exporte** uma página ou um workspace inteiro em Markdown, ou uma página em PDF, ou copie uma
-  página como Markdown; **importe** arquivos Markdown ou pastas exportadas de volta como páginas;
-  faça **backup** do banco inteiro com um clique.
-- **Assistentes de IA (MCP)**: deixe o Claude e outros assistentes lerem e escreverem nas suas
-  páginas.
+- **Tela inicial** com as páginas recentes e os modelos.
+- **Lixeira**: abra uma página excluída para lê-la e decida se quer restaurá-la ou excluí-la de vez.
+
+#### 📅 Planeje
+
+- **Calendário** com o mês de eventos, de dia inteiro ou com horário, de um dia ou de vários (uma
+  viagem, uma conferência), cada um com cor e anotações.
+- **Agenda** do dia escolhido ao lado do mês, e os próximos eventos logo abaixo.
+- **Escolha vários dias** com <kbd>Ctrl</kbd>+clique e um intervalo com <kbd>Shift</kbd>+clique,
+  e crie um evento que cobre o intervalo, ou o mesmo evento em cada dia.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/calendar.png" alt="O calendário: o mês com os eventos, a agenda do dia escolhido e os próximos eventos" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/edit-calendar-event.png" alt="Editando um evento: título, dia inteiro ou com horário, início, fim, cor e anotações" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>O mês com os eventos, a agenda do dia e o que vem por aí</sub></td>
+    <td align="center"><sub>Eventos de dia inteiro ou com horário, com cor e anotações</sub></td>
+  </tr>
+</table>
+
+#### 🤖 Peça ao seu assistente
+
+- **Assistentes de IA (MCP)**: deixe o Claude e outros assistentes buscarem, lerem e escreverem
+  nas suas páginas e no seu calendário: "anota isso no Perai", "o que eu tenho essa semana?". Veja
+  [Conectando assistentes de IA](#conectando-assistentes-de-ia-mcp).
+
+#### 🎨 Do seu jeito
+
 - **Aparência**: claro, escuro ou do sistema, onze paletas (Dracula, Nord, Catppuccin, Rosé Pine,
   Sakura…) ou as suas próprias cores; fonte serifada ou monoespaçada nas páginas, três tamanhos
   de texto e layout compacto.
-- **Idioma e datas**: interface em português do Brasil ou inglês (ou seguindo o sistema), com o
-  formato de cada data e 24 ou 12 horas à sua escolha.
+- **Idioma e datas**: português do Brasil ou inglês (ou seguindo o sistema), com o formato de cada
+  data e 24 ou 12 horas à sua escolha.
 - **Um tour rápido** pelo app na primeira vez que ele é aberto, que pode ser refeito em
   Configurações → Sobre.
 
-<p align="center">
-  <img src="docs/screenshots/theme-settings.png" alt="Configurações de tema, com os modos claro, escuro e do sistema e as paletas" width="440">
-  <img src="docs/screenshots/text-settings.png" alt="Configurações de texto, com prévia, a fonte das páginas e o tamanho do texto" width="440">
-</p>
-<p align="center">
-  <img src="docs/screenshots/language-settings.png" alt="Configurações de idioma, com o idioma do app e o formato de cada data" width="440">
-  <img src="docs/screenshots/trashed-page.png" alt="Uma página aberta da lixeira, somente leitura, com Restaurar e Excluir permanentemente" width="440">
-</p>
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/theme-settings.png" alt="Configurações de tema, com os modos claro, escuro e do sistema e as paletas" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/text-settings.png" alt="Configurações de texto, com prévia, a fonte das páginas e o tamanho do texto" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Modos de cor e paletas</sub></td>
+    <td align="center"><sub>Fonte e tamanho do texto, com prévia ao vivo</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/language-settings.png" alt="Configurações de idioma, com o idioma do app e o formato de cada data" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/trashed-page.png" alt="Uma página aberta da lixeira, somente leitura, com Restaurar e Excluir permanentemente" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Idioma do app e formato de cada data</sub></td>
+    <td align="center"><sub>Uma página na lixeira, pronta para ser restaurada</sub></td>
+  </tr>
+</table>
+
+#### 🔒 Seus dados com você
+
+- **Local-first**: um arquivo SQLite no seu computador, e o app nunca acessa a rede, a menos que
+  você permita que ele procure atualizações.
+- **Exporte** uma página ou um workspace inteiro em Markdown, uma página em PDF, ou copie uma
+  página como Markdown; **importe** arquivos Markdown ou pastas exportadas de volta como páginas.
+- **Backup** do banco inteiro, com os arquivos, em um clique.
 
 ### Download
 
-Os instaladores para Windows, macOS (Apple Silicon e Intel) e Linux estão na página de
-[Releases](https://github.com/vitorbizarra/perai-anota/releases).
+Baixe o instalador do seu sistema na
+[versão mais recente](https://github.com/vitorbizarra/perai-anota/releases/latest):
+
+| Sistema | Arquivos |
+| --- | --- |
+| Windows | instalador `.exe` ou `.msi` |
+| macOS | `.dmg` para Apple Silicon ou Intel |
+| Linux | `.AppImage`, `.deb` ou `.rpm` |
 
 Os builds não são assinados com certificados pagos. No macOS, clique com o botão direito no app e
-escolha **Abrir** na primeira vez; no Windows, o SmartScreen pode pedir confirmação.
+escolha **Abrir** na primeira vez; no Windows, o SmartScreen pode pedir confirmação. Daí em
+diante, o app se atualiza sozinho (veja [Atualizações](#atualizações)).
 
-### Atualizações
+### Conectando assistentes de IA (MCP)
+
+O app inclui um servidor [Model Context Protocol](https://modelcontextprotocol.io), para que
+assistentes como o Claude possam buscar, ler, criar e editar suas páginas ("anota isso no Perai",
+"atualiza minha lista de livros") e seu calendário ("o que eu tenho essa semana?", "marca dentista
+sexta às 15h").
+
+Abra **Configurações → Integrações** para ver a configuração pronta para colar no Claude Desktop,
+Claude Code, Codex, Gemini CLI, VS Code (Copilot) e outros apps compatíveis com servidores MCP
+locais (stdio), já com o caminho do executável instalado.
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/integration-settings.png" alt="Configurações de integrações, com as instruções para cada assistente de IA" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>A configuração de cada assistente, pronta para copiar</sub></td>
+  </tr>
+</table>
+
+O servidor roda localmente via stdio, iniciado pelo assistente:
+
+```sh
+perai-anota --mcp                # usa o notes.db do app
+perai-anota --mcp --db CAMINHO   # usa outro arquivo de banco
+```
+
+| Ferramentas | |
+| --- | --- |
+| Páginas | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `update_page`, `move_page_to_trash` |
+| Calendário | `list_events`, `create_event`, `update_event`, `delete_event` |
+
+As páginas trafegam em Markdown. O assistente nunca consegue excluir páginas permanentemente
+(eventos não têm lixeira), e o app se atualiza sozinho quando páginas ou eventos mudam. Apps que
+só se conectam a servidores MCP remotos por URL (o ChatGPT na web, o app do Gemini) não conseguem
+usá-lo, já que o servidor nunca sai do seu computador.
+
+O app em si nunca envia suas páginas a lugar nenhum, mas o que o assistente lê ou escreve faz
+parte da sua conversa com ele.
+
+### Mais detalhes
+
+<details>
+<summary><strong>Atualizações</strong></summary>
+
+<a id="atualizações"></a>
 
 A partir da versão 0.1.3, o app avisa quando sai uma versão nova e a instala com um clique. Na
 primeira abertura ele pergunta se pode procurar atualizações; dá para mudar isso quando quiser em
@@ -240,7 +443,10 @@ você instalou (o instalador ou o MSI no Windows, o app no macOS, o AppImage, .d
 .rpm pedem a senha de administrador. As atualizações são assinadas, e o app recusa qualquer arquivo
 que não seja.
 
-### Imagens, vídeo e áudio
+</details>
+
+<details>
+<summary><strong>Imagens, vídeo e áudio</strong></summary>
 
 Adicione pelo menu `/` (Imagem, Vídeo, Áudio, Arquivo), ou colando ou arrastando um arquivo para a
 página. Os arquivos são copiados para uma pasta `media` ao lado do `notes.db` e exibidos de lá.
@@ -254,36 +460,10 @@ próxima abertura do app ou quando a lixeira é esvaziada.
 O backup grava `<nome>.db` e uma pasta `<nome>-media` com os arquivos usados pelas páginas. Para
 restaurar, coloque os dois de volta como `notes.db` e `media`.
 
-### Conectando assistentes de IA (MCP)
+</details>
 
-O app inclui um servidor [Model Context Protocol](https://modelcontextprotocol.io), para que
-assistentes como o Claude possam buscar, ler, criar e editar suas páginas ("anota isso no Perai",
-"atualiza minha lista de livros"). Ele roda localmente via stdio, iniciado pelo assistente com:
-
-```sh
-perai-anota --mcp                # usa o notes.db do app
-perai-anota --mcp --db CAMINHO   # usa outro arquivo de banco
-```
-
-Abra **Configurações → Integrações** no app para ver a configuração pronta para colar no Claude
-Desktop, Claude Code, Codex, Gemini CLI, VS Code (Copilot) e outros apps compatíveis com servidores
-MCP locais (stdio), já com o caminho do executável instalado. Apps que só se conectam a servidores
-MCP remotos por URL (o ChatGPT na web, o app do Gemini) não conseguem usá-lo, já que o servidor
-nunca sai do seu computador.
-
-<p align="center">
-  <img src="docs/screenshots/integration-settings.png" alt="Configurações de integrações, com as instruções para cada assistente de IA" width="720">
-</p>
-
-Ferramentas: `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`,
-`append_to_page`, `update_page` e `move_page_to_trash`. As páginas trafegam em Markdown. O
-assistente nunca consegue excluir páginas permanentemente, e o app se atualiza sozinho quando as
-páginas mudam.
-
-O app em si nunca envia suas páginas a lugar nenhum, mas o que o assistente lê ou escreve faz
-parte da sua conversa com ele.
-
-### Desenvolvimento
+<details>
+<summary><strong>Desenvolvimento</strong></summary>
 
 Feito com [Tauri 2](https://tauri.app), React, TypeScript, [BlockNote](https://www.blocknotejs.org)
 e SQLite.
@@ -304,17 +484,22 @@ npx tsc --noEmit
 cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-Se algum assistente estiver conectado ao build de desenvolvimento
+Os builds de desenvolvimento guardam os dados separados do app instalado, numa pasta
+`io.github.vitorbizarra.perai-anota.dev`, então testar uma mudança nunca mexe nas suas notas de
+verdade. Se algum assistente estiver conectado ao build de desenvolvimento
 (`target/debug/perai-anota.exe --mcp`), feche-o antes de recompilar: o Windows não consegue
 substituir um executável em uso.
 
-### Publicando uma versão
+</details>
+
+<details>
+<summary><strong>Publicando uma versão</strong></summary>
 
 1. Atualize `version` em `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`.
-2. Escreva as notas da versão em `.github/release-notes/v0.2.0.md` (inglês, uma linha `---` e
+2. Escreva as notas da versão em `.github/release-notes/vX.Y.Z.md` (inglês, uma linha `---` e
    depois o português sob `## Novidades`). Elas viram o texto do release e o que o app mostra
    antes de atualizar, então corrija-as ali, não no rascunho; sem o arquivo, o workflow falha.
-3. Faça o commit, depois crie e envie a tag: `git tag v0.2.0 && git push origin v0.2.0`.
+3. Faça o commit, depois crie e envie a tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. O workflow de release gera os instaladores para Windows, macOS (Apple Silicon e Intel) e Linux
    e os arquivos de atualização assinados, e os anexa a um rascunho de GitHub Release. Revise e
    publique: os apps instalados só enxergam a versão nova depois que o release é publicado.
@@ -325,6 +510,8 @@ As atualizações são assinadas com a chave dos secrets `TAURI_SIGNING_PRIVATE_
 instalados não conseguem mais se atualizar. Um `npm run tauri build` local também precisa dessas
 duas variáveis, ou pule os arquivos de atualização com
 `npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'`.
+
+</details>
 
 ### Licença
 

@@ -124,8 +124,9 @@ pub async fn install_update(
     let _ = on_progress.send(InstallProgress::BackingUp);
     let backups = app
         .path()
-        .app_data_dir()
+        .data_dir()
         .map_err(update_error)?
+        .join(crate::app_paths::DATA_FOLDER)
         .join(BACKUPS_DIR);
     {
         let conn = db.0.lock().map_err(|_| update_error("lock poisoned"))?;
