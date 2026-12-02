@@ -249,7 +249,7 @@ export function PageEditor(props: PageEditorProps) {
             <>
               <button
                 type="button"
-                className="icon-button"
+                className="toolbar-button"
                 onClick={handleUndo}
                 disabled={!historyState.canUndo}
                 aria-label={t("undo")}
@@ -259,7 +259,7 @@ export function PageEditor(props: PageEditorProps) {
               </button>
               <button
                 type="button"
-                className="icon-button"
+                className="toolbar-button"
                 onClick={handleRedo}
                 disabled={!historyState.canRedo}
                 aria-label={t("redo")}

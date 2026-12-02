@@ -697,47 +697,50 @@ function App() {
         )}
         {openPage && (
           <div className="page-toolbar">
-            {/* PageEditor renders its undo and redo buttons here. */}
-            <div className="page-history" ref={setHistorySlot} />
-            <PageMenu
-              items={[
-                {
-                  label: "fullWidth",
-                  icon: <FullWidthIcon />,
-                  checked: openPage.fullWidth,
-                  onSelect: () => void handleToggleFullWidth(),
-                },
-                {
-                  label: "copyMarkdown",
-                  icon: <CopyIcon />,
-                  onSelect: () => void handleCopyMarkdown(),
-                },
-                {
-                  label: "exportPage",
-                  icon: <DownloadIcon />,
-                  onSelect: handleExportPage,
-                  disabled: busy,
-                },
-                {
-                  label: "exportPdf",
-                  icon: <FileTextIcon />,
-                  onSelect: () => void handleExportPdf(),
-                  disabled: busy,
-                },
-                {
-                  label: "importSubpages",
-                  icon: <UploadIcon />,
-                  onSelect: () => void handleImport("files", openPage.id),
-                  disabled: busy,
-                },
-                {
-                  label: "moveToTrash",
-                  icon: <TrashIcon />,
-                  danger: true,
-                  onSelect: () => void handleTrashPage(openPage.id),
-                },
-              ]}
-            />
+            <div className="page-toolbar-group">
+              {/* PageEditor renders its undo and redo buttons here. */}
+              <div className="page-history" ref={setHistorySlot} />
+              <span className="page-toolbar-divider" aria-hidden="true" />
+              <PageMenu
+                items={[
+                  {
+                    label: "fullWidth",
+                    icon: <FullWidthIcon />,
+                    checked: openPage.fullWidth,
+                    onSelect: () => void handleToggleFullWidth(),
+                  },
+                  {
+                    label: "copyMarkdown",
+                    icon: <CopyIcon />,
+                    onSelect: () => void handleCopyMarkdown(),
+                  },
+                  {
+                    label: "exportPage",
+                    icon: <DownloadIcon />,
+                    onSelect: handleExportPage,
+                    disabled: busy,
+                  },
+                  {
+                    label: "exportPdf",
+                    icon: <FileTextIcon />,
+                    onSelect: () => void handleExportPdf(),
+                    disabled: busy,
+                  },
+                  {
+                    label: "importSubpages",
+                    icon: <UploadIcon />,
+                    onSelect: () => void handleImport("files", openPage.id),
+                    disabled: busy,
+                  },
+                  {
+                    label: "moveToTrash",
+                    icon: <TrashIcon />,
+                    danger: true,
+                    onSelect: () => void handleTrashPage(openPage.id),
+                  },
+                ]}
+              />
+            </div>
           </div>
         )}
         {openPage ? (

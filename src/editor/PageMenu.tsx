@@ -39,7 +39,7 @@ export function PageMenu({ items }: { items: PageMenuItem[] }) {
     <div className="page-menu" ref={rootRef}>
       <button
         type="button"
-        className="icon-button"
+        className={open ? "toolbar-button active" : "toolbar-button"}
         aria-label={t("pageActions")}
         title={t("pageActions")}
         aria-haspopup="menu"

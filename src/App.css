@@ -1719,18 +1719,74 @@ kbd {
   display: flex;
   justify-content: flex-end;
   height: 0;
-  padding-right: 12px;
+  padding-right: 14px;
+}
+
+/* Undo, redo and the page menu, floating over the top right of the page in a
+   small bar of their own so they stand out from the text and the cover. */
+.page-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: max-content;
+  margin-top: 12px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  backdrop-filter: blur(8px);
 }
 
 .page-history {
   display: flex;
   gap: 2px;
-  margin: 10px 6px 0 0;
+}
+
+.page-toolbar-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--border);
+}
+
+.toolbar-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.toolbar-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.toolbar-button:hover:not(:disabled),
+.toolbar-button.active {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.toolbar-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.toolbar-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .page-menu {
   position: relative;
-  margin-top: 10px;
 }
 
 .menu {
