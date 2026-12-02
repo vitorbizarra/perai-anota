@@ -1,6 +1,6 @@
 [package]
 name = "perai-anota"
-version = "0.1.1"
+version = "0.1.2"
 description = "Local-first desktop notes app"
 authors = ["Vitor Bizarra"]
 license = "GPL-3.0-only"
