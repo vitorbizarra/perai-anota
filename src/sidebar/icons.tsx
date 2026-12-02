@@ -109,6 +109,23 @@ export function HomeIcon() {
   );
 }
 
+export function CalendarIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2.5" y="3.2" width="11" height="10.3" rx="1.5" />
+      <path d="M2.5 6.6h11M5.5 1.8v2.6M10.5 1.8v2.6" />
+    </svg>
+  );
+}
+
+export function ChevronLeftIcon() {
+  return (
+    <svg {...common}>
+      <path d="M10 4L6 8l4 4" />
+    </svg>
+  );
+}
+
 export function PageIcon() {
   return (
     <svg {...common}>

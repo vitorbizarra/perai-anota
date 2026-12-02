@@ -32,6 +32,8 @@ single SQLite file that you can back up or move whenever you want.
   and a full-width layout if you like.
 - **Start screen** with your recent pages and templates (meeting notes, to-do list, journal,
   reading list, project, weekly plan).
+- **Calendar**: a month view of each workspace’s events, all-day or at a time, with a color
+  and notes. Pick a day to see its agenda.
 - **Workspaces**: keep separate sets of pages (work, personal…), each with its own emoji, image
   or colored initials. Star your favorites to keep them at the top.
 - **Images, video and audio** stored locally, next to your notes.
@@ -187,6 +189,8 @@ arquivo SQLite, que você pode copiar ou mover quando quiser.
   emoji ou uma imagem de ícone, uma capa e, se quiser, largura total.
 - **Tela inicial** com as páginas recentes e modelos (notas de reunião, lista de tarefas, diário,
   lista de leitura, projeto, planejamento semanal).
+- **Calendário**: o mês com os eventos de cada workspace, de dia inteiro ou com horário, com cor
+  e anotações. Escolha um dia para ver a agenda dele.
 - **Workspaces**: conjuntos separados de páginas (trabalho, pessoal…), cada um com seu emoji,
   imagem ou iniciais coloridas. Marque os favoritos com a estrela para deixá-los no topo.
 - **Imagens, vídeo e áudio** guardados localmente, junto das suas notas.

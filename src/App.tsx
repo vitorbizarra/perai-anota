@@ -33,6 +33,7 @@ import { extractPlainText } from "./editor/plainText";
 import type { PageTemplate } from "./templates/pageTemplates";
 import { PageEditor } from "./editor/PageEditor";
 import { EmptyState } from "./editor/EmptyState";
+import { CalendarView } from "./calendar/CalendarView";
 import { PageMenu } from "./editor/PageMenu";
 import { setLinkedPages, setOpenPageHandler, setRestorePageHandler } from "./editor/pageLinks";
 import { pageToMarkdown } from "./export/markdown";
@@ -84,6 +85,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  /** The calendar shows in the editor area while no page is open. */
+  const [calendarOpen, setCalendarOpen] = useState(false);
   // The tour opens by itself on the first launch; Settings › About starts it again.
   const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const closeTour = useCallback(() => {
@@ -239,6 +242,7 @@ function App() {
     setOpenPage(null);
     if (selectedId === null) return;
     setTrashedPage(null);
+    setCalendarOpen(false);
     let cancelled = false;
     (async () => {
       await autosaver.flush(selectedId);
@@ -336,6 +340,7 @@ function App() {
       try {
         const page = await getPage(id);
         setSelectedId(null);
+        setCalendarOpen(false);
         setTrashedPage(page);
         setTrashOpen(false);
       } catch (err) {
@@ -734,6 +739,13 @@ function App() {
           onHome={() => {
             setSelectedId(null);
             setTrashedPage(null);
+            setCalendarOpen(false);
+          }}
+          calendarOpen={calendarOpen}
+          onCalendar={() => {
+            setSelectedId(null);
+            setTrashedPage(null);
+            setCalendarOpen(true);
           }}
           onCollapse={() => setSidebarCollapsed(true)}
           header={
@@ -894,6 +906,13 @@ function App() {
             onOpenPage={setSelectedId}
             onCoverChange={handleCoverChange}
           />
+        ) : calendarOpen && workspaceId !== null ? (
+          <CalendarView
+            workspaceId={workspaceId}
+            workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+            onError={showError}
+            onNotice={setNotice}
+          />
         ) : (
           selectedId === null ? (
             <EmptyState
@@ -941,6 +960,7 @@ function App() {
             // Start from the start screen, where every part of the tour is visible.
             setSelectedId(null);
             setTrashedPage(null);
+            setCalendarOpen(false);
             setSidebarCollapsed(false);
             setTourOpen(true);
           }}
