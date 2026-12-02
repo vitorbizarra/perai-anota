@@ -189,6 +189,27 @@ export function CloseIcon() {
   );
 }
 
+/** A capital T: text and fonts. */
+export function TextIcon() {
+  return (
+    <svg {...common}>
+      <path d="M3.5 4V2.8h9V4M8 2.8v10.4M6 13.2h4" />
+    </svg>
+  );
+}
+
+/** Lines of text, closer together when compact. */
+export function DensityIcon({ compact = false }: { compact?: boolean }) {
+  const ys = compact ? [3.5, 6.5, 9.5, 12.5] : [4, 8, 12];
+  return (
+    <svg {...common}>
+      {ys.map((y) => (
+        <path key={y} d={`M3 ${y}h10`} />
+      ))}
+    </svg>
+  );
+}
+
 /** A star, filled for favorites. */
 export function StarIcon({ filled = false }: { filled?: boolean }) {
   return (

@@ -1838,6 +1838,41 @@ kbd {
   font-weight: 500;
 }
 
+/* A group of settings pages: its heading, then its pages indented below. */
+.settings-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-nav-children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 17px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+
+.settings-nav button.settings-nav-parent.open {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.settings-header-parent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.settings-header-parent svg {
+  width: 14px;
+  height: 14px;
+}
+
 .settings-main {
   display: flex;
   flex-direction: column;
@@ -2966,6 +3001,118 @@ kbd {
 
 :root[data-density="compact"] .sidebar-actions button {
   padding-block: 3px;
+}
+
+/* The preview in Appearance › Text and Layout: a bit of page in the chosen
+   font, size and density. */
+.appearance-preview {
+  padding: 18px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  font-family: var(--page-font, inherit);
+  font-size: var(--page-text-size);
+  line-height: 1.5;
+}
+
+.appearance-preview-title {
+  margin-bottom: 8px;
+  font-size: 1.6em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.appearance-preview p {
+  margin: 0;
+  padding: 3px 0;
+}
+
+.appearance-preview ul {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.appearance-preview li {
+  padding: 3px 0;
+}
+
+:root[data-density="compact"] .appearance-preview {
+  line-height: 1.4;
+}
+
+:root[data-density="compact"] .appearance-preview-title {
+  margin-bottom: 4px;
+}
+
+:root[data-density="compact"] .appearance-preview :is(p, li) {
+  padding-block: 1px;
+}
+
+/* Font choices: a large sample of each font above its name. */
+.font-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.font-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.font-option:hover {
+  background: var(--bg-hover);
+}
+
+.font-option.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+
+.font-option-sample {
+  color: var(--text);
+  font-size: 28px;
+  line-height: 1.1;
+}
+
+.font-option[data-font="serif"] .font-option-sample {
+  font-family: Georgia, Cambria, "Times New Roman", ui-serif, serif;
+}
+
+.font-option[data-font="mono"] .font-option-sample {
+  font-family: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+}
+
+.font-option-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The "A" tile of each text size, drawn at that size. */
+.text-size-tile {
+  font-weight: 600;
+}
+
+.text-size-tile[data-size="small"] {
+  font-size: 11px;
+}
+
+.text-size-tile[data-size="default"] {
+  font-size: 14px;
+}
+
+.text-size-tile[data-size="large"] {
+  font-size: 18px;
 }
 
 /* --- Printing (export as PDF) -------------------------------------------- */
