@@ -340,6 +340,14 @@ export function ShuffleIcon() {
   );
 }
 
+export function FolderIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2 4.3A1.3 1.3 0 0 1 3.3 3h2.9l1.5 1.6h5A1.3 1.3 0 0 1 14 5.9v6.8a1.3 1.3 0 0 1-1.3 1.3H3.3A1.3 1.3 0 0 1 2 12.7z" />
+    </svg>
+  );
+}
+
 export function UploadIcon() {
   return (
     <svg {...common}>

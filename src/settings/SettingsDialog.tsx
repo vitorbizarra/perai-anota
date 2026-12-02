@@ -22,6 +22,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   FileTextIcon,
+  FolderIcon,
   GlobeIcon,
   HomeIcon,
   InfoIcon,
@@ -34,6 +35,7 @@ import {
   RestoreIcon,
   SunIcon,
   TrashIcon,
+  UploadIcon,
 } from "../sidebar/icons";
 import {
   formatRecentTime,
@@ -101,6 +103,8 @@ interface SettingsDialogProps {
   busy: boolean;
   onExportAll: () => void;
   onBackup: () => void;
+  onImportFiles: () => void;
+  onImportFolder: () => void;
   onClose: () => void;
 }
 
@@ -637,6 +641,7 @@ function HomeGroup() {
 
 function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
   const { workspaceName, canExportAll, busy, onExportAll, onBackup, info } = props;
+  const { onImportFiles, onImportFolder } = props;
   return (
     <>
       <section className="settings-group">
@@ -666,6 +671,34 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
               <button type="button" className="button" onClick={onBackup} disabled={busy}>
                 <DatabaseIcon />
                 {t("backupAction")}
+              </button>
+            }
+          />
+        </div>
+      </section>
+
+      <section className="settings-group">
+        <h3>{t("importTitle")}</h3>
+        <div className="setting-rows">
+          <SettingRow
+            icon={<UploadIcon />}
+            title={t("importFiles")}
+            description={t("importFilesDescription")}
+            action={
+              <button type="button" className="button" onClick={onImportFiles} disabled={busy}>
+                <UploadIcon />
+                {t("importAction")}
+              </button>
+            }
+          />
+          <SettingRow
+            icon={<FolderIcon />}
+            title={t("importFolder")}
+            description={t("importFolderDescription")}
+            action={
+              <button type="button" className="button" onClick={onImportFolder} disabled={busy}>
+                <FolderIcon />
+                {t("importAction")}
               </button>
             }
           />

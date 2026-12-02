@@ -16,6 +16,7 @@ import {
   type PageSummary,
 } from "./api/pages";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
+import { importMarkdownFiles, importMarkdownFolder, type ImportResult } from "./api/imports";
 import { restorePage, trashPage } from "./api/trash";
 import {
   createWorkspace,
@@ -37,7 +38,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, TrashIcon, UndoIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
@@ -553,6 +554,41 @@ function App() {
       );
     }, "exportAllDone");
 
+  /**
+   * Imports Markdown files or a folder under `parentId` (or at the top level),
+   * then opens the first page imported.
+   */
+  const handleImport = async (source: "files" | "folder", parentId: number | null) => {
+    if (busy || workspaceId === null) return;
+    setBusy(true);
+    try {
+      const result: ImportResult | null =
+        source === "files"
+          ? await importMarkdownFiles(t("importFilesDialogTitle"), workspaceId, parentId)
+          : await importMarkdownFolder(t("importFolderDialogTitle"), workspaceId, parentId);
+      if (!result) return;
+      if (result.count === 0) {
+        setNotice({ kind: "info", text: t("importNothing") });
+        return;
+      }
+      reloadPages();
+      if (result.firstId !== null) setSelectedId(result.firstId);
+      setSettingsOpen(false);
+      setNotice({
+        kind: "info",
+        text:
+          result.count === 1
+            ? t("importDoneOne")
+            : format("importDoneMany", { count: String(result.count) }),
+      });
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleBackup = () =>
     runFileTask(async () => {
       await autosaver.flushAll();
@@ -676,6 +712,12 @@ function App() {
                   disabled: busy,
                 },
                 {
+                  label: "importSubpages",
+                  icon: <UploadIcon />,
+                  onSelect: () => void handleImport("files", openPage.id),
+                  disabled: busy,
+                },
+                {
                   label: "moveToTrash",
                   icon: <TrashIcon />,
                   danger: true,
@@ -738,6 +780,8 @@ function App() {
           busy={busy}
           onExportAll={handleExportAll}
           onBackup={handleBackup}
+          onImportFiles={() => void handleImport("files", null)}
+          onImportFolder={() => void handleImport("folder", null)}
           onClose={closeSettings}
         />
       )}
