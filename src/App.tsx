@@ -43,6 +43,8 @@ import { SettingsDialog } from "./settings/SettingsDialog";
 import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { Tour } from "./tour/Tour";
+import { Updates } from "./updates/UpdateDialogs";
+import { setUpdateDialogOpen } from "./updates/updates";
 import { markTourSeen, tourSeen } from "./tour/tourState";
 import { tourSteps } from "./tour/tourSteps";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
@@ -978,6 +980,20 @@ function App() {
           onError={showError}
         />
       )}
+
+      {/* Last, so its dialogs open above Settings, where a check can start. */}
+      <Updates
+        tourOpen={tourOpen}
+        onUpdateFound={(info) =>
+          setNotice({
+            kind: "info",
+            persistent: true,
+            icon: <DownloadIcon />,
+            text: format("updateAvailableNotice", { version: info.version }),
+            action: { label: t("updateSeeWhatsNew"), onAction: () => setUpdateDialogOpen(true) },
+          })
+        }
+      />
     </div>
   );
 }

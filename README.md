@@ -65,11 +65,26 @@ Installers for Windows, macOS (Apple Silicon and Intel) and Linux are on the
 The builds are not signed with paid certificates. On macOS, right-click the app and choose
 **Open** the first time; on Windows, SmartScreen may ask you to confirm.
 
+### Updates
+
+From version 0.1.3, the app can tell you when a new version is out and install it with one click.
+It asks once, on first launch, whether it may check; change your mind anytime in
+**Settings → About**. When allowed, it reads the `latest.json` file of the latest
+[release](https://github.com/vitorbizarra/perai-anota/releases) when it opens and every 12 hours.
+That is the only request it makes, and it sends none of your pages or data. With checks off, the
+app never goes online by itself, and **Check now** in Settings → About still works.
+
+Before installing, the app shows the release notes and copies the database to a `backups` folder
+next to `notes.db` (the last three copies are kept), since a new version may update the database
+in a way older versions cannot read. It updates with the same kind of package you installed from
+(the Windows installer or MSI, the macOS app, the AppImage, .deb or .rpm); .deb and .rpm ask for an
+administrator password. Updates are signed, and the app refuses any file that is not.
+
 ### Images, video and audio
 
 Add them with the `/` menu (Image, Video, Audio, File), or by pasting or dropping a file into a
 page. Files are copied into a `media` folder next to `notes.db` and shown from there. Links to files
-on the internet are not loaded, since the app never goes online.
+on the internet are not loaded: opening a page never makes the app go online.
 
 When you remove a file and leave the page (until then, undo can bring it back), it leaves the
 folder unless another page, or a page in the trash, still uses it. It waits in `media/.removed`
@@ -103,7 +118,7 @@ Tools: `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_pag
 `append_to_page`, `update_page` and `move_page_to_trash`. Pages are exchanged as Markdown. The
 assistant can never delete pages permanently, and the app refreshes itself when pages change.
 
-The app itself still makes no network requests, but whatever the assistant reads or writes is
+The app itself never sends your pages anywhere, but whatever the assistant reads or writes is
 part of your conversation with it.
 
 ### Development
@@ -132,9 +147,20 @@ close it before rebuilding: Windows cannot replace an executable that is running
 ### Releasing
 
 1. Bump `version` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
-2. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
-3. The release workflow builds the Windows, macOS (Apple Silicon and Intel) and Linux
-   installers and attaches them to a draft GitHub Release. Review it and publish.
+2. Write the release notes in `.github/release-notes/v0.2.0.md` (English, a `---` line, then
+   Portuguese under `## Novidades`). They become the release body and what the app shows before
+   updating, so fix them there, not in the draft; the workflow fails without the file.
+3. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+4. The release workflow builds the Windows, macOS (Apple Silicon and Intel) and Linux
+   installers and the signed update files, and attaches them to a draft GitHub Release. Review it
+   and publish: installed apps only see the new version once the release is published.
+
+Updates are signed with the key in the `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repository secrets; its public half is the updater `pubkey`
+in `src-tauri/tauri.conf.json`. Keep a copy of the key somewhere safe: without it, installed
+apps can no longer update themselves. A local `npm run tauri build` needs those two variables
+too, or skip the update files with
+`npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'`.
 
 ### License
 
@@ -197,11 +223,28 @@ Os instaladores para Windows, macOS (Apple Silicon e Intel) e Linux estão na p�
 Os builds não são assinados com certificados pagos. No macOS, clique com o botão direito no app e
 escolha **Abrir** na primeira vez; no Windows, o SmartScreen pode pedir confirmação.
 
+### Atualizações
+
+A partir da versão 0.1.3, o app avisa quando sai uma versão nova e a instala com um clique. Na
+primeira abertura ele pergunta se pode procurar atualizações; dá para mudar isso quando quiser em
+**Configurações → Sobre**. Se você permitir, ele lê o arquivo `latest.json` da última
+[versão publicada](https://github.com/vitorbizarra/perai-anota/releases) ao abrir e a cada 12
+horas. É a única requisição que ele faz, e nenhuma página ou dado seu é enviado. Com a verificação
+desligada, o app nunca acessa a rede sozinho, e o botão **Procurar agora** em Configurações → Sobre
+continua funcionando.
+
+Antes de instalar, o app mostra as novidades da versão e copia o banco de dados para uma pasta
+`backups` ao lado do `notes.db` (ficam as três cópias mais recentes), já que uma versão nova pode
+atualizar o banco de um jeito que as antigas não leem. Ele atualiza com o mesmo tipo de pacote que
+você instalou (o instalador ou o MSI no Windows, o app no macOS, o AppImage, .deb ou .rpm); .deb e
+.rpm pedem a senha de administrador. As atualizações são assinadas, e o app recusa qualquer arquivo
+que não seja.
+
 ### Imagens, vídeo e áudio
 
 Adicione pelo menu `/` (Imagem, Vídeo, Áudio, Arquivo), ou colando ou arrastando um arquivo para a
 página. Os arquivos são copiados para uma pasta `media` ao lado do `notes.db` e exibidos de lá.
-Links para arquivos na internet não são carregados, já que o app nunca acessa a rede.
+Links para arquivos na internet não são carregados: abrir uma página nunca faz o app acessar a rede.
 
 Quando você remove um arquivo e sai da página (até lá, desfazer pode trazê-lo de volta), ele sai
 da pasta, a menos que outra página, ou uma página na lixeira, ainda o use. Ele fica em
@@ -237,8 +280,8 @@ Ferramentas: `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `crea
 assistente nunca consegue excluir páginas permanentemente, e o app se atualiza sozinho quando as
 páginas mudam.
 
-O app continua sem fazer requisições de rede, mas o que o assistente lê ou escreve faz parte da
-sua conversa com ele.
+O app em si nunca envia suas páginas a lugar nenhum, mas o que o assistente lê ou escreve faz
+parte da sua conversa com ele.
 
 ### Desenvolvimento
 
@@ -268,9 +311,20 @@ substituir um executável em uso.
 ### Publicando uma versão
 
 1. Atualize `version` em `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`.
-2. Faça o commit, depois crie e envie a tag: `git tag v0.2.0 && git push origin v0.2.0`.
-3. O workflow de release gera os instaladores para Windows, macOS (Apple Silicon e Intel) e Linux
-   e os anexa a um rascunho de GitHub Release. Revise e publique.
+2. Escreva as notas da versão em `.github/release-notes/v0.2.0.md` (inglês, uma linha `---` e
+   depois o português sob `## Novidades`). Elas viram o texto do release e o que o app mostra
+   antes de atualizar, então corrija-as ali, não no rascunho; sem o arquivo, o workflow falha.
+3. Faça o commit, depois crie e envie a tag: `git tag v0.2.0 && git push origin v0.2.0`.
+4. O workflow de release gera os instaladores para Windows, macOS (Apple Silicon e Intel) e Linux
+   e os arquivos de atualização assinados, e os anexa a um rascunho de GitHub Release. Revise e
+   publique: os apps instalados só enxergam a versão nova depois que o release é publicado.
+
+As atualizações são assinadas com a chave dos secrets `TAURI_SIGNING_PRIVATE_KEY` e
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` do repositório; a metade pública é o `pubkey` do updater em
+`src-tauri/tauri.conf.json`. Guarde uma cópia da chave em lugar seguro: sem ela, os apps
+instalados não conseguem mais se atualizar. Um `npm run tauri build` local também precisa dessas
+duas variáveis, ou pule os arquivos de atualização com
+`npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'`.
 
 ### Licença
 
