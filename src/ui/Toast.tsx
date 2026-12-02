@@ -11,12 +11,16 @@ export interface Notice {
   kind: "error" | "info";
   text: string;
   action?: { label: string; icon?: ReactNode; onAction: () => void };
+  /** Replaces the check (or alert) icon. */
+  icon?: ReactNode;
+  /** Stays until closed, instead of closing by itself. */
+  persistent?: boolean;
 }
 
 /** A floating notice in the bottom-right corner. Info notices close by themselves. */
 export function Toast({ notice, onDismiss }: { notice: Notice; onDismiss: () => void }) {
   useEffect(() => {
-    if (notice.kind !== "info") return;
+    if (notice.kind !== "info" || notice.persistent) return;
     const timer = setTimeout(onDismiss, notice.action ? ACTION_TIMEOUT_MS : INFO_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [notice, onDismiss]);
@@ -27,7 +31,7 @@ export function Toast({ notice, onDismiss }: { notice: Notice; onDismiss: () => 
         className={`toast toast-${notice.kind}`}
         role={notice.kind === "error" ? "alert" : "status"}
       >
-        <span className="icon-tile">{notice.kind === "error" ? <AlertIcon /> : <CheckIcon />}</span>
+        <span className="icon-tile">{notice.icon ?? (notice.kind === "error" ? <AlertIcon /> : <CheckIcon />)}</span>
         <p className="toast-text">{notice.text}</p>
         {notice.action && (
           <button

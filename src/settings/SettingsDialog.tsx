@@ -62,6 +62,7 @@ import { SettingRow } from "../ui/SettingRow";
 import { ChoiceRow } from "./ChoiceRow";
 import { LayoutSection, TextSection } from "./TextLayoutSections";
 import { IntegrationsSection } from "./IntegrationsSection";
+import { UpdateSettings } from "../updates/UpdateSettings";
 // The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
 import fluentEmojiLicense from "../../licenses/fluent-emoji.txt?raw";
 
@@ -774,6 +775,7 @@ function AboutSection({ info, onStartTour }: { info: AppInfo | null; onStartTour
           </li>
         ))}
       </ul>
+      <UpdateSettings />
       <div className="setting-rows about-tour">
         <SettingRow
           icon={<MapIcon />}

@@ -39,3 +39,6 @@ strip = true
 # Dependencies are not debugged here, so skip their debug info: it was most of target/debug.
 [profile.dev.package."*"]
 debug = false
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-updater = "2.14.1"

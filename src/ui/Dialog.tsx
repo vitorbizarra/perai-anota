@@ -12,11 +12,22 @@ interface DialogProps {
   children?: ReactNode;
   /** Buttons, right-aligned at the bottom. */
   footer?: ReactNode;
+  /** Extra class on the dialog, e.g. for a wider one. */
+  className?: string;
   onClose: () => void;
 }
 
 /** A centered modal in the style of the settings dialog. Escape closes it. */
-export function Dialog({ title, description, icon, tone = "default", children, footer, onClose }: DialogProps) {
+export function Dialog({
+  title,
+  description,
+  icon,
+  tone = "default",
+  children,
+  footer,
+  className,
+  onClose,
+}: DialogProps) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -31,7 +42,7 @@ export function Dialog({ title, description, icon, tone = "default", children, f
   return (
     <div className="modal-backdrop centered" onMouseDown={onClose}>
       <div
-        className={`dialog dialog-${tone}`}
+        className={`dialog dialog-${tone}${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}

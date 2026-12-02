@@ -254,6 +254,17 @@ export function SearchIcon() {
   );
 }
 
+/** Two arrows going round: checking for updates. */
+export function RefreshIcon() {
+  return (
+    <svg {...common}>
+      <path d="M13 7.5A5 5 0 0 0 3.6 5.2" />
+      <path d="M3 8.5a5 5 0 0 0 9.4 2.3" />
+      <path d="M3.2 2.6v2.9h2.9M12.8 13.4v-2.9H9.9" />
+    </svg>
+  );
+}
+
 export function RestoreIcon() {
   return (
     <svg {...common}>

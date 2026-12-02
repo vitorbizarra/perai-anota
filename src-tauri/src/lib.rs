@@ -6,6 +6,7 @@ pub mod import;
 pub mod markdown;
 pub mod mcp;
 pub mod media;
+mod updater;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -63,6 +64,8 @@ pub fn run_mcp(args: &[String]) -> i32 {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::PendingUpdate::default())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -114,6 +117,8 @@ pub fn run() {
             commands::data_version,
             commands::save_media,
             commands::clean_up_unused_media,
+            updater::check_for_update,
+            updater::install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
