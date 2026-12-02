@@ -98,6 +98,14 @@ export function formatWeekdayShort(iso: string): string {
     .toLocaleUpperCase(locale());
 }
 
+/** "DEZ", "DEC": the month of a day, for a date tile. */
+export function formatMonthShort(iso: string): string {
+  return new Intl.DateTimeFormat(locale(), { month: "short" })
+    .format(parseIsoDate(iso))
+    .replace(/.$/, "")
+    .toLocaleUpperCase(locale());
+}
+
 /** "Quarta-feira, 2 de dezembro", "Wednesday, December 2". */
 export function formatDayTitle(iso: string): string {
   return capitalize(

@@ -15,6 +15,7 @@ import {
   CalendarIcon,
   ChevronIcon,
   ChevronLeftIcon,
+  ClockIcon,
   CloseIcon,
   PlusIcon,
   UndoIcon,
@@ -28,6 +29,7 @@ import {
   formatEventTime,
   formatEventWhen,
   formatMonthName,
+  formatMonthShort,
   formatMonthTitle,
   formatWeekdayShort,
   isMultiDay,
@@ -42,6 +44,10 @@ import { EventDialog } from "./EventDialog";
 
 /** Events shown in a day cell before "+N more". */
 const MAX_CHIPS = 3;
+
+/** How far ahead "Upcoming events" looks, and how many it lists. */
+const UPCOMING_DAYS = 60;
+const UPCOMING_COUNT = 5;
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const TOGGLE_KEY_LABEL = IS_MAC ? "⌘" : "Ctrl";
@@ -98,6 +104,8 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
     return { year: today.getFullYear(), month: today.getMonth() };
   });
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  /** Events from today on, for "Upcoming events". */
+  const [upcoming, setUpcoming] = useState<CalendarEvent[]>([]);
   const [editing, setEditing] = useState<Editing | null>(null);
   // Re-render times when the hour format changes.
   useDateFormats();
@@ -112,6 +120,10 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
 
   const reload = useCallback(() => {
     listEvents(workspaceId, from, to).then(setEvents).catch(onError);
+    const today = todayIso();
+    listEvents(workspaceId, today, addDays(today, UPCOMING_DAYS))
+      .then((found) => setUpcoming(found.slice(0, UPCOMING_COUNT)))
+      .catch(onError);
   }, [workspaceId, from, to, onError]);
 
   useEffect(reload, [reload]);
@@ -535,6 +547,41 @@ export function CalendarView({ workspaceId, workspaceName, onError, onNotice }: 
               {t("calendarAddEvent")}
             </button>
           </div>
+
+          <section className="calendar-upcoming">
+            <h2 className="home-section-title">
+              <ClockIcon />
+              {t("calendarUpcoming")}
+            </h2>
+            {upcoming.length > 0 ? (
+              <div className="calendar-upcoming-list">
+                {upcoming.map((event) => {
+                  // An event that began earlier is shown on today.
+                  const shownDay = event.startDate < today ? today : event.startDate;
+                  return (
+                    <button
+                      key={event.id}
+                      type="button"
+                      className="calendar-upcoming-item"
+                      style={eventStyle(event)}
+                      onClick={() => selectOnly(shownDay)}
+                    >
+                      <span className="calendar-date-tile small">
+                        <span className="calendar-date-tile-top">{formatMonthShort(shownDay)}</span>
+                        <span className="calendar-date-tile-day">{parseIsoDate(shownDay).getDate()}</span>
+                      </span>
+                      <span className="calendar-agenda-text">
+                        <span className="calendar-agenda-title">{event.title || t("untitledEvent")}</span>
+                        <span className="settings-description">{formatEventWhen(event)}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="home-empty settings-description">{t("calendarUpcomingEmpty")}</p>
+            )}
+          </section>
 
           <div className="calendar-hints settings-description">
             <span>

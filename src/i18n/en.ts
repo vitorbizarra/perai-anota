@@ -325,6 +325,8 @@ export const en: Record<MessageKey, string> = {
   calendarEventsMany: "{count} events",
   calendarDaysCount: "{count} days",
   calendarDaysUnit: "days",
+  calendarUpcoming: "Upcoming events",
+  calendarUpcomingEmpty: "Nothing planned for the next 60 days.",
   calendarDaysSelected: "{count} days selected",
   calendarClearSelection: "Clear selection",
   calendarSelectionEmpty: "No events on the selected days.",

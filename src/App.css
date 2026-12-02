@@ -3102,7 +3102,7 @@ kbd {
 }
 
 /* Beside the month: a card with the chosen days and their events, then the
-   selection shortcuts. */
+   upcoming events and the selection shortcuts. */
 .calendar-agenda {
   display: flex;
   flex-direction: column;
@@ -3144,7 +3144,7 @@ kbd {
 }
 
 /* A desk calendar page: a colored band with the weekday (or month) over a big
-   day number. */
+   day number. Upcoming events color the band with their own color. */
 .calendar-date-tile {
   display: flex;
   flex: none;
@@ -3174,6 +3174,22 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 
+.calendar-date-tile.small {
+  width: 38px;
+  border-radius: 8px;
+}
+
+.calendar-date-tile.small .calendar-date-tile-top {
+  padding: 1px 0;
+  font-size: 9px;
+  color: #ffffff;
+}
+
+.calendar-date-tile.small .calendar-date-tile-day {
+  padding: 2px 0 3px;
+  font-size: 15px;
+}
+
 .calendar-agenda-group {
   display: flex;
   flex-direction: column;
@@ -3188,7 +3204,8 @@ kbd {
 }
 
 /* An event: its time on the left, a bar in its color, then its text. */
-.calendar-agenda-item {
+.calendar-agenda-item,
+.calendar-upcoming-item {
   display: flex;
   gap: 10px;
   width: 100%;
@@ -3203,7 +3220,8 @@ kbd {
   transition: background 0.15s;
 }
 
-.calendar-agenda-item:hover {
+.calendar-agenda-item:hover,
+.calendar-upcoming-item:hover {
   background: var(--bg-hover);
 }
 
@@ -3271,6 +3289,21 @@ kbd {
 .calendar-agenda-add {
   align-self: stretch;
   margin-top: 4px;
+}
+
+.calendar-upcoming .home-section-title {
+  margin-bottom: 6px;
+}
+
+.calendar-upcoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.calendar-upcoming-item {
+  align-items: center;
+  padding: 6px;
 }
 
 .calendar-hints {

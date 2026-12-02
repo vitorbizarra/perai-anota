@@ -326,6 +326,8 @@ export const ptBR = {
   calendarEventsMany: "{count} eventos",
   calendarDaysCount: "{count} dias",
   calendarDaysUnit: "dias",
+  calendarUpcoming: "Próximos eventos",
+  calendarUpcomingEmpty: "Nada marcado para os próximos 60 dias.",
   calendarDaysSelected: "{count} dias selecionados",
   calendarClearSelection: "Limpar seleção",
   calendarSelectionEmpty: "Nenhum evento nos dias selecionados.",
