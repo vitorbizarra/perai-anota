@@ -3,9 +3,18 @@
 
 import { useSyncExternalStore } from "react";
 
-const TEMPLATES_HIDDEN_KEY = "perai-anota.home.templatesHidden";
+/** Sections of the start screen the user can hide. */
+export type HomeSection = "recent" | "templates";
 
-let templatesHidden = localStorage.getItem(TEMPLATES_HIDDEN_KEY) === "true";
+const STORAGE_KEYS: Record<HomeSection, string> = {
+  recent: "perai-anota.home.recentHidden",
+  templates: "perai-anota.home.templatesHidden",
+};
+
+const hidden: Record<HomeSection, boolean> = {
+  recent: localStorage.getItem(STORAGE_KEYS.recent) === "true",
+  templates: localStorage.getItem(STORAGE_KEYS.templates) === "true",
+};
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -13,14 +22,14 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Whether the start screen leaves out the "Start from a template" section. */
-export function useTemplatesHidden(): boolean {
-  return useSyncExternalStore(subscribe, () => templatesHidden);
+/** Whether the start screen leaves out this section. */
+export function useHomeSectionHidden(section: HomeSection): boolean {
+  return useSyncExternalStore(subscribe, () => hidden[section]);
 }
 
-export function setTemplatesHidden(hidden: boolean): void {
-  if (hidden === templatesHidden) return;
-  templatesHidden = hidden;
-  localStorage.setItem(TEMPLATES_HIDDEN_KEY, String(hidden));
+export function setHomeSectionHidden(section: HomeSection, value: boolean): void {
+  if (hidden[section] === value) return;
+  hidden[section] = value;
+  localStorage.setItem(STORAGE_KEYS[section], String(value));
   for (const listener of listeners) listener();
 }

@@ -12,21 +12,22 @@ import {
 } from "../i18n";
 import {
   CheckIcon,
+  ClockIcon,
   CloseIcon,
   DatabaseIcon,
   DownloadIcon,
   GlobeIcon,
-  HomeIcon,
   InfoIcon,
   LockIcon,
   MoonIcon,
   PaletteIcon,
   PlugIcon,
+  PlusIcon,
   SunIcon,
 } from "../sidebar/icons";
 import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import { resolveTheme, type ThemePreference } from "../theme";
-import { setTemplatesHidden, useTemplatesHidden } from "../homePreferences";
+import { setHomeSectionHidden, useHomeSectionHidden, type HomeSection } from "../homePreferences";
 import { SettingRow } from "../ui/SettingRow";
 import { IntegrationsSection } from "./IntegrationsSection";
 // The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
@@ -393,28 +394,42 @@ function ThemeGroup({ theme, onThemeChange, customTheme, onCustomThemeChange }: 
   );
 }
 
+/** Start screen sections the user can show or hide, in screen order. */
+const HOME_SECTIONS: { id: HomeSection; icon: ReactNode; title: MessageKey; description: MessageKey }[] = [
+  { id: "recent", icon: <ClockIcon />, title: "showRecentTitle", description: "showRecentDescription" },
+  { id: "templates", icon: <PlusIcon />, title: "showTemplatesTitle", description: "showTemplatesDescription" },
+];
+
+function HomeSectionRow({ section }: { section: (typeof HOME_SECTIONS)[number] }) {
+  const hidden = useHomeSectionHidden(section.id);
+  return (
+    <SettingRow
+      icon={section.icon}
+      title={t(section.title)}
+      description={t(section.description)}
+      action={
+        <button
+          type="button"
+          className="button"
+          aria-pressed={!hidden}
+          onClick={() => setHomeSectionHidden(section.id, !hidden)}
+        >
+          {t(hidden ? "show" : "hide")}
+        </button>
+      }
+    />
+  );
+}
+
 /** What the start screen shows. */
 function HomeGroup() {
-  const templatesHidden = useTemplatesHidden();
   return (
     <section className="settings-group">
       <h3>{t("homeSettingsTitle")}</h3>
       <div className="setting-rows">
-        <SettingRow
-          icon={<HomeIcon />}
-          title={t("showTemplatesTitle")}
-          description={t("showTemplatesDescription")}
-          action={
-            <button
-              type="button"
-              className="button"
-              aria-pressed={!templatesHidden}
-              onClick={() => setTemplatesHidden(!templatesHidden)}
-            >
-              {t(templatesHidden ? "show" : "hide")}
-            </button>
-          }
-        />
+        {HOME_SECTIONS.map((section) => (
+          <HomeSectionRow key={section.id} section={section} />
+        ))}
       </div>
     </section>
   );
