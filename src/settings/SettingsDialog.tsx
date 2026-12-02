@@ -5,8 +5,9 @@ import {
   format,
   LANGUAGES,
   setLanguage,
+  systemLanguage,
   t,
-  useLanguage,
+  useLanguagePreference,
   type Language,
   type MessageKey,
 } from "../i18n";
@@ -21,6 +22,7 @@ import {
   GlobeIcon,
   InfoIcon,
   LockIcon,
+  MonitorIcon,
   MoonIcon,
   PaletteIcon,
   PlugIcon,
@@ -166,34 +168,64 @@ const LANGUAGE_OPTIONS: Record<Language, { name: MessageKey; code: string }> = {
   en: { name: "languageNameEn", code: "EN" },
 };
 
+/** One choice of the language list: a language, or following the system. */
+function LanguageRow(props: {
+  selected: boolean;
+  tile: ReactNode;
+  title: string;
+  description?: string;
+  lang?: string;
+  onSelect: () => void;
+}) {
+  const { selected } = props;
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      lang={props.lang}
+      className={selected ? "setting-row choice-row selected" : "setting-row choice-row"}
+      onClick={props.onSelect}
+    >
+      <span className="icon-tile language-code">{props.tile}</span>
+      <span className="setting-row-text">
+        <span className="setting-row-title">{props.title}</span>
+        {props.description && <span className="settings-description">{props.description}</span>}
+      </span>
+      {selected && (
+        <span className="choice-check">
+          <CheckIcon />
+        </span>
+      )}
+    </button>
+  );
+}
+
 function LanguageGroup() {
-  const language = useLanguage();
+  const preference = useLanguagePreference();
   return (
     <section className="settings-group">
       <p className="settings-description">{t("languageDescription")}</p>
       <div className="setting-rows language-options" role="radiogroup" aria-label={t("language")}>
-        {LANGUAGES.map((option) => {
-          const selected = option === language;
-          return (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              lang={option}
-              className={selected ? "setting-row choice-row selected" : "setting-row choice-row"}
-              onClick={() => setLanguage(option)}
-            >
-              <span className="icon-tile language-code">{LANGUAGE_OPTIONS[option].code}</span>
-              <span className="setting-row-text setting-row-title">{t(LANGUAGE_OPTIONS[option].name)}</span>
-              {selected && (
-                <span className="choice-check">
-                  <CheckIcon />
-                </span>
-              )}
-            </button>
-          );
-        })}
+        <LanguageRow
+          selected={preference === "system"}
+          tile={<MonitorIcon />}
+          title={t("languageSystem")}
+          description={format("languageSystemDescription", {
+            language: t(LANGUAGE_OPTIONS[systemLanguage()].name),
+          })}
+          onSelect={() => setLanguage("system")}
+        />
+        {LANGUAGES.map((option) => (
+          <LanguageRow
+            key={option}
+            selected={preference === option}
+            tile={LANGUAGE_OPTIONS[option].code}
+            title={t(LANGUAGE_OPTIONS[option].name)}
+            lang={option}
+            onSelect={() => setLanguage(option)}
+          />
+        ))}
       </div>
     </section>
   );

@@ -36,6 +36,8 @@ export const ptBR = {
   appearance: "Aparência",
   language: "Idioma",
   languageDescription: "Idioma dos menus, botões e mensagens do app.",
+  languageSystem: "Seguir o sistema",
+  languageSystemDescription: "Agora: {language}",
   // Language names are always shown in their own language.
   languageNamePtBR: "Português (Brasil)",
   languageNameEn: "English",

@@ -37,6 +37,8 @@ export const en: Record<MessageKey, string> = {
   appearance: "Appearance",
   language: "Language",
   languageDescription: "Language of the app's menus, buttons and messages.",
+  languageSystem: "Follow the system",
+  languageSystemDescription: "Currently: {language}",
   languageNamePtBR: "Português (Brasil)",
   languageNameEn: "English",
   theme: "Theme",
