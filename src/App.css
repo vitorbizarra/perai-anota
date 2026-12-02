@@ -1299,6 +1299,7 @@ body.is-selecting-blocks {
 .home-actions .button kbd {
   margin-left: 2px;
   font-size: 11px;
+  line-height: 1.4;
 }
 
 .home-section {
@@ -2067,18 +2068,41 @@ kbd {
   flex: none;
 }
 
+/* Every text button has the same height, type and icon size, whatever it
+   holds (an icon, a <kbd>), so buttons side by side always line up. */
 .button {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 12px;
+  height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* A smaller variant, for buttons laid over content (e.g. a code snippet). */
+.button.small {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+/* Buttons that sit in a column (settings rows) or a dialog footer share a
+   width, so a short label does not make a narrower button than its neighbor. */
+.setting-row-action .button {
+  min-width: 136px;
+}
+
+.dialog-footer .button {
+  min-width: 112px;
 }
 
 .button:hover:not(:disabled) {
@@ -2092,6 +2116,8 @@ kbd {
 
 .button svg {
   flex: none;
+  width: 14px;
+  height: 14px;
 }
 
 .button.primary {
@@ -2522,7 +2548,6 @@ kbd {
 
 .toast .button {
   flex: none;
-  padding: 4px 10px;
 }
 
 /* --- Trash -------------------------------------------------------------- */
@@ -2889,8 +2914,6 @@ kbd {
   position: absolute;
   top: 8px;
   right: 8px;
-  padding: 4px 10px;
-  font-size: 12px;
 }
 
 .mcp-privacy > svg {
