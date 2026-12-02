@@ -16,6 +16,7 @@ use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
 use crate::db::workspaces::{self, Workspace};
 use crate::export::{self, ExportPage};
+use crate::import::{self, ImportedPage};
 use crate::media;
 
 /// The app's single SQLite connection, shared across commands.
@@ -231,6 +232,89 @@ pub async fn export_all_markdown(
     export::write_export(&dir, &export::plan_export(&pages, &untitled_name))
         .map_err(|e| format!("file error: {e}"))?;
     Ok(Some(display_path(&dir)))
+}
+
+/// What an import created: how many pages, and the first top-level one to open.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportResult {
+    count: usize,
+    first_id: Option<i64>,
+}
+
+/// Stores imported pages under `parent_id`, refusing imports too large to be
+/// what the user meant (a whole drive picked by mistake, for example).
+fn store_import(
+    db: &Db,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+    pages: &[ImportedPage],
+) -> Result<ImportResult, String> {
+    let count = import::count(pages);
+    if count > import::MAX_PAGES {
+        return Err(format!(
+            "too many pages to import: {count} (at most {})",
+            import::MAX_PAGES
+        ));
+    }
+    let ids =
+        import::store(&mut *db.lock()?, workspace_id, parent_id, pages).map_err(to_message)?;
+    Ok(ImportResult {
+        count,
+        first_id: ids.first().copied(),
+    })
+}
+
+/// Asks for Markdown files and imports each as a page under `parent_id`, or at
+/// the top level. Returns `None` if the user cancelled.
+#[tauri::command]
+pub async fn import_markdown_files(
+    app: AppHandle,
+    db: State<'_, Db>,
+    dialog_title: String,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+) -> Result<Option<ImportResult>, String> {
+    let Some(files) = app
+        .dialog()
+        .file()
+        .set_title(dialog_title)
+        .add_filter("Markdown", &["md", "markdown"])
+        .blocking_pick_files()
+    else {
+        return Ok(None);
+    };
+    let mut pages = Vec::with_capacity(files.len());
+    for file in files {
+        let path = file.into_path().map_err(|e| format!("invalid path: {e}"))?;
+        pages.push(import::read_file(&path).map_err(|e| format!("file error: {e}"))?);
+    }
+    store_import(&db, workspace_id, parent_id, &pages).map(Some)
+}
+
+/// Asks for a folder, such as one made by "Export all", and imports its pages
+/// with their subpages under `parent_id`, or at the top level.
+#[tauri::command]
+pub async fn import_markdown_folder(
+    app: AppHandle,
+    db: State<'_, Db>,
+    dialog_title: String,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+) -> Result<Option<ImportResult>, String> {
+    let Some(folder) = app
+        .dialog()
+        .file()
+        .set_title(dialog_title)
+        .blocking_pick_folder()
+    else {
+        return Ok(None);
+    };
+    let folder = folder
+        .into_path()
+        .map_err(|e| format!("invalid path: {e}"))?;
+    let pages = import::read_folder(&folder).map_err(|e| format!("file error: {e}"))?;
+    store_import(&db, workspace_id, parent_id, &pages).map(Some)
 }
 
 /// Asks where to save and writes a backup copy of the whole database. Files

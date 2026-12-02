@@ -2,6 +2,7 @@ pub mod app_paths;
 mod commands;
 pub mod db;
 pub mod export;
+pub mod import;
 pub mod markdown;
 pub mod mcp;
 pub mod media;
@@ -104,6 +105,8 @@ pub fn run() {
             commands::empty_trash,
             commands::export_page_markdown,
             commands::export_all_markdown,
+            commands::import_markdown_files,
+            commands::import_markdown_folder,
             commands::backup_database,
             commands::app_info,
             commands::print_page,
