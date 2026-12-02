@@ -418,6 +418,11 @@ export const ptBR = {
     "Separe suas páginas em espaços diferentes, como Pessoal e Trabalho. Marque os mais usados com a estrela para deixá-los no topo da lista.",
   tourSearchTitle: "Busca",
   tourSearchBody: "Encontre qualquer página pelo título ou pelo texto. De qualquer lugar, use {shortcut}.",
+  tourCalendarTitle: "Calendário",
+  tourCalendarBody: "Seus compromissos do mês, com a agenda do dia escolhido e os próximos eventos ao lado.",
+  tourCalendarTipAdd: "Clique duas vezes num dia, ou no + que aparece nele, para criar um evento.",
+  tourCalendarTipSelect: "Ctrl + clique (⌘ no macOS) escolhe vários dias; Shift + clique, um intervalo.",
+  tourCalendarTipDays: "Um evento pode durar o dia inteiro, algumas horas ou vários dias, como uma viagem.",
   tourPagesTitle: "Páginas",
   tourPagesBody:
     "Crie páginas com o +. Arraste uma página para reorganizar ou colocá-la dentro de outra, e clique com o botão direito para mais opções.",

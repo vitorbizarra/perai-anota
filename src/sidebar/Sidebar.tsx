@@ -290,6 +290,7 @@ export function Sidebar(props: SidebarProps) {
         className={calendarOpen ? "sidebar-home sidebar-calendar selected" : "sidebar-home sidebar-calendar"}
         aria-current={calendarOpen ? "page" : undefined}
         onClick={onCalendar}
+        data-tour="calendar"
       >
         <CalendarIcon />
         {t("calendar")}

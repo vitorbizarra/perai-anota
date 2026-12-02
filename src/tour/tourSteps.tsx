@@ -1,4 +1,5 @@
 import {
+  CalendarIcon,
   GearIcon,
   HomeIcon,
   PencilIcon,
@@ -22,6 +23,13 @@ export function tourSteps(): TourStep[] {
       body: "tourSearchBody",
       values: { shortcut: SEARCH_SHORTCUT_LABEL },
       icon: <SearchIcon />,
+    },
+    {
+      target: "calendar",
+      title: "tourCalendarTitle",
+      body: "tourCalendarBody",
+      tips: ["tourCalendarTipAdd", "tourCalendarTipSelect", "tourCalendarTipDays"],
+      icon: <CalendarIcon />,
     },
     { target: "pages", title: "tourPagesTitle", body: "tourPagesBody", icon: <PlusIcon /> },
     { target: "templates", title: "tourTemplatesTitle", body: "tourTemplatesBody", icon: <PlusIcon /> },

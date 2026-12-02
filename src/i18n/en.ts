@@ -419,6 +419,11 @@ export const en: Record<MessageKey, string> = {
     "Keep pages in separate spaces, such as Personal and Work. Star the ones you use most to keep them at the top of the list.",
   tourSearchTitle: "Search",
   tourSearchBody: "Find any page by its title or text. From anywhere, press {shortcut}.",
+  tourCalendarTitle: "Calendar",
+  tourCalendarBody: "Your plans for the month, with the chosen day’s agenda and upcoming events beside them.",
+  tourCalendarTipAdd: "Double-click a day, or the + that shows on it, to create an event.",
+  tourCalendarTipSelect: "Ctrl + click (⌘ on macOS) picks several days; Shift + click, a range.",
+  tourCalendarTipDays: "An event can take the whole day, a few hours or several days, like a trip.",
   tourPagesTitle: "Pages",
   tourPagesBody:
     "Create pages with the +. Drag a page to reorder it or put it inside another, and right-click for more options.",
