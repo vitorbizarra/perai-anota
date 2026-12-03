@@ -170,6 +170,7 @@ export const en: Record<MessageKey, string> = {
     "The configuration points to this executable. If you move or reinstall the app elsewhere, copy the configuration again.",
   copy: "Copy",
   copied: "Copied",
+  copyCode: "Copy code",
   about: "About",
   aboutVersion: "Version {version}",
   aboutDescription: "A notes and pages app, made to run entirely on your computer.",

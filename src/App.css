@@ -918,6 +918,41 @@ body.is-selecting-blocks {
   color: var(--text);
 }
 
+/* Copy button in the code block's top right corner, opposite the language
+   picker, and like it shown only while the pointer is over the block. */
+.code-copy-button {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.3s 1s;
+}
+
+.bn-block-content[data-content-type="codeBlock"]:hover .code-copy-button,
+.code-copy-button:focus-visible,
+.code-copy-button.copied {
+  opacity: 0.6;
+  transition-delay: 0.1s;
+}
+
+.bn-block-content[data-content-type="codeBlock"] .code-copy-button:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
 /* --- Page cover --------------------------------------------------------- */
 
 /* The banner spans the whole content area, above the centered column. Not
@@ -4308,7 +4343,8 @@ kbd {
     color: var(--shiki-light);
   }
 
-  .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] > div > select {
+  .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] > div > select,
+  .code-copy-button {
     display: none;
   }
 }
