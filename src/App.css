@@ -1550,13 +1550,22 @@ body.is-selecting-blocks {
   color: var(--text);
 }
 
+/* Like a page with "Full width": the window's width, with the same side margins. */
+.home.full-width {
+  width: calc(100% - 64px);
+}
+
 .home-screen {
   justify-content: flex-start;
   padding-top: 32px;
 }
 
+/* Above the grid, so the "⋯" menu opens over the widgets. */
 .home-toolbar {
+  position: relative;
+  z-index: 5;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
@@ -1841,7 +1850,7 @@ body.is-selecting-blocks {
 /* Rows fill the width; a wide widget lays them out in columns. */
 .widget-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 2px 12px;
   margin: 0 -6px;
   padding: 0;
@@ -2102,7 +2111,7 @@ body.is-selecting-blocks {
 
 /* Templates */
 .widget-template-list {
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
 }
 
 .widget-template-icon {

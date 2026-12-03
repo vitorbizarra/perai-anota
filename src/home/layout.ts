@@ -62,10 +62,13 @@ export interface Widget {
 export interface HomeLayout {
   version: 1;
   widgets: Widget[];
+  /** Spans the window's width, like a page with "Full width", instead of a centered column. */
+  fullWidth?: boolean;
 }
 
-/** Columns of the grid when it is wide enough; narrow windows show half. */
+/** Columns of the grid at the usual width; a wider grid (full width) has up to MAX_COLUMNS. */
 export const GRID_COLUMNS = 4;
+export const MAX_COLUMNS = 6;
 export const MAX_ROWS = 4;
 
 /** Sizes a kind of widget can take, and whether the screen can hold several. */
@@ -113,7 +116,7 @@ function clamp(value: number, min: number, max: number): number {
 /** The size of a widget kept within what its kind allows. */
 export function clampSize(kind: WidgetKind, w: number, h: number): { w: number; h: number } {
   const spec = WIDGET_SPECS[kind];
-  return { w: clamp(Math.round(w), spec.minW, GRID_COLUMNS), h: clamp(Math.round(h), spec.minH, MAX_ROWS) };
+  return { w: clamp(Math.round(w), spec.minW, MAX_COLUMNS), h: clamp(Math.round(h), spec.minH, MAX_ROWS) };
 }
 
 export function newWidgetId(): string {
@@ -142,17 +145,26 @@ const LEGACY_HIDDEN_KEYS: Partial<Record<WidgetKind, string>> = {
   templates: "perai-anota.home.templatesHidden",
 };
 
-/** The layout of a workspace that has not changed its start screen. */
+/**
+ * The layout of a workspace that has not changed its start screen: sizes that
+ * vary, fitting four columns without holes.
+ */
+const DEFAULT_WIDGETS: { kind: WidgetKind; w: number; h: number }[] = [
+  { kind: "greeting", w: 3, h: 1 },
+  { kind: "month", w: 1, h: 2 },
+  { kind: "recent", w: 2, h: 2 },
+  { kind: "agenda", w: 1, h: 2 },
+  { kind: "tasks", w: 1, h: 3 },
+  { kind: "templates", w: 3, h: 2 },
+];
+
 export function defaultLayout(): HomeLayout {
-  const kinds: WidgetKind[] = ["greeting", "recent", "agenda", "templates", "tasks"];
   return {
     version: 1,
-    widgets: kinds
-      .filter((kind) => {
-        const key = LEGACY_HIDDEN_KEYS[kind];
-        return !key || localStorage.getItem(key) !== "true";
-      })
-      .map(createWidget),
+    widgets: DEFAULT_WIDGETS.filter(({ kind }) => {
+      const key = LEGACY_HIDDEN_KEYS[kind];
+      return !key || localStorage.getItem(key) !== "true";
+    }).map(({ kind, w, h }) => ({ ...createWidget(kind), w, h })),
   };
 }
 
@@ -203,7 +215,8 @@ export function parseLayout(json: string | null): HomeLayout {
     if (item.kind === "pomodoro") widget.timer = parseTimer(item.timer);
     widgets.push(widget);
   }
-  return { version: 1, widgets };
+  const fullWidth = (parsed as { fullWidth?: unknown }).fullWidth === true;
+  return { version: 1, widgets, ...(fullWidth ? { fullWidth } : {}) };
 }
 
 /** How long typing in a quick note or dragging waits before saving. */
@@ -269,10 +282,16 @@ export function useHomeLayout(
     [schedule],
   );
 
-  /** Back to the default layout, which is not saved: it follows later defaults. */
+  /**
+   * Back to the default layout, which is not saved: it follows later defaults.
+   * Full width is a view option, not part of the arrangement: it stays.
+   */
   const reset = useCallback(() => {
-    setLayout(defaultLayout());
-    schedule(null);
+    setLayout((current) => {
+      const next: HomeLayout = current?.fullWidth ? { ...defaultLayout(), fullWidth: true } : defaultLayout();
+      schedule(next.fullWidth ? JSON.stringify(next) : null);
+      return next;
+    });
   }, [schedule]);
 
   return [layout, update, reset];

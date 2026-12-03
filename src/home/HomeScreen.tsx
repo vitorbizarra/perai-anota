@@ -9,10 +9,31 @@ import {
 } from "react";
 
 import { format, t } from "../i18n";
-import { CheckIcon, CloseIcon, LayoutIcon, PlusIcon, RefreshIcon, ResizeIcon, UndoIcon } from "../sidebar/icons";
+import { PageMenu } from "../editor/PageMenu";
+import {
+  CheckIcon,
+  CloseIcon,
+  FullWidthIcon,
+  LayoutIcon,
+  PlusIcon,
+  RefreshIcon,
+  ResizeIcon,
+  ShuffleIcon,
+  UndoIcon,
+} from "../sidebar/icons";
 import { useConfirm } from "../ui/confirm";
 import type { Notice } from "../ui/Toast";
-import { GRID_COLUMNS, clampSize, createWidget, useHomeLayout, type HomeLayout, type Widget, type WidgetKind } from "./layout";
+import {
+  GRID_COLUMNS,
+  MAX_COLUMNS,
+  clampSize,
+  createWidget,
+  useHomeLayout,
+  type HomeLayout,
+  type Widget,
+  type WidgetKind,
+} from "./layout";
+import { shuffleLayout } from "./shuffle";
 import { WidgetGallery } from "./WidgetGallery";
 import { WIDGET_INFO } from "./widgetCatalog";
 import type { HomeContext } from "./widgetTypes";
@@ -22,8 +43,8 @@ import { useGridFlip } from "./useGridFlip";
 /** Height of a grid row and the space between cells, in pixels; App.css uses the same. */
 const ROW_HEIGHT = 132;
 const GAP = 12;
-/** Below this width the grid shows half the columns. */
-const NARROW_WIDTH = 600;
+/** Narrowest a column gets before the grid shows one column less (two at least). */
+const MIN_COLUMN_WIDTH = 220;
 /** How far the pointer moves before a press on a widget becomes a drag. */
 const DRAG_THRESHOLD = 4;
 /** How long widgets glide after swapping places; a little more than `useGridFlip`'s animation. */
@@ -121,6 +142,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const addedId = useRef<string | null>(null);
   const confirm = useConfirm();
   useGridFlip(grid, layout);
+  const fullWidth = layout?.fullWidth === true;
 
   // Each workspace opens with its own layout, not being arranged.
   useEffect(() => {
@@ -131,11 +153,12 @@ export function HomeScreen(props: HomeScreenProps) {
   useLayoutEffect(() => {
     if (!grid) return;
     const observer = new ResizeObserver(([entry]) => {
-      setColumns(entry.contentRect.width < NARROW_WIDTH ? GRID_COLUMNS / 2 : GRID_COLUMNS);
+      const fit = Math.floor((entry.contentRect.width + GAP) / (MIN_COLUMN_WIDTH + GAP));
+      setColumns(Math.max(2, Math.min(fullWidth ? MAX_COLUMNS : GRID_COLUMNS, fit)));
     });
     observer.observe(grid);
     return () => observer.disconnect();
-  }, [grid]);
+  }, [grid, fullWidth]);
 
   useEffect(() => {
     const id = addedId.current;
@@ -323,7 +346,7 @@ export function HomeScreen(props: HomeScreenProps) {
 
   return (
     <div className="empty-state home-screen">
-      <div className="home">
+      <div className={fullWidth ? "home full-width" : "home"}>
         <div className={editing ? "home-toolbar editing" : "home-toolbar"}>
           {editing ? (
             <>
@@ -331,6 +354,16 @@ export function HomeScreen(props: HomeScreenProps) {
               <button type="button" className="button" onClick={() => void handleReset()}>
                 <RefreshIcon />
                 {t("homeResetLayout")}
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={() => update((current) => shuffleLayout(current, columns))}
+                disabled={!layout || layout.widgets.length < 2}
+                title={t("homeShuffleHint")}
+              >
+                <ShuffleIcon />
+                {t("homeShuffle")}
               </button>
               <button type="button" className="button" onClick={() => setGalleryOpen(true)}>
                 <PlusIcon />
@@ -342,10 +375,23 @@ export function HomeScreen(props: HomeScreenProps) {
               </button>
             </>
           ) : (
-            <button type="button" className="button home-customize" onClick={() => setEditing(true)}>
-              <LayoutIcon />
-              {t("homeCustomize")}
-            </button>
+            <>
+              <button type="button" className="button home-customize" onClick={() => setEditing(true)}>
+                <LayoutIcon />
+                {t("homeCustomize")}
+              </button>
+              <PageMenu
+                items={[
+                  {
+                    section: "menuSectionView",
+                    label: "fullWidth",
+                    icon: <FullWidthIcon />,
+                    checked: fullWidth,
+                    onSelect: () => update((current) => ({ ...current, fullWidth: !fullWidth })),
+                  },
+                ]}
+              />
+            </>
           )}
         </div>
 
