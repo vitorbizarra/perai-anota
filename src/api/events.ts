@@ -11,6 +11,11 @@ export interface Recurrence {
   until: string | null;
   /** How many times it takes place in all. */
   count: number | null;
+  /**
+   * Monthly or yearly only: on the start date's weekday in this week of the
+   * month (1 to 4, or -1 for the last) instead of on the same day of the month.
+   */
+  position: number | null;
 }
 
 /** Which occurrences of a repeating event a change is for. */

@@ -1,5 +1,7 @@
+import { useEffect } from "react";
+
 import type { Recurrence } from "../api/events";
-import { format, locale, t, type MessageKey } from "../i18n";
+import { format, getLanguage, locale, t, type MessageKey } from "../i18n";
 import { parseIsoDate, weekStartsOn } from "./calendarDates";
 
 type Frequency = Recurrence["frequency"];
@@ -29,7 +31,41 @@ export function newRecurrence(frequency: Frequency, startDate: string): Recurren
     weekdays: frequency === "weekly" ? [parseIsoDate(startDate).getDay()] : [],
     until: null,
     count: null,
+    position: null,
   };
+}
+
+/**
+ * The weeks of the month a start date's weekday can repeat on: its week (1
+ * to 4; none for a 5th one) and, in the month's last 7 days, the last.
+ */
+function positionsOf(startDate: string): { nth: number | null; last: boolean } {
+  const start = parseIsoDate(startDate);
+  const day = start.getDate();
+  const daysInMonth = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+  const week = Math.ceil(day / 7);
+  return { nth: week <= 4 ? week : null, last: day + 7 > daysInMonth };
+}
+
+/**
+ * "Na segunda terça-feira", "On the last Friday of November": the start
+ * date's weekday in a week of the month, with the month for a yearly rule.
+ */
+function weekdayPositionLabel(position: number, startDate: string, withMonth: boolean): string {
+  const start = parseIsoDate(startDate);
+  const weekday = new Intl.DateTimeFormat(locale(), { weekday: "long" }).format(start);
+  const month = new Intl.DateTimeFormat(locale(), { month: "long" }).format(start);
+  if (getLanguage() === "pt-BR") {
+    // Sábado and domingo are masculine; the other weekdays are feminine.
+    const masculine = start.getDay() === 0 || start.getDay() === 6;
+    const ordinals = masculine
+      ? ["primeiro", "segundo", "terceiro", "quarto"]
+      : ["primeira", "segunda", "terceira", "quarta"];
+    const which = position < 0 ? (masculine ? "último" : "última") : ordinals[position - 1];
+    return `${masculine ? "No" : "Na"} ${which} ${weekday}${withMonth ? ` de ${month}` : ""}`;
+  }
+  const which = position < 0 ? "last" : ["first", "second", "third", "fourth"][position - 1];
+  return `On the ${which} ${weekday}${withMonth ? ` of ${month}` : ""}`;
 }
 
 /** "Toda semana", "A cada 2 meses": how often, for the agenda. */
@@ -71,6 +107,14 @@ export function RecurrenceField(props: {
   const ending: Ending = rule?.until !== null && rule?.until !== undefined ? "until" : rule?.count != null ? "count" : "never";
   const update = (changes: Partial<Recurrence>) => rule && onChange({ ...rule, ...changes });
   const start = startDate ? parseIsoDate(startDate) : new Date();
+  const positions = startDate ? positionsOf(startDate) : { nth: null, last: false };
+
+  // A new start date may not have the chosen week: take the one it has.
+  const position = rule?.position ?? null;
+  const positionFits = position === null || position === positions.nth || (position === -1 && positions.last);
+  useEffect(() => {
+    if (rule && !positionFits) onChange({ ...rule, position: positions.nth ?? -1 });
+  }, [rule, positionFits, positions.nth, onChange]);
 
   return (
     <div className="field recurrence-field">
@@ -145,17 +189,43 @@ export function RecurrenceField(props: {
             </div>
           )}
 
-          {rule.frequency === "monthly" && (
-            <span className="settings-description">
-              {format("repeatMonthlyHint", { day: String(start.getDate()) })}
-            </span>
+          {(rule.frequency === "monthly" || rule.frequency === "yearly") && startDate && (
+            <div className="recurrence-row">
+              <span className="recurrence-row-label" id="event-on-label">
+                {t("repeatOn")}
+              </span>
+              <div className="segmented recurrence-on" role="radiogroup" aria-labelledby="event-on-label">
+                {[null, positions.nth, positions.last ? -1 : null]
+                  .filter((option, index) => index === 0 || option !== null)
+                  .map((option) => {
+                    const yearly = rule.frequency === "yearly";
+                    const label =
+                      option === null
+                        ? yearly
+                          ? format("repeatOnDate", {
+                              date: new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long" }).format(start),
+                            })
+                          : format("repeatOnDay", { day: String(start.getDate()) })
+                        : weekdayPositionLabel(option, startDate, yearly);
+                    const selected = rule.position === option;
+                    return (
+                      <button
+                        key={String(option)}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        className={selected ? "selected" : undefined}
+                        onClick={() => update({ position: option })}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
           )}
-          {rule.frequency === "yearly" && (
-            <span className="settings-description">
-              {format("repeatYearlyHint", {
-                date: new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long" }).format(start),
-              })}
-            </span>
+          {rule.frequency === "monthly" && rule.position === null && start.getDate() > 28 && (
+            <span className="settings-description">{t("repeatMonthlySkips")}</span>
           )}
 
           <div className="recurrence-row">

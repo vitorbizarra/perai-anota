@@ -87,8 +87,15 @@ struct Normalized {
 
 impl Normalized {
     fn rrule(&self) -> Option<String> {
-        self.recurrence.as_ref().map(Recurrence::to_rrule)
+        self.recurrence
+            .as_ref()
+            .map(|rule| rule.to_rrule_in(month_of(&self.start_date)))
     }
+}
+
+/// The month (1 to 12) of a valid YYYY-MM-DD day.
+fn month_of(date: &str) -> u32 {
+    date[5..7].parse().unwrap_or(1)
 }
 
 const COLUMNS: &str =
@@ -436,7 +443,9 @@ fn update_series(conn: &Connection, series: &Event, f: &Normalized, shift: i64) 
             f.end_time,
             f.notes,
             f.color,
-            recurrence.as_ref().map(Recurrence::to_rrule)
+            recurrence
+                .as_ref()
+                .map(|rule| rule.to_rrule_in(month_of(&start)))
         ],
     )?;
     if recurrence.is_none() {
@@ -496,7 +505,7 @@ fn end_before(conn: &Connection, series: &Event, rule: &Recurrence, date: &str) 
         "UPDATE events SET recurrence = ?2,
              updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER)
          WHERE id = ?1",
-        params![series.id, ended.to_rrule()],
+        params![series.id, ended.to_rrule_in(month_of(&series.start_date))],
     )?;
     conn.execute(
         "DELETE FROM event_exceptions WHERE event_id = ?1 AND date >= ?2",
@@ -552,6 +561,7 @@ mod tests {
                 weekdays: Vec::new(),
                 until: None,
                 count,
+                position: None,
             }),
             ..fields(title, start, Some("09:00"), Some("10:00"))
         }
@@ -591,6 +601,7 @@ mod tests {
             weekdays: Vec::new(),
             until: None,
             count: None,
+            position: None,
         });
         create_event(&conn, 1, &trip).unwrap();
         assert_eq!(
@@ -690,6 +701,7 @@ mod tests {
             weekdays: Vec::new(),
             until: None,
             count: None,
+            position: None,
         });
         let event = create_event(&conn, 1, &daily).unwrap();
         delete_event(&mut conn, event.id, at("2026-12-05", Scope::Single)).unwrap();

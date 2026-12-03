@@ -53,7 +53,8 @@ pub fn definitions() -> Value {
                     "interval": { "type": "integer", "minimum": 1, "description": "Every how many days, weeks, months or years. Defaults to 1." },
                     "weekdays": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 6 }, "description": "Weekly only: days of the week, 0 Sunday … 6 Saturday. Defaults to the start date's day." },
                     "until": { "type": "string", "description": "Last day it can take place on, YYYY-MM-DD." },
-                    "count": { "type": "integer", "minimum": 1, "description": "How many times it takes place in all. Not with until." }
+                    "count": { "type": "integer", "minimum": 1, "description": "How many times it takes place in all. Not with until." },
+                    "position": { "type": "integer", "enum": [1, 2, 3, 4, -1], "description": "Monthly or yearly only: on the start date's weekday in that week of the month (2 = the 2nd Tuesday when the start is a Tuesday; -1 = the last) instead of on the same day of the month." }
                 },
                 "required": ["frequency"]
             }
@@ -675,7 +676,19 @@ fn recurrence_label(rule: &Recurrence) -> String {
     } else {
         format!("repeats every {} {unit}s", rule.interval)
     };
-    if !rule.weekdays.is_empty() {
+    if let (Some(position), Some(&day)) = (rule.position, rule.weekdays.first()) {
+        let which = match position {
+            1 => "1st",
+            2 => "2nd",
+            3 => "3rd",
+            4 => "4th",
+            _ => "last",
+        };
+        label.push_str(&format!(
+            " on the {which} {} of the month",
+            DAYS[day as usize % 7]
+        ));
+    } else if !rule.weekdays.is_empty() {
         let days: Vec<&str> = rule
             .weekdays
             .iter()

@@ -4757,3 +4757,9 @@ kbd {
 .snippet-block .snippet {
   margin-top: 0;
 }
+
+/* "No dia 12" or "Na segunda terça-feira de dezembro": long options wrap. */
+.segmented.recurrence-on {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
