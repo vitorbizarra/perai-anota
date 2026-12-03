@@ -1,4 +1,4 @@
-// Where the calendar's holidays come from, kept on this computer only
+// Which places' holidays the calendar shows, kept on this computer only
 // (localStorage) like the other view preferences. Components re-render when
 // it changes.
 
@@ -7,35 +7,39 @@ import { useSyncExternalStore } from "react";
 import { getLanguage } from "../i18n";
 import { HOLIDAY_REGIONS, type HolidayRegion } from "./holidays";
 
-const STORAGE_KEY = "perai-anota.holidayRegion";
-/** Stored when the user turned holidays off. */
-const NONE = "none";
+/** A JSON list of places; an empty list when the user turned them all off. */
+const STORAGE_KEY = "perai-anota.holidayRegions";
+
+const isRegion = (value: unknown): value is HolidayRegion =>
+  (HOLIDAY_REGIONS as readonly unknown[]).includes(value);
 
 /**
- * Until the user picks one: Brazil for the app in Brazilian Portuguese, else
- * the country in the system's language, if the calendar knows it. (WebView2
- * may report en-US whatever the system's language.)
+ * Until the user picks: Brazil for the app in Brazilian Portuguese, else the
+ * country in the system's language, if the calendar knows it. (WebView2 may
+ * report en-US whatever the system's language.)
  */
-function defaultRegion(): HolidayRegion | null {
-  if (getLanguage() === "pt-BR") return "BR";
+function defaultRegions(): HolidayRegion[] {
+  if (getLanguage() === "pt-BR") return ["BR"];
   for (const tag of navigator.languages) {
     const [language, country] = tag.split("-");
-    if (country && (HOLIDAY_REGIONS as readonly string[]).includes(country.toUpperCase())) {
-      return country.toUpperCase() as HolidayRegion;
-    }
-    if (language === "pt" && !country) return "BR";
+    const code = country?.toUpperCase();
+    if (isRegion(code)) return [code];
+    if (language === "pt" && !country) return ["BR"];
   }
-  return null;
+  return [];
 }
 
-function load(): HolidayRegion | null {
-  const stored = localStorage.getItem(STORAGE_KEY);
-  if (stored === NONE) return null;
-  if ((HOLIDAY_REGIONS as readonly (string | null)[]).includes(stored)) return stored as HolidayRegion;
-  return defaultRegion();
+function load(): HolidayRegion[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    if (Array.isArray(stored)) return HOLIDAY_REGIONS.filter((region) => stored.includes(region));
+  } catch {
+    // Unreadable: start over from the default.
+  }
+  return defaultRegions();
 }
 
-let region = load();
+let regions: readonly HolidayRegion[] = load();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -43,14 +47,15 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The place whose holidays the calendar shows; null shows none. */
-export function useHolidayRegion(): HolidayRegion | null {
-  return useSyncExternalStore(subscribe, () => region);
+/** The places whose holidays the calendar shows, in the settings' order; empty shows none. */
+export function useHolidayRegions(): readonly HolidayRegion[] {
+  return useSyncExternalStore(subscribe, () => regions);
 }
 
-export function setHolidayRegion(value: HolidayRegion | null): void {
-  if (region === value) return;
-  region = value;
-  localStorage.setItem(STORAGE_KEY, value ?? NONE);
+/** Shows or hides one place's holidays. */
+export function setHolidayRegionShown(region: HolidayRegion, shown: boolean): void {
+  if (regions.includes(region) === shown) return;
+  regions = HOLIDAY_REGIONS.filter((r) => (r === region ? shown : regions.includes(r)));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(regions));
   for (const listener of listeners) listener();
 }

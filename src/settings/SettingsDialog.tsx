@@ -61,7 +61,7 @@ import { resolveTheme, type ThemePreference } from "../theme";
 import { setHomeSectionHidden, useHomeSectionHidden, type HomeSection } from "../homePreferences";
 import { SettingRow } from "../ui/SettingRow";
 import { ChoiceRow } from "./ChoiceRow";
-import { setHolidayRegion, useHolidayRegion } from "../calendar/holidayPreferences";
+import { setHolidayRegionShown, useHolidayRegions } from "../calendar/holidayPreferences";
 import { HOLIDAY_REGIONS, holidaysOfYear, type HolidayRegion } from "../calendar/holidays";
 import { customPreviewStyle, MODE_OPTIONS, PALETTE_OPTIONS, themeName, ThemeSwatch } from "./themeOptions";
 import { LayoutSection, TextSection } from "./TextLayoutSections";
@@ -659,33 +659,26 @@ function holidaysSummary(region: HolidayRegion): string {
 }
 
 function CalendarGroup() {
-  const region = useHolidayRegion();
+  const regions = useHolidayRegions();
   return (
     <section className="settings-group">
       <h3>{t("holidaysTitle")}</h3>
       <p className="settings-description">{t("holidaysDescription")}</p>
-      <div className="setting-rows" role="radiogroup" aria-label={t("holidaysTitle")}>
-        {HOLIDAY_REGIONS.map((option) => (
-          <ChoiceRow
-            key={option}
-            selected={region === option}
-            tile={<span className="icon-tile region-tile">{option}</span>}
-            label={t(`region_${option}`)}
-            description={holidaysSummary(option)}
-            onSelect={() => setHolidayRegion(option)}
-          />
-        ))}
-        <ChoiceRow
-          selected={region === null}
-          tile={
-            <span className="icon-tile">
-              <CloseIcon />
-            </span>
-          }
-          label={t("holidaysNone")}
-          description={t("holidaysNoneDescription")}
-          onSelect={() => setHolidayRegion(null)}
-        />
+      <div className="setting-rows" role="group" aria-label={t("holidaysTitle")}>
+        {HOLIDAY_REGIONS.map((option) => {
+          const shown = regions.includes(option);
+          return (
+            <ChoiceRow
+              key={option}
+              multiple
+              selected={shown}
+              tile={<span className="icon-tile region-tile">{option}</span>}
+              label={t(`region_${option}`)}
+              description={holidaysSummary(option)}
+              onSelect={() => setHolidayRegionShown(option, !shown)}
+            />
+          );
+        })}
       </div>
     </section>
   );

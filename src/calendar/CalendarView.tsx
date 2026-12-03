@@ -21,7 +21,7 @@ import {
   UndoIcon,
 } from "../sidebar/icons";
 import type { Notice } from "../ui/Toast";
-import { useHolidayRegion } from "./holidayPreferences";
+import { useHolidayRegions } from "./holidayPreferences";
 import { holidaysBetween, type Holiday } from "./holidays";
 import {
   addDays,
@@ -87,9 +87,13 @@ function eventStyle(event: CalendarEvent): CSSProperties {
   return { "--event-color": color ?? "var(--accent)" } as CSSProperties;
 }
 
-/** A holiday's name, saying when it is only an optional day off. */
-function holidayLabel(holiday: Holiday): string {
-  return holiday.optional ? `${holiday.name} (${t("holidayOptional")})` : holiday.name;
+/**
+ * A holiday's name, saying when it is only an optional day off and, with
+ * several places shown, whose holiday it is.
+ */
+function holidayLabel(holiday: Holiday, withRegion: boolean): string {
+  const notes = [withRegion && t(`region_${holiday.region}`), holiday.optional && t("holidayOptional")].filter(Boolean);
+  return notes.length ? `${holiday.name} (${notes.join(", ")})` : holiday.name;
 }
 
 /** "No events", "1 event", "3 events", with the given messages. */
@@ -127,13 +131,15 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
   const from = chosen[0] < gridFirst ? chosen[0] : gridFirst;
   const to = chosen[chosen.length - 1] > gridLast ? chosen[chosen.length - 1] : gridLast;
 
-  const holidayRegion = useHolidayRegion();
+  const holidayRegions = useHolidayRegions();
+  /** With holidays of several places, each says whose it is. */
+  const severalRegions = holidayRegions.length > 1;
   const language = getLanguage();
   /** Each loaded day with its holidays, named in the app's language. */
   const holidays = useMemo(
-    () => holidaysBetween(holidayRegion, from, to),
+    () => holidaysBetween(holidayRegions, from, to),
     // The names change with the language.
-    [holidayRegion, from, to, language],
+    [holidayRegions, from, to, language],
   );
 
   const reload = useCallback(() => {
@@ -429,9 +435,10 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
                   {dayHolidays.length > 0 && (
                     <span
                       className={`calendar-holiday${dayHolidays.every((h) => h.optional) ? " optional" : ""}`}
-                      title={dayHolidays.map(holidayLabel).join("\n")}
+                      title={dayHolidays.map((holiday) => holidayLabel(holiday, severalRegions)).join("\n")}
                     >
-                      {dayHolidays.map((holiday) => holiday.name).join(" · ")}
+                      {/* A holiday of both places, such as Christmas, shows once. */}
+                      {[...new Set(dayHolidays.map((holiday) => holiday.name))].join(" · ")}
                     </span>
                   )}
                   {dayEvents.slice(0, hidden > 0 ? maxChips - 1 : maxChips).map((event) => {
@@ -527,7 +534,7 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
                   {several && <h3 className="calendar-agenda-day">{formatDayTitle(day)}</h3>}
                   {dayHolidays.map((holiday) => (
                     <div
-                      key={holiday.name}
+                      key={`${holiday.region}:${holiday.name}`}
                       className={`calendar-agenda-item calendar-agenda-holiday${holiday.optional ? " optional" : ""}`}
                     >
                       <span className="calendar-agenda-time">
@@ -536,6 +543,9 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
                       <span className="calendar-agenda-bar" aria-hidden="true" />
                       <span className="calendar-agenda-text">
                         <span className="calendar-agenda-title">{holiday.name}</span>
+                        {severalRegions && (
+                          <span className="settings-description">{t(`region_${holiday.region}`)}</span>
+                        )}
                       </span>
                     </div>
                   ))}

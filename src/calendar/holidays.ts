@@ -1,16 +1,18 @@
 // National holidays, worked out in the app, with no internet: fixed dates,
 // dates counted from Easter, and weekdays of a month ("the third Monday of
-// January"). Each place's list says where its rules come from.
+// January"). Each place's list says where its rules come from. Several
+// places can be shown at once (living in Brazil, working for the US).
 
 import { getLanguage } from "../i18n";
 import { addDays, parseIsoDate, toIsoDate } from "./calendarDates";
 
 /** Places whose holidays the calendar can show. */
-export type HolidayRegion = "BR" | "PT" | "US";
+export type HolidayRegion = "BR" | "US";
 
-export const HOLIDAY_REGIONS: readonly HolidayRegion[] = ["BR", "PT", "US"];
+export const HOLIDAY_REGIONS: readonly HolidayRegion[] = ["BR", "US"];
 
 export interface Holiday {
+  region: HolidayRegion;
   /** YYYY-MM-DD. */
   date: string;
   name: string;
@@ -36,8 +38,6 @@ interface Rule {
   optional?: boolean;
   /** First year it applies. */
   since?: number;
-  /** Years it did not apply. */
-  except?: readonly number[];
 }
 
 const fixed = (month: number, day: number): When => ({ fixed: [month, day] });
@@ -72,31 +72,6 @@ const BRAZIL: Rule[] = [
   { when: fixed(12, 25), names: { pt: "Natal", en: "Christmas" } },
 ];
 
-/** Years Portugal suspended four holidays (Lei 23/2012, restored by Lei 8/2016). */
-const PT_SUSPENDED = [2013, 2014, 2015];
-
-/** Portugal: mandatory holidays (Código do Trabalho, art. 234) and Carnival. */
-const PORTUGAL: Rule[] = [
-  { when: fixed(1, 1), names: { pt: "Ano Novo", en: "New Year's Day" } },
-  { when: easter(-47), names: { pt: "Carnaval", en: "Carnival" }, optional: true },
-  { when: easter(-2), names: { pt: "Sexta-feira Santa", en: "Good Friday" } },
-  { when: easter(0), names: { pt: "Páscoa", en: "Easter Sunday" } },
-  { when: fixed(4, 25), names: { pt: "Dia da Liberdade", en: "Freedom Day" } },
-  { when: fixed(5, 1), names: { pt: "Dia do Trabalhador", en: "Labour Day" } },
-  { when: easter(60), names: { pt: "Corpo de Deus", en: "Corpus Christi" }, except: PT_SUSPENDED },
-  { when: fixed(6, 10), names: { pt: "Dia de Portugal", en: "Portugal Day" } },
-  { when: fixed(8, 15), names: { pt: "Assunção de Nossa Senhora", en: "Assumption Day" } },
-  { when: fixed(10, 5), names: { pt: "Implantação da República", en: "Republic Day" }, except: PT_SUSPENDED },
-  { when: fixed(11, 1), names: { pt: "Dia de Todos os Santos", en: "All Saints' Day" }, except: PT_SUSPENDED },
-  {
-    when: fixed(12, 1),
-    names: { pt: "Restauração da Independência", en: "Restoration of Independence" },
-    except: PT_SUSPENDED,
-  },
-  { when: fixed(12, 8), names: { pt: "Imaculada Conceição", en: "Immaculate Conception" } },
-  { when: fixed(12, 25), names: { pt: "Natal", en: "Christmas Day" } },
-];
-
 /**
  * United States: federal holidays (5 U.S.C. 6103), on their own dates; the
  * weekday they are observed on when they fall on a weekend is not shown.
@@ -119,7 +94,7 @@ const UNITED_STATES: Rule[] = [
   { when: fixed(12, 25), names: { pt: "Natal", en: "Christmas Day" } },
 ];
 
-const RULES: Record<HolidayRegion, Rule[]> = { BR: BRAZIL, PT: PORTUGAL, US: UNITED_STATES };
+const RULES: Record<HolidayRegion, Rule[]> = { BR: BRAZIL, US: UNITED_STATES };
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -163,22 +138,28 @@ function dateOf(when: When, year: number): string {
 export function holidaysOfYear(region: HolidayRegion, year: number): Holiday[] {
   const language = getLanguage() === "pt-BR" ? "pt" : "en";
   return RULES[region]
-    .filter((rule) => (rule.since === undefined || year >= rule.since) && !rule.except?.includes(year))
-    .map((rule) => ({ date: dateOf(rule.when, year), name: rule.names[language], optional: !!rule.optional }))
+    .filter((rule) => rule.since === undefined || year >= rule.since)
+    .map((rule) => ({ region, date: dateOf(rule.when, year), name: rule.names[language], optional: !!rule.optional }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Each day from `from` to `to` (YYYY-MM-DD, inclusive) that has holidays. */
-export function holidaysBetween(region: HolidayRegion | null, from: string, to: string): Map<string, Holiday[]> {
+/**
+ * Each day from `from` to `to` (YYYY-MM-DD, inclusive) that has holidays
+ * in any of the places, listed in the places' order.
+ */
+export function holidaysBetween(
+  regions: readonly HolidayRegion[],
+  from: string,
+  to: string,
+): Map<string, Holiday[]> {
   const byDay = new Map<string, Holiday[]>();
-  if (!region) return byDay;
-  for (let year = parseIsoDate(from).getFullYear(); year <= parseIsoDate(to).getFullYear(); year++) {
-    for (const holiday of holidaysOfYear(region, year)) {
-      if (holiday.date < from || holiday.date > to) continue;
-      const list = byDay.get(holiday.date);
-      if (list) list.push(holiday);
-      else byDay.set(holiday.date, [holiday]);
-    }
+  const years: number[] = [];
+  for (let year = parseIsoDate(from).getFullYear(); year <= parseIsoDate(to).getFullYear(); year++) years.push(year);
+  for (const holiday of regions.flatMap((region) => years.flatMap((year) => holidaysOfYear(region, year)))) {
+    if (holiday.date < from || holiday.date > to) continue;
+    const list = byDay.get(holiday.date);
+    if (list) list.push(holiday);
+    else byDay.set(holiday.date, [holiday]);
   }
   return byDay;
 }

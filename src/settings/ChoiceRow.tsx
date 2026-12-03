@@ -2,14 +2,19 @@ import type { ReactNode } from "react";
 
 import { CheckIcon } from "../sidebar/icons";
 
-/** One option of a settings radio group: a tile, a label and a check when chosen. */
+/**
+ * One option of a settings radio group, or with `multiple` of a list where
+ * any number can be on: a tile, a label and a check when chosen.
+ */
 export function ChoiceRow({
+  multiple = false,
   selected,
   tile,
   label,
   description,
   onSelect,
 }: {
+  multiple?: boolean;
   selected: boolean;
   tile: ReactNode;
   label: string;
@@ -19,7 +24,7 @@ export function ChoiceRow({
   return (
     <button
       type="button"
-      role="radio"
+      role={multiple ? "checkbox" : "radio"}
       aria-checked={selected}
       className={selected ? "setting-row choice-row selected" : "setting-row choice-row"}
       onClick={onSelect}
