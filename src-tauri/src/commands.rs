@@ -12,6 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::db::backup;
 use crate::db::events::{self, Event, EventFields, Scope, Target};
+use crate::db::home::{self, OpenTask};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
@@ -82,6 +83,31 @@ pub async fn delete_workspace(
     workspaces::delete_workspace(&mut conn, id).map_err(to_message)?;
     clean_up_media(&conn, &media);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn get_home_layout(
+    db: State<'_, Db>,
+    workspace_id: i64,
+) -> Result<Option<String>, String> {
+    home::get_home_layout(&*db.lock()?, workspace_id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn set_home_layout(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    layout: Option<String>,
+) -> Result<(), String> {
+    home::set_home_layout(&*db.lock()?, workspace_id, layout.as_deref()).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn list_open_tasks(
+    db: State<'_, Db>,
+    workspace_id: i64,
+) -> Result<Vec<OpenTask>, String> {
+    home::list_open_tasks(&*db.lock()?, workspace_id).map_err(to_message)
 }
 
 #[tauri::command]
