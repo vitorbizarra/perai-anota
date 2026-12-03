@@ -1,4 +1,5 @@
 import { addDays, formatDayTitle, formatWeekdayShort } from "../../calendar/calendarDates";
+import { useWeekStart } from "../../calendar/weekStartPreference";
 import { calendarWeeks } from "./activity";
 import { t, type MessageKey } from "../../i18n";
 import { MOOD_DAYS_KEPT, type MoodLevel } from "../layout";
@@ -22,6 +23,7 @@ export function weekdayInitial(day: string): string {
 /** How you feel today, with the days before as colored dots. */
 export function MoodWidget({ widget, onChange }: WidgetProps) {
   const info = WIDGET_INFO[widget.kind];
+  useWeekStart();
   const today = useToday();
   const moods = widget.moods ?? {};
   const current = moods[today];

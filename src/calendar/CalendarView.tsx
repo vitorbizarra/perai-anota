@@ -12,6 +12,7 @@ import {
 } from "../api/events";
 import { WORKSPACE_COLORS } from "../api/workspaces";
 import { useDateFormats } from "../dateFormats";
+import { useWeekStart } from "./weekStartPreference";
 import { format, getLanguage, t, type MessageKey } from "../i18n";
 import {
   CalendarIcon,
@@ -125,10 +126,11 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
   /** Events from today on, for "Upcoming events". */
   const [upcoming, setUpcoming] = useState<CalendarEvent[]>([]);
   const [editing, setEditing] = useState<Editing | null>(null);
-  // Re-render times when the hour format changes.
+  // Re-render times when the hour format changes, and weeks when their first day does.
   useDateFormats();
+  const weekStart = useWeekStart();
 
-  const days = useMemo(() => monthGrid(month.year, month.month), [month]);
+  const days = useMemo(() => monthGrid(month.year, month.month), [month, weekStart]);
   const chosen = useMemo(() => sortedDays(selection), [selection]);
   // Load the days on screen and every chosen day, which may be in other months.
   const gridFirst = toIsoDate(days[0]);

@@ -4,6 +4,7 @@ import { formatDayTitle } from "../../calendar/calendarDates";
 import { format, t } from "../../i18n";
 import { WIDGET_INFO } from "../widgetCatalog";
 import type { WidgetProps } from "../widgetTypes";
+import { useWeekStart } from "../../calendar/weekStartPreference";
 import { calendarWeeks, useActivity } from "./activity";
 import { WidgetHeader, useToday } from "./shared";
 
@@ -29,6 +30,7 @@ function useFit(element: HTMLElement | null): { cell: number; weeks: number } {
 /** A square per day, darker on days more was written, like a contributions map. */
 export function ActivityWidget({ widget, context }: WidgetProps) {
   const info = WIDGET_INFO[widget.kind];
+  const weekStart = useWeekStart();
   const activity = useActivity(context);
   const today = useToday();
   const [map, setMap] = useState<HTMLDivElement | null>(null);
@@ -53,7 +55,7 @@ export function ActivityWidget({ widget, context }: WidgetProps) {
       return { day, level, pages: found?.pages ?? 0, future: day > today };
     });
     return { cells, total };
-  }, [activity.days, today, weeks]);
+  }, [activity.days, today, weeks, weekStart]);
 
   return (
     <>

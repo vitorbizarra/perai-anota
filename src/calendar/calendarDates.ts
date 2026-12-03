@@ -4,6 +4,7 @@
 import { formatTime, getDateFormats } from "../dateFormats";
 import { locale, t } from "../i18n";
 import type { CalendarEvent } from "../api/events";
+import { getWeekStart } from "./weekStartPreference";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
@@ -39,8 +40,14 @@ export function isMultiDay(event: Pick<CalendarEvent, "startDate" | "endDate">):
   return event.endDate !== event.startDate;
 }
 
-/** First day of the week in the UI language: 0 is Sunday, 1 is Monday. */
+/** First day of the week the calendar uses: the one chosen in the settings, else the language's. 0 is Sunday. */
 export function weekStartsOn(): number {
+  const chosen = getWeekStart();
+  return chosen === "auto" ? languageWeekStart() : chosen;
+}
+
+/** First day of the week in the UI language: 0 is Sunday, 1 is Monday. */
+export function languageWeekStart(): number {
   try {
     const tag = new Intl.Locale(locale()) as Intl.Locale & {
       getWeekInfo?: () => { firstDay: number };

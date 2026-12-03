@@ -4,6 +4,7 @@ import { appInfo, type AppInfo } from "../api/app";
 import {
   format,
   LANGUAGES,
+  locale,
   setLanguage,
   systemLanguage,
   t,
@@ -57,7 +58,9 @@ import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import { resolveTheme, type ThemePreference } from "../theme";
 import { SettingRow } from "../ui/SettingRow";
 import { ChoiceRow } from "./ChoiceRow";
+import { languageWeekStart } from "../calendar/calendarDates";
 import { setHolidayRegionShown, useHolidayRegions } from "../calendar/holidayPreferences";
+import { setWeekStart, useWeekStart, WEEK_STARTS, type WeekStart } from "../calendar/weekStartPreference";
 import { HOLIDAY_REGIONS, holidaysOfYear, type HolidayRegion } from "../calendar/holidays";
 import { customPreviewStyle, MODE_OPTIONS, PALETTE_OPTIONS, themeName, ThemeSwatch } from "./themeOptions";
 import { LayoutSection, TextSection } from "./TextLayoutSections";
@@ -622,7 +625,56 @@ function holidaysSummary(region: HolidayRegion): string {
   return format(key, values);
 }
 
+/** A weekday's name in the app's language, 0 being Sunday. */
+function weekdayName(day: number): string {
+  // 2023-01-01 was a Sunday.
+  const name = new Intl.DateTimeFormat(locale(), { weekday: "long" }).format(new Date(2023, 0, 1 + day));
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 function CalendarGroup() {
+  // Re-render the weekday names when the language changes.
+  useLanguage();
+  const weekStart = useWeekStart();
+  return (
+    <>
+      <section className="settings-group">
+        <h3>{t("calendarWeekTitle")}</h3>
+        <div className="setting-rows">
+          <SettingRow
+            icon={<CalendarIcon />}
+            title={t("weekStartTitle")}
+            description={t("weekStartDescription")}
+            action={
+              <span className="select">
+                <select
+                  aria-label={t("weekStartTitle")}
+                  value={String(weekStart)}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setWeekStart(value === "auto" ? "auto" : (Number(value) as WeekStart));
+                  }}
+                >
+                  {WEEK_STARTS.map((option) => (
+                    <option key={option} value={String(option)}>
+                      {option === "auto"
+                        ? format("weekStartAuto", { day: weekdayName(languageWeekStart()) })
+                        : weekdayName(option)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronIcon expanded />
+              </span>
+            }
+          />
+        </div>
+      </section>
+      <HolidaysGroup />
+    </>
+  );
+}
+
+function HolidaysGroup() {
   const regions = useHolidayRegions();
   return (
     <section className="settings-group">

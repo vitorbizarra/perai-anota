@@ -6,6 +6,7 @@ import { CloseIcon } from "../../sidebar/icons";
 import { HABIT_DAYS_KEPT, newWidgetId, type Habit } from "../layout";
 import { WIDGET_INFO } from "../widgetCatalog";
 import type { WidgetProps } from "../widgetTypes";
+import { useWeekStart } from "../../calendar/weekStartPreference";
 import { calendarWeeks, streakUpTo } from "./activity";
 import { weekdayInitial } from "./MoodWidget";
 import { WidgetEmpty, WidgetHeader, useToday } from "./shared";
@@ -13,6 +14,7 @@ import { WidgetEmpty, WidgetHeader, useToday } from "./shared";
 /** Habits to keep up, with a tick for each day of this week and the streak. */
 export function HabitsWidget({ widget, editing, onChange }: WidgetProps) {
   const info = WIDGET_INFO[widget.kind];
+  useWeekStart();
   const today = useToday();
   const habits = widget.habits ?? [];
   const [draft, setDraft] = useState("");

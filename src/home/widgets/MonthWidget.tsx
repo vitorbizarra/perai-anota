@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { useWeekStart } from "../../calendar/weekStartPreference";
+
 import { listEvents } from "../../api/events";
 import {
   addDays,
@@ -25,7 +27,8 @@ export function MonthWidget({ context }: WidgetProps) {
     const date = parseIsoDate(today);
     return { year: date.getFullYear(), month: date.getMonth() };
   });
-  const days = useMemo(() => monthGrid(month.year, month.month), [month]);
+  const weekStart = useWeekStart();
+  const days = useMemo(() => monthGrid(month.year, month.month), [month, weekStart]);
   const first = toIsoDate(days[0]);
   const last = toIsoDate(days[days.length - 1]);
   const [busyDays, setBusyDays] = useState<Set<string>>(new Set());

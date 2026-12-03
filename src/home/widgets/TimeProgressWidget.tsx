@@ -1,5 +1,6 @@
 import { formatMonthName, weekStartsOn } from "../../calendar/calendarDates";
 import { t } from "../../i18n";
+import { useWeekStart } from "../../calendar/weekStartPreference";
 import { WIDGET_INFO } from "../widgetCatalog";
 import type { WidgetProps } from "../widgetTypes";
 import { WidgetHeader, useNow } from "./shared";
@@ -13,6 +14,7 @@ function share(now: Date, start: Date, end: Date): number {
 export function TimeProgressWidget({ widget }: WidgetProps) {
   const info = WIDGET_INFO[widget.kind];
   const now = useNow();
+  useWeekStart();
   const year = now.getFullYear();
   const month = now.getMonth();
   const day = new Date(year, month, now.getDate());
