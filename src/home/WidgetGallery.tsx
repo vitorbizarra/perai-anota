@@ -1,16 +1,43 @@
-import { t } from "../i18n";
-import { CheckIcon, LayoutIcon } from "../sidebar/icons";
-import { Dialog } from "../ui/Dialog";
-import { WIDGET_KINDS, WIDGET_SPECS, type Widget, type WidgetKind } from "./layout";
-import { WIDGET_INFO } from "./widgetCatalog";
+import { useMemo, useState } from "react";
 
-/** The widgets that can be added, saying which ones are already on the screen. */
+import { t, type MessageKey } from "../i18n";
+import { CheckIcon, LayoutIcon, PlusIcon, SearchIcon } from "../sidebar/icons";
+import { Dialog } from "../ui/Dialog";
+import { WIDGET_SPECS, type Widget, type WidgetKind } from "./layout";
+import { WIDGET_INFO } from "./widgetCatalog";
+import { WidgetSketch } from "./WidgetSketch";
+
+/** The gallery's sections, in order; every kind belongs to one. */
+const CATEGORIES: { title: MessageKey; kinds: WidgetKind[] }[] = [
+  { title: "widgetCategoryEssentials", kinds: ["greeting", "clock", "quickNote"] },
+  { title: "widgetCategoryPages", kinds: ["recent", "favorites", "pinnedPage", "templates", "tasks", "randomPage"] },
+  { title: "widgetCategoryTime", kinds: ["agenda", "month", "holidays"] },
+  { title: "widgetCategoryFocus", kinds: ["checklist", "pomodoro", "countdown", "timeProgress"] },
+];
+
+function normalize(text: string): string {
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+/** The widgets that can be added, by section, saying which ones are already on the screen. */
 export function WidgetGallery(props: {
   widgets: readonly Widget[];
   onAdd: (kind: WidgetKind) => void;
   onClose: () => void;
 }) {
+  const [query, setQuery] = useState("");
   const present = new Set(props.widgets.map((widget) => widget.kind));
+  const sections = useMemo(() => {
+    const words = normalize(query).split(/\s+/).filter(Boolean);
+    return CATEGORIES.map(({ title, kinds }) => ({
+      title,
+      kinds: kinds.filter((kind) => {
+        const text = normalize(`${t(WIDGET_INFO[kind].title)} ${t(WIDGET_INFO[kind].description)}`);
+        return words.every((word) => text.includes(word));
+      }),
+    })).filter((section) => section.kinds.length > 0);
+  }, [query]);
+
   return (
     <Dialog
       title={t("widgetGalleryTitle")}
@@ -19,32 +46,65 @@ export function WidgetGallery(props: {
       className="widget-gallery-dialog"
       onClose={props.onClose}
     >
+      <label className="widget-gallery-search">
+        <SearchIcon />
+        <input
+          className="input"
+          type="search"
+          value={query}
+          placeholder={t("widgetGallerySearch")}
+          aria-label={t("widgetGallerySearch")}
+          autoFocus
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </label>
       <div className="widget-gallery">
-        {WIDGET_KINDS.map((kind) => {
-          const info = WIDGET_INFO[kind];
-          const added = present.has(kind) && !WIDGET_SPECS[kind].multiple;
-          return (
-            <button
-              key={kind}
-              type="button"
-              className="widget-option"
-              disabled={added}
-              onClick={() => props.onAdd(kind)}
-            >
-              <span className="icon-tile">{info.icon}</span>
-              <span className="widget-option-text">
-                <span className="widget-option-title">{t(info.title)}</span>
-                <span className="settings-description">{t(info.description)}</span>
-                {added && (
-                  <span className="widget-option-added">
-                    <CheckIcon />
-                    {t("widgetAlreadyAdded")}
-                  </span>
-                )}
-              </span>
-            </button>
-          );
-        })}
+        {sections.length === 0 && <p className="widget-gallery-empty">{t("widgetGalleryEmpty")}</p>}
+        {sections.map((section) => (
+          <section key={section.title} className="widget-gallery-section">
+            <h3 className="widget-gallery-heading">{t(section.title)}</h3>
+            <div className="widget-gallery-grid">
+              {section.kinds.map((kind) => {
+                const info = WIDGET_INFO[kind];
+                const spec = WIDGET_SPECS[kind];
+                const added = present.has(kind) && !spec.multiple;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    className="widget-option"
+                    disabled={added}
+                    onClick={() => props.onAdd(kind)}
+                  >
+                    <span className="widget-option-preview" aria-hidden="true">
+                      <WidgetSketch kind={kind} />
+                      {added ? (
+                        <span className="widget-option-badge">
+                          <CheckIcon />
+                          {t("widgetAlreadyAdded")}
+                        </span>
+                      ) : (
+                        <span className="widget-option-add">
+                          <PlusIcon />
+                        </span>
+                      )}
+                    </span>
+                    <span className="widget-option-body">
+                      <span className="widget-option-head">
+                        <span className="widget-option-icon">{info.icon}</span>
+                        <span className="widget-option-title">{t(info.title)}</span>
+                        <span className="widget-option-size" title={t("widgetDefaultSize")}>
+                          {spec.defaultW}×{spec.defaultH}
+                        </span>
+                      </span>
+                      <span className="widget-option-description">{t(info.description)}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
     </Dialog>
   );
