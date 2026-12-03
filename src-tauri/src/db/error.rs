@@ -15,6 +15,7 @@ pub enum Error {
     InvalidCover,
     InvalidColor,
     InvalidTheme,
+    InvalidRecurrence,
     EventNotFound,
     InvalidEventDate,
     UnsupportedSchemaVersion(i64),
@@ -46,6 +47,7 @@ impl fmt::Display for Error {
             Error::InvalidCover => write!(f, "invalid cover: expected a stored image or a preset"),
             Error::InvalidColor => write!(f, "invalid color"),
             Error::InvalidTheme => write!(f, "invalid theme"),
+            Error::InvalidRecurrence => write!(f, "invalid recurrence"),
             Error::EventNotFound => write!(f, "event not found"),
             Error::InvalidEventDate => write!(f, "invalid event date or time"),
             Error::UnsupportedSchemaVersion(v) => {

@@ -7,8 +7,9 @@ use std::collections::HashMap;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use crate::db::events::{self, Event, EventFields};
+use crate::db::events::{self, Event, EventFields, Scope, Target};
 use crate::db::pages::{self, Page, PageSummary};
+use crate::db::recurrence::{Frequency, Recurrence};
 use crate::db::search::{self, MATCH_END, MATCH_START};
 use crate::db::trash;
 use crate::db::workspaces::{self, WORKSPACE_COLORS, Workspace};
@@ -43,14 +44,36 @@ pub fn definitions() -> Value {
             "start_time": { "type": "string", "description": "Start time on the start date, HH:MM (24 hours). Leave out (or empty) for an all-day event." },
             "end_time": { "type": "string", "description": "End time on the end date, HH:MM (24 hours). Needs start_time." },
             "notes": { "type": "string", "description": "Details, place, links: plain text." },
-            "color": { "type": "string", "enum": WORKSPACE_COLORS, "description": "Event color; leave out (or empty) for the app's accent color." }
+            "color": { "type": "string", "enum": WORKSPACE_COLORS, "description": "Event color; leave out (or empty) for the app's accent color." },
+            "recurrence": {
+                "type": ["object", "null"],
+                "description": "Makes the event repeat from its start date on; null stops it repeating.",
+                "properties": {
+                    "frequency": { "type": "string", "enum": ["daily", "weekly", "monthly", "yearly"] },
+                    "interval": { "type": "integer", "minimum": 1, "description": "Every how many days, weeks, months or years. Defaults to 1." },
+                    "weekdays": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 6 }, "description": "Weekly only: days of the week, 0 Sunday … 6 Saturday. Defaults to the start date's day." },
+                    "until": { "type": "string", "description": "Last day it can take place on, YYYY-MM-DD." },
+                    "count": { "type": "integer", "minimum": 1, "description": "How many times it takes place in all. Not with until." }
+                },
+                "required": ["frequency"]
+            }
         })
     };
+    let occurrence_args = json!({
+        "occurrence_date": { "type": "string", "description": "For a repeating event: the occurrence's start date, as list_events shows it. Leave out to change the whole series." },
+        "scope": { "type": "string", "enum": ["single", "following", "all"], "description": "With occurrence_date: only that occurrence (default), it and the ones after it, or the whole series." }
+    });
     let mut create_properties = event_fields("");
     create_properties["workspace"] = workspace_arg.clone();
-    let mut update_properties =
-        event_fields(" Moving it keeps the event's length unless end_date is given too.");
+    let mut update_properties = event_fields(
+        " Moving it keeps the event's length unless end_date is given too. For an occurrence, its dates are the occurrence's.",
+    );
     update_properties["event_id"] = event_id_arg.clone();
+    let mut delete_properties = json!({ "event_id": event_id_arg });
+    for (key, value) in occurrence_args.as_object().into_iter().flatten() {
+        update_properties[key] = value.clone();
+        delete_properties[key] = value.clone();
+    }
     json!([
         {
             "name": "list_workspaces",
@@ -144,7 +167,7 @@ pub fn definitions() -> Value {
         {
             "name": "list_events",
             "title": "List calendar events",
-            "description": "Lists the calendar events taking place from one date to another (inclusive), in start order, with their ids. Also says what day today is. Searches all workspaces unless one is given; without dates, lists the next 30 days.",
+            "description": "Lists the calendar events taking place from one date to another (inclusive), in start order, with their ids. A repeating event is listed once per occurrence, with the series' id. Also says what day today is. Searches all workspaces unless one is given; without dates, lists the next 30 days.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -166,15 +189,15 @@ pub fn definitions() -> Value {
         {
             "name": "update_event",
             "title": "Update calendar event",
-            "description": "Changes an event. Fields left out keep their value; an empty start_time makes it an all-day event, and an empty end_time or color removes it.",
+            "description": "Changes an event. Fields left out keep their value; an empty start_time makes it an all-day event, and an empty end_time or color removes it. For a repeating event, give occurrence_date and scope to change some occurrences; changing a single occurrence makes it an event of its own.",
             "inputSchema": { "type": "object", "properties": update_properties, "required": ["event_id"] },
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
         },
         {
             "name": "delete_event",
             "title": "Delete calendar event",
-            "description": "Deletes an event for good: the calendar has no trash, so confirm with the user first unless they asked for it.",
-            "inputSchema": { "type": "object", "properties": { "event_id": event_id_arg }, "required": ["event_id"] },
+            "description": "Deletes an event for good: the calendar has no trash, so confirm with the user first unless they asked for it. For a repeating event, without occurrence_date the whole series goes; with it, scope says which occurrences.",
+            "inputSchema": { "type": "object", "properties": delete_properties, "required": ["event_id"] },
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
         }
     ])
@@ -210,6 +233,7 @@ fn db_error(error: crate::db::Error) -> String {
         crate::db::Error::WorkspaceNotFound => "Workspace not found. Use list_workspaces.".into(),
         crate::db::Error::EventNotFound => "Event not found. Use list_events to find its id.".into(),
         crate::db::Error::InvalidEventDate => "Invalid date or time: dates are YYYY-MM-DD and times HH:MM (24 hours); the end cannot be before the start, and end_time needs start_time.".into(),
+        crate::db::Error::InvalidRecurrence => "Invalid recurrence: interval 1–999, weekdays 0–6, count 1–9999, until (YYYY-MM-DD) not before the start, and not both until and count.".into(),
         crate::db::Error::InvalidColor => {
             format!("Invalid color: use one of {}.", WORKSPACE_COLORS.join(", "))
         }
@@ -627,11 +651,77 @@ fn event_entry(event: &Event, workspace: &Workspace) -> String {
     if let Some(color) = &event.color {
         line.push_str(&format!(", {color}"));
     }
+    if let Some(rule) = &event.recurrence {
+        line.push_str(&format!(", {}", recurrence_label(rule)));
+    }
     line.push(')');
     if !event.notes.is_empty() {
         line.push_str(&format!("\n  Notes: {}", event.notes.replace('\n', "\n  ")));
     }
     line
+}
+
+/// How an event repeats, e.g. "repeats every 2 weeks on Mon, Wed, until 2027-01-31".
+fn recurrence_label(rule: &Recurrence) -> String {
+    const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    let unit = match rule.frequency {
+        Frequency::Daily => "day",
+        Frequency::Weekly => "week",
+        Frequency::Monthly => "month",
+        Frequency::Yearly => "year",
+    };
+    let mut label = if rule.interval == 1 {
+        format!("repeats every {unit}")
+    } else {
+        format!("repeats every {} {unit}s", rule.interval)
+    };
+    if !rule.weekdays.is_empty() {
+        let days: Vec<&str> = rule
+            .weekdays
+            .iter()
+            .map(|&d| DAYS[d as usize % 7])
+            .collect();
+        label.push_str(&format!(" on {}", days.join(", ")));
+    }
+    if let Some(until) = &rule.until {
+        label.push_str(&format!(", until {until}"));
+    }
+    if let Some(count) = rule.count {
+        label.push_str(&format!(", {count} times in all"));
+    }
+    label
+}
+
+/// The `recurrence` argument: `None` when left out, `Some(None)` for null.
+fn arg_recurrence(args: &Value) -> Result<Option<Option<Recurrence>>, String> {
+    match args.get("recurrence") {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(value) => serde_json::from_value(value.clone())
+            .map(|rule| Some(Some(rule)))
+            .map_err(|e| format!("Invalid `recurrence`: {e}.")),
+    }
+}
+
+/// The occurrence a change is for, from `occurrence_date` and `scope`.
+fn arg_target(args: &Value) -> Result<Option<Target<'_>>, String> {
+    let Some(date) = arg_str(args, "occurrence_date")
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+    else {
+        return Ok(None);
+    };
+    let scope = match arg_str(args, "scope") {
+        None | Some("single") => Scope::Single,
+        Some("following") => Scope::Following,
+        Some("all") => Scope::All,
+        Some(other) => {
+            return Err(format!(
+                "Unknown scope “{other}”: use single, following or all."
+            ));
+        }
+    };
+    Ok(Some(Target { date, scope }))
 }
 
 fn list_events(conn: &mut Connection, args: &Value) -> ToolResult {
@@ -712,6 +802,7 @@ fn create_event(conn: &mut Connection, args: &Value) -> ToolResult {
         end_time: arg_clearable(args, "end_time").flatten(),
         notes: arg_str(args, "notes").unwrap_or("").to_string(),
         color: arg_clearable(args, "color").flatten(),
+        recurrence: arg_recurrence(args)?.flatten(),
     };
     let event = events::create_event(conn, workspace.id, &fields).map_err(db_error)?;
     Ok(format!(
@@ -724,7 +815,19 @@ fn create_event(conn: &mut Connection, args: &Value) -> ToolResult {
 }
 
 fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
-    let event = events::get_event(conn, required_id(args, "event_id")?).map_err(db_error)?;
+    let mut event = events::get_event(conn, required_id(args, "event_id")?).map_err(db_error)?;
+    let target = arg_target(args)?;
+    if event.recurrence.is_none() && target.is_some() {
+        return Err("This event does not repeat: leave out occurrence_date.".into());
+    }
+    // An occurrence's dates stand in for the series'.
+    if let Some(target) = target {
+        let length = days_between(conn, &event.start_date, &event.end_date)?.unwrap_or(0);
+        event.end_date = shift_date(conn, target.date, length)?
+            .ok_or_else(|| db_error(crate::db::Error::InvalidEventDate))?;
+        event.start_date = target.date.to_string();
+    }
+    let recurrence = arg_recurrence(args)?;
     let keys = [
         "title",
         "start_date",
@@ -734,7 +837,7 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         "notes",
         "color",
     ];
-    if keys.iter().all(|key| arg_str(args, key).is_none()) {
+    if recurrence.is_none() && keys.iter().all(|key| arg_str(args, key).is_none()) {
         return Err(format!(
             "Nothing to update: give any of {}.",
             keys.join(", ")
@@ -772,8 +875,9 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         end_time,
         notes: arg_str(args, "notes").map_or_else(|| event.notes.clone(), str::to_string),
         color: arg_clearable(args, "color").unwrap_or_else(|| event.color.clone()),
+        recurrence: recurrence.unwrap_or_else(|| event.recurrence.clone()),
     };
-    let updated = events::update_event(conn, event.id, &fields).map_err(db_error)?;
+    let updated = events::update_event(conn, event.id, &fields, target).map_err(db_error)?;
     Ok(format!(
         "Updated event “{}” (id {}): {}.",
         event_title(&updated.title),
@@ -784,9 +888,25 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
 
 fn delete_event(conn: &mut Connection, args: &Value) -> ToolResult {
     let event = events::get_event(conn, required_id(args, "event_id")?).map_err(db_error)?;
-    events::delete_event(conn, event.id).map_err(db_error)?;
+    let target = arg_target(args)?;
+    events::delete_event(conn, event.id, target).map_err(db_error)?;
+    let what = match target {
+        Some(Target {
+            date,
+            scope: Scope::Single,
+        }) => {
+            format!("the occurrence on {} of ", day_label(date))
+        }
+        Some(Target {
+            date,
+            scope: Scope::Following,
+        }) => {
+            format!("the occurrences from {} on of ", day_label(date))
+        }
+        _ => String::new(),
+    };
     Ok(format!(
-        "Deleted event “{}” (id {}, {}).",
+        "Deleted {what}event “{}” (id {}, {}).",
         event_title(&event.title),
         event.id,
         event_when(&event)

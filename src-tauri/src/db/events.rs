@@ -1,12 +1,19 @@
+use std::collections::HashSet;
+
 use rusqlite::{Connection, Row, params};
 use serde::{Deserialize, Serialize};
 
+use super::recurrence::{Recurrence, add_days, day_number};
 use super::workspaces::{WORKSPACE_COLORS, workspace_exists};
 use super::{Error, Result};
 
 /// A calendar event, from its start date to its end date. Dates and times are
 /// local wall-clock text (see the `0008_events` migration), so they read the
 /// same in every time zone.
+///
+/// A repeating event is listed once per occurrence, each with the series' id
+/// and that occurrence's dates; stored and returned by `get_event`, its dates
+/// are the first occurrence's.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Event {
@@ -24,6 +31,28 @@ pub struct Event {
     pub notes: String,
     /// A `WORKSPACE_COLORS` key; `None` uses the accent color.
     pub color: Option<String>,
+    /// How it repeats; `None` for an event that takes place once.
+    pub recurrence: Option<Recurrence>,
+}
+
+/// Which occurrences of a repeating event a change or a deletion is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Scope {
+    /// The whole series.
+    All,
+    /// The occurrence and every one after it.
+    Following,
+    /// Only the occurrence.
+    Single,
+}
+
+/// An occurrence of a repeating event (its start date, as listed) and which
+/// occurrences a change is for.
+#[derive(Debug, Clone, Copy)]
+pub struct Target<'a> {
+    pub date: &'a str,
+    pub scope: Scope,
 }
 
 /// What the user edits in an event; the same for creating and updating.
@@ -40,6 +69,8 @@ pub struct EventFields {
     #[serde(default)]
     pub notes: String,
     pub color: Option<String>,
+    #[serde(default)]
+    pub recurrence: Option<Recurrence>,
 }
 
 /// `EventFields` once checked: every value is in its stored form.
@@ -51,10 +82,17 @@ struct Normalized {
     end_time: Option<String>,
     notes: String,
     color: Option<String>,
+    recurrence: Option<Recurrence>,
+}
+
+impl Normalized {
+    fn rrule(&self) -> Option<String> {
+        self.recurrence.as_ref().map(Recurrence::to_rrule)
+    }
 }
 
 const COLUMNS: &str =
-    "id, workspace_id, title, start_date, end_date, start_time, end_time, notes, color";
+    "id, workspace_id, title, start_date, end_date, start_time, end_time, notes, color, recurrence";
 
 fn from_row(row: &Row) -> rusqlite::Result<Event> {
     Ok(Event {
@@ -67,6 +105,10 @@ fn from_row(row: &Row) -> rusqlite::Result<Event> {
         end_time: row.get(6)?,
         notes: row.get(7)?,
         color: row.get(8)?,
+        recurrence: row
+            .get::<_, Option<String>>(9)?
+            .as_deref()
+            .and_then(Recurrence::from_rrule),
     })
 }
 
@@ -150,7 +192,13 @@ fn normalize(fields: &EventFields) -> Result<Normalized> {
     {
         return Err(Error::InvalidColor);
     }
+    let recurrence = fields
+        .recurrence
+        .as_ref()
+        .map(|rule| rule.normalized(&start_date, is_valid_date))
+        .transpose()?;
     Ok(Normalized {
+        recurrence,
         title: fields.title.trim().to_string(),
         start_date,
         end_date,
@@ -162,8 +210,9 @@ fn normalize(fields: &EventFields) -> Result<Normalized> {
 }
 
 /// A workspace's events that take place on any day from `from` to `to` (both
-/// YYYY-MM-DD, inclusive), including those that start before or end after.
-/// In start order: by start date, whole-day events first, then by start time.
+/// YYYY-MM-DD, inclusive), including those that start before or end after; a
+/// repeating event once per occurrence in the range. In start order: by start
+/// date, whole-day events first, then by start time.
 pub fn list_events(
     conn: &Connection,
     workspace_id: i64,
@@ -175,13 +224,48 @@ pub fn list_events(
     }
     let mut stmt = conn.prepare(&format!(
         "SELECT {COLUMNS} FROM events
-         WHERE workspace_id = ?1 AND start_date <= ?3 AND end_date >= ?2
-         ORDER BY start_date, start_time IS NOT NULL, start_time, end_date DESC, id"
+         WHERE workspace_id = ?1 AND start_date <= ?3
+           AND (end_date >= ?2 OR recurrence IS NOT NULL)"
     ))?;
-    let events = stmt
+    let stored = stmt
         .query_map(params![workspace_id, from, to], from_row)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut events = Vec::new();
+    for event in stored {
+        let Some(rule) = event.recurrence.clone() else {
+            events.push(event);
+            continue;
+        };
+        let length = day_number(&event.end_date) - day_number(&event.start_date);
+        let skipped = exceptions(conn, event.id)?;
+        for day in rule.days(&event.start_date, to) {
+            let end = add_days(&day, length);
+            if end.as_str() < from || skipped.contains(&day) {
+                continue;
+            }
+            events.push(Event {
+                start_date: day,
+                end_date: end,
+                ..event.clone()
+            });
+        }
+    }
+    events.sort_by(|a, b| {
+        (&a.start_date, a.start_time.is_some(), &a.start_time)
+            .cmp(&(&b.start_date, b.start_time.is_some(), &b.start_time))
+            .then_with(|| b.end_date.cmp(&a.end_date))
+            .then_with(|| a.id.cmp(&b.id))
+    });
     Ok(events)
+}
+
+/// The days a repeating event skips.
+fn exceptions(conn: &Connection, id: i64) -> Result<HashSet<String>> {
+    let mut stmt = conn.prepare("SELECT date FROM event_exceptions WHERE event_id = ?1")?;
+    let days = stmt
+        .query_map([id], |row| row.get(0))?
+        .collect::<rusqlite::Result<HashSet<String>>>()?;
+    Ok(days)
 }
 
 pub fn get_event(conn: &Connection, id: i64) -> Result<Event> {
@@ -203,8 +287,9 @@ pub fn create_event(conn: &Connection, workspace_id: i64, fields: &EventFields) 
     }
     conn.execute(
         "INSERT INTO events
-             (workspace_id, title, start_date, end_date, start_time, end_time, notes, color)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+             (workspace_id, title, start_date, end_date, start_time, end_time, notes, color,
+              recurrence)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             workspace_id,
             f.title,
@@ -213,41 +298,211 @@ pub fn create_event(conn: &Connection, workspace_id: i64, fields: &EventFields) 
             f.start_time,
             f.end_time,
             f.notes,
-            f.color
+            f.color,
+            f.rrule()
         ],
     )?;
     get_event(conn, conn.last_insert_rowid())
 }
 
-pub fn update_event(conn: &Connection, id: i64, fields: &EventFields) -> Result<Event> {
+/// Changes an event. For a repeating one, `target` says which occurrences:
+/// `fields` then hold the occurrence's new dates, and changing the whole
+/// series moves it by as many days as the occurrence moved. Returns the event
+/// as stored: the series, or the new event an occurrence became.
+pub fn update_event(
+    conn: &mut Connection,
+    id: i64,
+    fields: &EventFields,
+    target: Option<Target>,
+) -> Result<Event> {
     let f = normalize(fields)?;
-    let updated = conn.execute(
-        "UPDATE events
-         SET title = ?2, start_date = ?3, end_date = ?4, start_time = ?5, end_time = ?6,
-             notes = ?7, color = ?8, updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER)
-         WHERE id = ?1",
+    let tx = conn.transaction()?;
+    let series = get_event(&tx, id)?;
+    let updated = match (&series.recurrence, target) {
+        (Some(rule), Some(target)) if target.scope != Scope::All => {
+            check_occurrence(&tx, &series, rule, target.date)?;
+            if target.scope == Scope::Single {
+                skip(&tx, id, target.date)?;
+                // The occurrence leaves the series as an event of its own.
+                insert(
+                    &tx,
+                    series.workspace_id,
+                    &Normalized {
+                        recurrence: None,
+                        ..f
+                    },
+                )?
+            } else if target.date == series.start_date {
+                let shift = day_number(&f.start_date) - day_number(target.date);
+                update_series(&tx, &series, &f, shift)?
+            } else {
+                let before = end_before(&tx, &series, rule, target.date)?;
+                let mut f = f;
+                // Unchanged and counted: the new series takes the occurrences left.
+                if let (Some(new), Some(count)) = (&mut f.recurrence, rule.count)
+                    && new == rule
+                {
+                    new.count = Some(count.saturating_sub(before).max(1));
+                }
+                insert(&tx, series.workspace_id, &f)?
+            }
+        }
+        (Some(_), Some(target)) => {
+            let shift = day_number(&f.start_date) - day_number(target.date);
+            update_series(&tx, &series, &f, shift)?
+        }
+        _ => update_series(&tx, &series, &f, 0)?,
+    };
+    tx.commit()?;
+    Ok(updated)
+}
+
+/// Deletes an event for good; for a repeating one, `target` says which
+/// occurrences.
+pub fn delete_event(conn: &mut Connection, id: i64, target: Option<Target>) -> Result<()> {
+    let tx = conn.transaction()?;
+    let series = get_event(&tx, id)?;
+    match (&series.recurrence, target) {
+        (Some(rule), Some(target))
+            if target.scope != Scope::All
+                && !(target.scope == Scope::Following && target.date == series.start_date) =>
+        {
+            check_occurrence(&tx, &series, rule, target.date)?;
+            if target.scope == Scope::Single {
+                skip(&tx, id, target.date)?;
+            } else {
+                end_before(&tx, &series, rule, target.date)?;
+            }
+        }
+        _ => {
+            tx.execute("DELETE FROM events WHERE id = ?1", [id])?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+fn insert(conn: &Connection, workspace_id: i64, f: &Normalized) -> Result<Event> {
+    conn.execute(
+        "INSERT INTO events
+             (workspace_id, title, start_date, end_date, start_time, end_time, notes, color,
+              recurrence)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
-            id,
+            workspace_id,
             f.title,
             f.start_date,
             f.end_date,
             f.start_time,
             f.end_time,
             f.notes,
-            f.color
+            f.color,
+            f.rrule()
         ],
     )?;
-    if updated == 0 {
-        return Err(Error::EventNotFound);
-    }
-    get_event(conn, id)
+    get_event(conn, conn.last_insert_rowid())
 }
 
-pub fn delete_event(conn: &Connection, id: i64) -> Result<()> {
-    if conn.execute("DELETE FROM events WHERE id = ?1", [id])? == 0 {
+/// Saves `f` over a series (or a one-time event), moving its start by
+/// `shift` days from where it was and keeping the length `f` gives. The
+/// skipped days move along, or go if it no longer repeats.
+fn update_series(conn: &Connection, series: &Event, f: &Normalized, shift: i64) -> Result<Event> {
+    let (start, end) = if series.recurrence.is_some() {
+        let start = add_days(&series.start_date, shift);
+        let length = day_number(&f.end_date) - day_number(&f.start_date);
+        let end = add_days(&start, length);
+        (start, end)
+    } else {
+        (f.start_date.clone(), f.end_date.clone())
+    };
+    // The rule was checked against the occurrence's date; check it again.
+    let recurrence = f
+        .recurrence
+        .as_ref()
+        .map(|rule| rule.normalized(&start, is_valid_date))
+        .transpose()?;
+    conn.execute(
+        "UPDATE events
+         SET title = ?2, start_date = ?3, end_date = ?4, start_time = ?5, end_time = ?6,
+             notes = ?7, color = ?8, recurrence = ?9,
+             updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER)
+         WHERE id = ?1",
+        params![
+            series.id,
+            f.title,
+            start,
+            end,
+            f.start_time,
+            f.end_time,
+            f.notes,
+            f.color,
+            recurrence.as_ref().map(Recurrence::to_rrule)
+        ],
+    )?;
+    if recurrence.is_none() {
+        conn.execute(
+            "DELETE FROM event_exceptions WHERE event_id = ?1",
+            [series.id],
+        )?;
+    } else if shift != 0 {
+        for day in exceptions(conn, series.id)? {
+            conn.execute(
+                "UPDATE event_exceptions SET date = ?3 WHERE event_id = ?1 AND date = ?2",
+                params![series.id, day, add_days(&day, shift)],
+            )?;
+        }
+    }
+    get_event(conn, series.id)
+}
+
+/// Fails unless `date` is a day the series takes place on.
+fn check_occurrence(
+    conn: &Connection,
+    series: &Event,
+    rule: &Recurrence,
+    date: &str,
+) -> Result<()> {
+    if !is_valid_date(date)
+        || !rule
+            .days(&series.start_date, date)
+            .last()
+            .is_some_and(|d| d == date)
+        || exceptions(conn, series.id)?.contains(date)
+    {
         return Err(Error::EventNotFound);
     }
     Ok(())
+}
+
+fn skip(conn: &Connection, id: i64, date: &str) -> Result<()> {
+    conn.execute(
+        "INSERT OR IGNORE INTO event_exceptions (event_id, date) VALUES (?1, ?2)",
+        params![id, date],
+    )?;
+    Ok(())
+}
+
+/// Ends a series just before `date` (a later occurrence) and returns how
+/// many times it took place until then.
+fn end_before(conn: &Connection, series: &Event, rule: &Recurrence, date: &str) -> Result<u32> {
+    let before = rule.days(&series.start_date, &add_days(date, -1)).len() as u32;
+    let mut ended = rule.clone();
+    if ended.count.is_some() {
+        ended.count = Some(before);
+    } else {
+        ended.until = Some(add_days(date, -1));
+    }
+    conn.execute(
+        "UPDATE events SET recurrence = ?2,
+             updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER)
+         WHERE id = ?1",
+        params![series.id, ended.to_rrule()],
+    )?;
+    conn.execute(
+        "DELETE FROM event_exceptions WHERE event_id = ?1 AND date >= ?2",
+        params![series.id, date],
+    )?;
+    Ok(before)
 }
 
 #[cfg(test)]
@@ -277,6 +532,189 @@ mod tests {
 
     fn titles(events: Vec<Event>) -> Vec<String> {
         events.into_iter().map(|e| e.title).collect()
+    }
+
+    /// Each listed occurrence as "title start".
+    fn occurrences(conn: &Connection, from: &str, to: &str) -> Vec<String> {
+        list_events(conn, 1, from, to)
+            .unwrap()
+            .into_iter()
+            .map(|e| format!("{} {}", e.title, e.start_date))
+            .collect()
+    }
+
+    /// A weekly event on its start date's weekday.
+    fn weekly(title: &str, start: &str, count: Option<u32>) -> EventFields {
+        EventFields {
+            recurrence: Some(Recurrence {
+                frequency: super::super::recurrence::Frequency::Weekly,
+                interval: 1,
+                weekdays: Vec::new(),
+                until: None,
+                count,
+            }),
+            ..fields(title, start, Some("09:00"), Some("10:00"))
+        }
+    }
+
+    fn at(date: &str, scope: Scope) -> Option<Target<'_>> {
+        Some(Target { date, scope })
+    }
+
+    #[test]
+    fn repeating_events_are_listed_once_per_occurrence() {
+        let conn = open_in_memory().unwrap();
+        let event = create_event(&conn, 1, &weekly("Aula", "2026-12-03", None)).unwrap();
+        assert_eq!(event.recurrence.as_ref().unwrap().weekdays, vec![4]);
+        create_event(
+            &conn,
+            1,
+            &fields("Dentista", "2026-12-10", Some("08:00"), None),
+        )
+        .unwrap();
+        assert_eq!(
+            occurrences(&conn, "2026-12-01", "2026-12-17"),
+            [
+                "Aula 2026-12-03",
+                "Dentista 2026-12-10",
+                "Aula 2026-12-10",
+                "Aula 2026-12-17"
+            ]
+        );
+        // Before it starts, nothing.
+        assert!(occurrences(&conn, "2026-11-01", "2026-11-30").is_empty());
+        // A multi-day occurrence that began before the range still shows.
+        let mut trip = days("Viagem", "2026-01-30", "2026-02-02");
+        trip.recurrence = Some(Recurrence {
+            frequency: super::super::recurrence::Frequency::Yearly,
+            interval: 1,
+            weekdays: Vec::new(),
+            until: None,
+            count: None,
+        });
+        create_event(&conn, 1, &trip).unwrap();
+        assert_eq!(
+            occurrences(&conn, "2027-02-01", "2027-02-01"),
+            ["Viagem 2027-01-30"]
+        );
+    }
+
+    #[test]
+    fn one_occurrence_can_be_deleted_or_moved_out() {
+        let mut conn = open_in_memory().unwrap();
+        let event = create_event(&conn, 1, &weekly("Aula", "2026-12-03", None)).unwrap();
+        delete_event(&mut conn, event.id, at("2026-12-10", Scope::Single)).unwrap();
+        let mut moved = fields("Aula extra", "2026-12-18", Some("09:00"), None);
+        moved.recurrence = weekly("x", "2026-12-03", None).recurrence;
+        let single =
+            update_event(&mut conn, event.id, &moved, at("2026-12-17", Scope::Single)).unwrap();
+        assert_ne!(single.id, event.id);
+        assert_eq!(
+            single.recurrence, None,
+            "a single occurrence stops repeating"
+        );
+        assert_eq!(
+            occurrences(&conn, "2026-12-01", "2026-12-24"),
+            [
+                "Aula 2026-12-03",
+                "Aula extra 2026-12-18",
+                "Aula 2026-12-24"
+            ]
+        );
+        // A day the series does not take place on is not an occurrence.
+        assert!(matches!(
+            delete_event(&mut conn, event.id, at("2026-12-05", Scope::Single)),
+            Err(Error::EventNotFound)
+        ));
+        assert!(matches!(
+            delete_event(&mut conn, event.id, at("2026-12-10", Scope::Single)),
+            Err(Error::EventNotFound)
+        ));
+    }
+
+    #[test]
+    fn following_occurrences_split_the_series() {
+        let mut conn = open_in_memory().unwrap();
+        let event = create_event(&conn, 1, &weekly("Aula", "2026-12-03", Some(5))).unwrap();
+        let mut later = weekly("Aula nova", "2026-12-17", Some(5));
+        later.start_time = Some("18:00".into());
+        later.end_time = None;
+        let second = update_event(
+            &mut conn,
+            event.id,
+            &later,
+            at("2026-12-17", Scope::Following),
+        )
+        .unwrap();
+        // The first series took place twice; the new one takes the three left.
+        assert_eq!(
+            get_event(&conn, event.id)
+                .unwrap()
+                .recurrence
+                .unwrap()
+                .count,
+            Some(2)
+        );
+        assert_eq!(second.recurrence.unwrap().count, Some(3));
+        assert_eq!(
+            occurrences(&conn, "2026-12-01", "2027-01-31"),
+            [
+                "Aula 2026-12-03",
+                "Aula 2026-12-10",
+                "Aula nova 2026-12-17",
+                "Aula nova 2026-12-24",
+                "Aula nova 2026-12-31"
+            ]
+        );
+        // Deleting from an occurrence on ends the series there.
+        delete_event(&mut conn, second.id, at("2026-12-24", Scope::Following)).unwrap();
+        assert_eq!(
+            occurrences(&conn, "2026-12-15", "2027-01-31"),
+            ["Aula nova 2026-12-17"]
+        );
+        // From the first occurrence on, it is the whole series.
+        delete_event(&mut conn, event.id, at("2026-12-03", Scope::Following)).unwrap();
+        assert!(matches!(
+            get_event(&conn, event.id),
+            Err(Error::EventNotFound)
+        ));
+    }
+
+    #[test]
+    fn changing_all_moves_the_series_by_the_occurrence_shift() {
+        let mut conn = open_in_memory().unwrap();
+        let mut daily = fields("Remédio", "2026-12-01", None, None);
+        daily.recurrence = Some(Recurrence {
+            frequency: super::super::recurrence::Frequency::Daily,
+            interval: 2,
+            weekdays: Vec::new(),
+            until: None,
+            count: None,
+        });
+        let event = create_event(&conn, 1, &daily).unwrap();
+        delete_event(&mut conn, event.id, at("2026-12-05", Scope::Single)).unwrap();
+        // The occurrence of the 3rd moves to the 4th: the series and its skipped day move too.
+        let mut changed = daily.clone();
+        changed.start_date = "2026-12-04".into();
+        let updated =
+            update_event(&mut conn, event.id, &changed, at("2026-12-03", Scope::All)).unwrap();
+        assert_eq!(updated.start_date, "2026-12-02");
+        assert_eq!(
+            occurrences(&conn, "2026-12-01", "2026-12-08"),
+            [
+                "Remédio 2026-12-02",
+                "Remédio 2026-12-04",
+                "Remédio 2026-12-08"
+            ]
+        );
+        // Stopping the repetition leaves the first occurrence.
+        changed.recurrence = None;
+        changed.start_date = "2026-12-02".into();
+        update_event(&mut conn, event.id, &changed, at("2026-12-02", Scope::All)).unwrap();
+        assert_eq!(
+            occurrences(&conn, "2026-12-01", "2026-12-31"),
+            ["Remédio 2026-12-02"]
+        );
     }
 
     #[test]
@@ -395,29 +833,29 @@ mod tests {
 
     #[test]
     fn update_and_delete() {
-        let conn = open_in_memory().unwrap();
+        let mut conn = open_in_memory().unwrap();
         let event = create_event(&conn, 1, &fields("Reunião", "2026-12-02", None, None)).unwrap();
         let mut changed = fields("Congresso", "2026-12-03", Some("10:00"), Some("18:00"));
         changed.end_date = Some("2026-12-05".to_string());
         changed.color = Some("green".to_string());
-        let updated = update_event(&conn, event.id, &changed).unwrap();
+        let updated = update_event(&mut conn, event.id, &changed, None).unwrap();
         assert_eq!(updated.title, "Congresso");
         assert_eq!(updated.start_date, "2026-12-03");
         assert_eq!(updated.end_date, "2026-12-05");
         assert_eq!(updated.end_time.as_deref(), Some("18:00"));
         assert_eq!(updated.color.as_deref(), Some("green"));
 
-        delete_event(&conn, event.id).unwrap();
+        delete_event(&mut conn, event.id, None).unwrap();
         assert!(matches!(
             get_event(&conn, event.id),
             Err(Error::EventNotFound)
         ));
         assert!(matches!(
-            delete_event(&conn, event.id),
+            delete_event(&mut conn, event.id, None),
             Err(Error::EventNotFound)
         ));
         assert!(matches!(
-            update_event(&conn, event.id, &changed),
+            update_event(&mut conn, event.id, &changed, None),
             Err(Error::EventNotFound)
         ));
     }
