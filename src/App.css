@@ -2109,32 +2109,164 @@ body.is-selecting-blocks {
   color: var(--text-muted);
 }
 
-/* Templates */
-.widget-template-list {
-  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+/* Templates: cards that fill the widget. The widget body is a size container,
+   so the columns follow the widget's own width, not the window's. */
+.template-tiles {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(30px, 1fr);
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
 }
 
-.widget-template-icon {
+.template-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.template-tile:hover {
+  background: var(--bg-hover);
+}
+
+.template-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.template-tile-icon {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   border-radius: var(--radius);
   background: var(--bg);
-  font-size: 16px;
+  font-size: 15px;
+  line-height: 1;
 }
 
-.widget-template-text {
+.template-tile-text {
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
-.widget-template-text .widget-row-meta {
-  max-width: none;
+.template-tile-name {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.template-tile-description {
+  display: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.template-tile-add {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.template-tile:hover .template-tile-add,
+.template-tile:focus-visible .template-tile-add {
+  opacity: 1;
+}
+
+/* A narrow but tall widget has room for the descriptions. */
+@container (min-height: 420px) {
+  .template-tile-description {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* Medium and wide widgets: cards on the page's surface, in two or three columns. */
+@container (min-width: 380px) {
+  .template-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(58px, 1fr);
+    gap: 8px;
+  }
+
+  .template-tile {
+    gap: 12px;
+    padding: 10px 12px;
+    border-color: var(--border);
+    background: var(--bg);
+  }
+
+  .template-tile:hover {
+    border-color: var(--accent);
+    background: var(--bg);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    transform: translateY(-1px);
+  }
+
+  .template-tile-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--bg-sidebar);
+    font-size: 19px;
+  }
+
+  .template-tile-description {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .template-tile-add {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+}
+
+@container (min-width: 640px) {
+  .template-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Tall cards (a widget with room to spare) put the icon above the text. */
+@container (min-width: 380px) and (min-height: 420px) {
+  .template-tiles {
+    grid-auto-rows: minmax(110px, 1fr);
+  }
+
+  .template-tile {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 14px;
+  }
 }
 
 /* Pinned page: the start of the page, fading out at the bottom. */
