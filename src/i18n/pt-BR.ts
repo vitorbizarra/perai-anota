@@ -502,6 +502,7 @@ export const ptBR = {
   errorInvalidIcon: "O ícone escolhido é inválido.",
   errorInvalidCover: "A capa escolhida é inválida.",
   errorInvalidColor: "A cor escolhida é inválida.",
+  errorInvalidTheme: "O tema escolhido é inválido.",
   errorEventNotFound: "O evento não foi encontrado.",
   errorInvalidEventDate: "A data ou o horário do evento é inválido.",
   errorUnsupportedVersion:

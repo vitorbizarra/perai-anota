@@ -499,6 +499,7 @@ export const en: Record<MessageKey, string> = {
   errorInvalidIcon: "The chosen icon is invalid.",
   errorInvalidCover: "The chosen cover is invalid.",
   errorInvalidColor: "The chosen color is invalid.",
+  errorInvalidTheme: "The chosen theme is invalid.",
   errorEventNotFound: "The event was not found.",
   errorInvalidEventDate: "The event date or time is invalid.",
   errorUnsupportedVersion: "This database was created by a newer version of the app.",
