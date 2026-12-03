@@ -93,6 +93,8 @@ pub fn run() {
             commands::get_home_layout,
             commands::set_home_layout,
             commands::list_open_tasks,
+            commands::list_activity,
+            commands::list_on_this_day,
             commands::list_events,
             commands::create_event,
             commands::update_event,

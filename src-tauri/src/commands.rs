@@ -12,7 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::db::backup;
 use crate::db::events::{self, Event, EventFields, Scope, Target};
-use crate::db::home::{self, OpenTask};
+use crate::db::home::{self, ActivityDay, OpenTask, PastWriting};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
@@ -108,6 +108,24 @@ pub async fn list_open_tasks(
     workspace_id: i64,
 ) -> Result<Vec<OpenTask>, String> {
     home::list_open_tasks(&*db.lock()?, workspace_id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn list_activity(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    since: String,
+) -> Result<Vec<ActivityDay>, String> {
+    home::list_activity(&*db.lock()?, workspace_id, &since).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn list_on_this_day(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    today: String,
+) -> Result<Vec<PastWriting>, String> {
+    home::list_on_this_day(&*db.lock()?, workspace_id, &today).map_err(to_message)
 }
 
 #[tauri::command]

@@ -150,6 +150,12 @@ pub fn create_page(
         "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, '')",
         params![id, title],
     )?;
+    // Creating a page counts as writing that day.
+    tx.execute(
+        "INSERT INTO page_activity (page_id, day) VALUES (?1, date('now', 'localtime'))
+         ON CONFLICT (page_id, day) DO UPDATE SET edits = edits + 1",
+        [id],
+    )?;
     let page = get_page(&tx, id)?;
     tx.commit()?;
     Ok(page)
@@ -184,6 +190,12 @@ pub fn save_page(
     tx.execute(
         "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, ?3)",
         params![id, title, plain_text],
+    )?;
+    // For the start screen's activity map and "On this day".
+    tx.execute(
+        "INSERT INTO page_activity (page_id, day) VALUES (?1, date('now', 'localtime'))
+         ON CONFLICT (page_id, day) DO UPDATE SET edits = edits + 1",
+        [id],
     )?;
     tx.commit()?;
     Ok(())

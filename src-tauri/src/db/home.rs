@@ -1,5 +1,6 @@
-//! The start screen: each workspace's widget layout, and the open tasks of
-//! its pages for the "Open tasks" widget.
+//! The start screen: each workspace's widget layout, the open tasks of its
+//! pages for the "Open tasks" widget, and the days pages were written on for
+//! the "Activity" and "On this day" widgets.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -91,6 +92,71 @@ pub fn list_open_tasks(conn: &Connection, workspace_id: i64) -> Result<Vec<OpenT
         }
     }
     Ok(tasks)
+}
+
+/// A day pages of the workspace were written on.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityDay {
+    /// The local day, YYYY-MM-DD.
+    pub day: String,
+    /// Saves that day, all pages together.
+    pub edits: i64,
+    /// Pages written that day.
+    pub pages: i64,
+}
+
+/// The days from `since` (YYYY-MM-DD) on that the workspace's pages were
+/// written on, oldest first. Pages in the trash count: the writing happened.
+pub fn list_activity(conn: &Connection, workspace_id: i64, since: &str) -> Result<Vec<ActivityDay>> {
+    let mut statement = conn.prepare(
+        "SELECT a.day, SUM(a.edits), COUNT(*)
+         FROM page_activity a JOIN pages p ON p.id = a.page_id
+         WHERE p.workspace_id = ?1 AND a.day >= ?2
+         GROUP BY a.day
+         ORDER BY a.day",
+    )?;
+    let days = statement
+        .query_map(params![workspace_id, since], |row| {
+            Ok(ActivityDay { day: row.get(0)?, edits: row.get(1)?, pages: row.get(2)? })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(days)
+}
+
+/// A page written on a day like `today`: a week, months or years before.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PastWriting {
+    pub page_id: i64,
+    /// The day it was written on, YYYY-MM-DD.
+    pub day: String,
+    /// Whether the page was created that day (else only edited).
+    pub created: bool,
+}
+
+/// How many past days "On this day" lists at most.
+const MAX_PAST_WRITING: i64 = 30;
+
+/// Active pages written on a day like `today` (YYYY-MM-DD): a week before, the
+/// same day of an earlier month, or the same date of an earlier year. Most
+/// recent first.
+pub fn list_on_this_day(conn: &Connection, workspace_id: i64, today: &str) -> Result<Vec<PastWriting>> {
+    let mut statement = conn.prepare(
+        "SELECT p.id, a.day, date(p.created_at / 1000, 'unixepoch', 'localtime') = a.day
+         FROM page_activity a JOIN pages p ON p.id = a.page_id
+         WHERE p.workspace_id = ?1 AND p.archived = 0 AND p.deleted_at IS NULL
+           AND a.day < ?2
+           AND (substr(a.day, 9) = substr(?2, 9) OR a.day = date(?2, '-7 days'))
+         ORDER BY a.day DESC, a.edits DESC
+         LIMIT ?3",
+    )?;
+    let found = statement
+        .query_map(params![workspace_id, today, MAX_PAST_WRITING], |row| {
+            Ok(PastWriting { page_id: row.get(0)?, day: row.get(1)?, created: row.get(2)? })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(found)
 }
 
 #[cfg(test)]
@@ -194,5 +260,51 @@ mod tests {
                 (older.id, Some("c"), "Comprar pão"),
             ]
         );
+    }
+
+    #[test]
+    fn saving_records_the_day_once_per_page() {
+        let mut conn = open_in_memory().unwrap();
+        let page = create_page(&mut conn, 1, None, "Diário").unwrap();
+        save_page(&mut conn, page.id, "Diário", "[]", "").unwrap();
+        save_page(&mut conn, page.id, "Diário", "[]", "").unwrap();
+        create_page(&mut conn, 1, None, "Outra").unwrap();
+
+        let days = list_activity(&conn, 1, "2000-01-01").unwrap();
+        assert_eq!(days.len(), 1);
+        assert_eq!(days[0].edits, 4);
+        assert_eq!(days[0].pages, 2);
+        let today: String = conn.query_row("SELECT date('now', 'localtime')", [], |r| r.get(0)).unwrap();
+        assert_eq!(days[0].day, today);
+        assert!(list_activity(&conn, 1, "2999-01-01").unwrap().is_empty());
+    }
+
+    #[test]
+    fn on_this_day_finds_a_week_months_and_years_before() {
+        let mut conn = open_in_memory().unwrap();
+        let page = create_page(&mut conn, 1, None, "Diário").unwrap();
+        let gone = create_page(&mut conn, 1, None, "Lixo").unwrap();
+        for (id, day) in [
+            (page.id, "2026-12-03"),
+            (page.id, "2026-11-26"),
+            (page.id, "2026-11-03"),
+            (page.id, "2025-12-03"),
+            (page.id, "2026-11-27"),
+            (gone.id, "2025-12-03"),
+        ] {
+            conn.execute(
+                "INSERT OR IGNORE INTO page_activity (page_id, day) VALUES (?1, ?2)",
+                params![id, day],
+            )
+            .unwrap();
+        }
+        trash_page(&mut conn, gone.id).unwrap();
+
+        let days: Vec<String> = list_on_this_day(&conn, 1, "2026-12-03")
+            .unwrap()
+            .into_iter()
+            .map(|found| found.day)
+            .collect();
+        assert_eq!(days, ["2026-11-26", "2026-11-03", "2025-12-03"]);
     }
 }

@@ -30,6 +30,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0010_event_recurrence.sql"),
     include_str!("../../migrations/0011_page_favorite.sql"),
     include_str!("../../migrations/0012_home_layout.sql"),
+    include_str!("../../migrations/0013_page_activity.sql"),
 ];
 
 /// Opens (or creates) the database file and brings the schema up to date.
