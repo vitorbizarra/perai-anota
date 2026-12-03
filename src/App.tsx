@@ -10,6 +10,7 @@ import {
   renamePage,
   savePage,
   setPageCover,
+  setPageFavorite,
   setPageFullWidth,
   setPageIcon,
   type Page,
@@ -32,7 +33,7 @@ import { recentVisits, recordVisit } from "./recentPages";
 import { extractPlainText } from "./editor/plainText";
 import type { PageTemplate } from "./templates/pageTemplates";
 import { PageEditor } from "./editor/PageEditor";
-import { EmptyState } from "./editor/EmptyState";
+import { HomeScreen } from "./home/HomeScreen";
 import { CalendarView } from "./calendar/CalendarView";
 import { PageMenu } from "./editor/PageMenu";
 import { setLinkedPages, setOpenPageHandler, setRestorePageHandler } from "./editor/pageLinks";
@@ -41,7 +42,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { Tour } from "./tour/Tour";
 import { Updates } from "./updates/UpdateDialogs";
@@ -87,6 +88,8 @@ function App() {
   const [trashOpen, setTrashOpen] = useState(false);
   /** The calendar shows in the editor area while no page is open. */
   const [calendarOpen, setCalendarOpen] = useState(false);
+  /** The day the calendar opens on, when it was opened on one (e.g. from the start screen). */
+  const [calendarDay, setCalendarDay] = useState<string | null>(null);
   // The tour opens by itself on the first launch; Settings › About starts it again.
   const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const closeTour = useCallback(() => {
@@ -266,7 +269,7 @@ function App() {
     if (workspaceId === null) return null;
     try {
       const { id, title, icon, position } = await createPage(workspaceId, parentId, "");
-      setPages((current) => [...current, { id, parentId, title, icon, position }]);
+      setPages((current) => [...current, { id, parentId, title, icon, position, favorite: false }]);
       return id;
     } catch (err) {
       showError(err);
@@ -294,7 +297,7 @@ function App() {
       await setPageIcon(page.id, template.icon);
       setPages((current) => [
         ...current,
-        { id: page.id, parentId: null, title, icon: template.icon, position: page.position },
+        { id: page.id, parentId: null, title, icon: template.icon, position: page.position, favorite: false },
       ]);
       setSelectedId(page.id);
     } catch (err) {
@@ -593,6 +596,19 @@ function App() {
     [showError],
   );
 
+  const handleToggleFavorite = useCallback(
+    async (id: number, favorite: boolean) => {
+      setPages((current) => current.map((p) => (p.id === id ? { ...p, favorite } : p)));
+      try {
+        await setPageFavorite(id, favorite);
+      } catch (err) {
+        showError(err);
+        reloadPages();
+      }
+    },
+    [showError, reloadPages],
+  );
+
   const handleToggleFullWidth = async () => {
     if (!openPage) return;
     const fullWidth = !openPage.fullWidth;
@@ -711,8 +727,9 @@ function App() {
   }, []);
 
   const movingPage = pages.find((p) => p.id === moveTargetId);
+  const openPageFavorite = pages.some((p) => p.id === openPage?.id && p.favorite);
 
-  /** The last three opened pages that are still in this workspace. */
+  /** The pages opened last that are still in this workspace. */
   const recentPages = () => {
     if (workspaceId === null) return [];
     const byId = new Map(pages.map((page) => [page.id, page]));
@@ -720,8 +737,7 @@ function App() {
       .flatMap(({ pageId, at }) => {
         const page = byId.get(pageId);
         return page ? [{ page, at }] : [];
-      })
-      .slice(0, 3);
+      });
   };
 
   return (
@@ -740,6 +756,7 @@ function App() {
           onDelete={handleTrashPage}
           onMove={handleMovePage}
           onMoveTo={setMoveTargetId}
+          onToggleFavorite={(id, favorite) => void handleToggleFavorite(id, favorite)}
           onSearch={() => setSearchOpen(true)}
           onHome={() => {
             setSelectedId(null);
@@ -750,6 +767,7 @@ function App() {
           onCalendar={() => {
             setSelectedId(null);
             setTrashedPage(null);
+            setCalendarDay(null);
             setCalendarOpen(true);
           }}
           onCollapse={() => setSidebarCollapsed(true)}
@@ -805,6 +823,12 @@ function App() {
                 items={[
                   {
                     section: "menuSectionView",
+                    label: "favoritePage",
+                    icon: <StarIcon />,
+                    checked: openPageFavorite,
+                    onSelect: () => void handleToggleFavorite(openPage.id, !openPageFavorite),
+                  },
+                  {
                     label: "fullWidth",
                     icon: <FullWidthIcon />,
                     checked: openPage.fullWidth,
@@ -913,6 +937,8 @@ function App() {
           />
         ) : calendarOpen && workspaceId !== null ? (
           <CalendarView
+            key={calendarDay ?? "today"}
+            initialDay={calendarDay ?? undefined}
             workspaceId={workspaceId}
             workspaceName={workspaceLabel(currentWorkspace)}
             revision={externalRevision}
@@ -921,21 +947,26 @@ function App() {
           />
         ) : (
           selectedId === null ? (
-            <EmptyState
-              workspaceName={workspaceLabel(currentWorkspace)}
-              searchShortcut={SEARCH_SHORTCUT_LABEL}
-              onCreatePage={() => void handleCreatePage(null)}
-              onSearch={() => setSearchOpen(true)}
-              recent={recentPages()}
-              onOpenPage={setSelectedId}
-              onUseTemplate={(template) => void handleUseTemplate(template)}
-              onSectionHidden={(section) =>
-                setNotice({
-                  kind: "info",
-                  text: t(section === "recent" ? "recentPagesHidden" : "templatesHidden"),
-                })
-              }
-            />
+            workspaceId !== null && (
+              <HomeScreen
+                workspaceId={workspaceId}
+                workspaceName={workspaceLabel(currentWorkspace)}
+                pages={pages}
+                recent={recentPages()}
+                revision={externalRevision}
+                searchShortcut={SEARCH_SHORTCUT_LABEL}
+                onCreatePage={() => void handleCreatePage(null)}
+                onSearch={() => setSearchOpen(true)}
+                onOpenPage={setSelectedId}
+                onUseTemplate={(template) => void handleUseTemplate(template)}
+                onOpenCalendar={(day) => {
+                  setCalendarDay(day ?? null);
+                  setCalendarOpen(true);
+                }}
+                onError={showError}
+                onNotice={setNotice}
+              />
+            )
           ) : (
             <div className="empty-state">
               <p className="settings-description">{t("loadingPage")}</p>

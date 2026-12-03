@@ -12,6 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::db::backup;
 use crate::db::events::{self, Event, EventFields, Scope, Target};
+use crate::db::home::{self, ActivityDay, OpenTask, PastWriting};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
@@ -82,6 +83,49 @@ pub async fn delete_workspace(
     workspaces::delete_workspace(&mut conn, id).map_err(to_message)?;
     clean_up_media(&conn, &media);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn get_home_layout(
+    db: State<'_, Db>,
+    workspace_id: i64,
+) -> Result<Option<String>, String> {
+    home::get_home_layout(&*db.lock()?, workspace_id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn set_home_layout(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    layout: Option<String>,
+) -> Result<(), String> {
+    home::set_home_layout(&*db.lock()?, workspace_id, layout.as_deref()).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn list_open_tasks(
+    db: State<'_, Db>,
+    workspace_id: i64,
+) -> Result<Vec<OpenTask>, String> {
+    home::list_open_tasks(&*db.lock()?, workspace_id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn list_activity(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    since: String,
+) -> Result<Vec<ActivityDay>, String> {
+    home::list_activity(&*db.lock()?, workspace_id, &since).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn list_on_this_day(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    today: String,
+) -> Result<Vec<PastWriting>, String> {
+    home::list_on_this_day(&*db.lock()?, workspace_id, &today).map_err(to_message)
 }
 
 #[tauri::command]
@@ -183,6 +227,11 @@ pub async fn set_page_full_width(
     full_width: bool,
 ) -> Result<(), String> {
     pages::set_page_full_width(&*db.lock()?, id, full_width).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn set_page_favorite(db: State<'_, Db>, id: i64, favorite: bool) -> Result<(), String> {
+    pages::set_page_favorite(&*db.lock()?, id, favorite).map_err(to_message)
 }
 
 #[tauri::command]

@@ -13,6 +13,8 @@ pub struct PageSummary {
     pub title: String,
     pub icon: Option<String>,
     pub position: f64,
+    /// Listed in the start screen's favorites.
+    pub favorite: bool,
 }
 
 /// A full page, including its BlockNote document serialized as JSON.
@@ -85,7 +87,7 @@ fn page_workspace(conn: &Connection, id: i64) -> Result<Option<i64>> {
 /// Pages of one workspace, without archived or trashed ones.
 pub fn list_pages(conn: &Connection, workspace_id: i64) -> Result<Vec<PageSummary>> {
     let mut stmt = conn.prepare(
-        "SELECT id, parent_id, title, icon, position
+        "SELECT id, parent_id, title, icon, position, favorite
          FROM pages
          WHERE workspace_id = ?1 AND archived = 0 AND deleted_at IS NULL
          ORDER BY parent_id, position",
@@ -98,6 +100,7 @@ pub fn list_pages(conn: &Connection, workspace_id: i64) -> Result<Vec<PageSummar
                 title: row.get(2)?,
                 icon: row.get(3)?,
                 position: row.get(4)?,
+                favorite: row.get(5)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -147,6 +150,12 @@ pub fn create_page(
         "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, '')",
         params![id, title],
     )?;
+    // Creating a page counts as writing that day.
+    tx.execute(
+        "INSERT INTO page_activity (page_id, day) VALUES (?1, date('now', 'localtime'))
+         ON CONFLICT (page_id, day) DO UPDATE SET edits = edits + 1",
+        [id],
+    )?;
     let page = get_page(&tx, id)?;
     tx.commit()?;
     Ok(page)
@@ -181,6 +190,12 @@ pub fn save_page(
     tx.execute(
         "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, ?3)",
         params![id, title, plain_text],
+    )?;
+    // For the start screen's activity map and "On this day".
+    tx.execute(
+        "INSERT INTO page_activity (page_id, day) VALUES (?1, date('now', 'localtime'))
+         ON CONFLICT (page_id, day) DO UPDATE SET edits = edits + 1",
+        [id],
     )?;
     tx.commit()?;
     Ok(())
@@ -239,6 +254,18 @@ pub fn set_page_full_width(conn: &Connection, id: i64, full_width: bool) -> Resu
     let updated = conn.execute(
         "UPDATE pages SET full_width = ?2 WHERE id = ?1",
         params![id, full_width],
+    )?;
+    if updated == 0 {
+        return Err(Error::PageNotFound);
+    }
+    Ok(())
+}
+
+/// Marks a page as favorite, or not.
+pub fn set_page_favorite(conn: &Connection, id: i64, favorite: bool) -> Result<()> {
+    let updated = conn.execute(
+        "UPDATE pages SET favorite = ?2 WHERE id = ?1",
+        params![id, favorite],
     )?;
     if updated == 0 {
         return Err(Error::PageNotFound);
@@ -649,6 +676,21 @@ pub(crate) mod tests {
         assert!(!get_page(&conn, page.id).unwrap().full_width);
         assert!(matches!(
             set_page_full_width(&conn, 99, true),
+            Err(Error::PageNotFound)
+        ));
+    }
+
+    #[test]
+    fn set_page_favorite_is_listed() {
+        let mut conn = open_in_memory().unwrap();
+        let page = create_page(&mut conn, 1, None, "P").unwrap();
+        assert!(!list_pages(&conn, 1).unwrap()[0].favorite);
+        set_page_favorite(&conn, page.id, true).unwrap();
+        assert!(list_pages(&conn, 1).unwrap()[0].favorite);
+        set_page_favorite(&conn, page.id, false).unwrap();
+        assert!(!list_pages(&conn, 1).unwrap()[0].favorite);
+        assert!(matches!(
+            set_page_favorite(&conn, 99, true),
             Err(Error::PageNotFound)
         ));
     }

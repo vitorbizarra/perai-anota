@@ -12,6 +12,7 @@ import {
 } from "../api/events";
 import { WORKSPACE_COLORS } from "../api/workspaces";
 import { useDateFormats } from "../dateFormats";
+import { useWeekStart } from "./weekStartPreference";
 import { format, getLanguage, t, type MessageKey } from "../i18n";
 import {
   CalendarIcon,
@@ -58,6 +59,8 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const TOGGLE_KEY_LABEL = IS_MAC ? "⌘" : "Ctrl";
 
 interface CalendarViewProps {
+  /** The day chosen when the calendar opens, YYYY-MM-DD; today by default. */
+  initialDay?: string;
   workspaceId: number;
   workspaceName: string;
   /** Changes when another process (e.g. an assistant over MCP) edits the data. */
@@ -113,20 +116,21 @@ function selectionTitle(days: readonly string[]): string {
 }
 
 /** The calendar page: a month of events, and the agenda of the chosen days. */
-export function CalendarView({ workspaceId, workspaceName, revision, onError, onNotice }: CalendarViewProps) {
-  const [selection, setSelection] = useState<DaySelection>(() => singleDay(todayIso()));
+export function CalendarView({ initialDay, workspaceId, workspaceName, revision, onError, onNotice }: CalendarViewProps) {
+  const [selection, setSelection] = useState<DaySelection>(() => singleDay(initialDay ?? todayIso()));
   const [month, setMonth] = useState(() => {
-    const today = new Date();
-    return { year: today.getFullYear(), month: today.getMonth() };
+    const day = parseIsoDate(initialDay ?? todayIso());
+    return { year: day.getFullYear(), month: day.getMonth() };
   });
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   /** Events from today on, for "Upcoming events". */
   const [upcoming, setUpcoming] = useState<CalendarEvent[]>([]);
   const [editing, setEditing] = useState<Editing | null>(null);
-  // Re-render times when the hour format changes.
+  // Re-render times when the hour format changes, and weeks when their first day does.
   useDateFormats();
+  const weekStart = useWeekStart();
 
-  const days = useMemo(() => monthGrid(month.year, month.month), [month]);
+  const days = useMemo(() => monthGrid(month.year, month.month), [month, weekStart]);
   const chosen = useMemo(() => sortedDays(selection), [selection]);
   // Load the days on screen and every chosen day, which may be in other months.
   const gridFirst = toIsoDate(days[0]);

@@ -7,6 +7,8 @@ export interface PageSummary {
   title: string;
   icon: string | null;
   position: number;
+  /** Listed in the start screen's favorites. */
+  favorite: boolean;
 }
 
 /** Mirrors `db::pages::Page` in Rust. `content` is the BlockNote document as JSON. */
@@ -70,6 +72,10 @@ export function renamePage(id: number, title: string): Promise<void> {
 /** Sets the page icon (an emoji), or removes it with null. */
 export function setPageIcon(id: number, icon: string | null): Promise<void> {
   return invoke("set_page_icon", { id, icon });
+}
+
+export function setPageFavorite(id: number, favorite: boolean): Promise<void> {
+  return invoke("set_page_favorite", { id, favorite });
 }
 
 export function setPageFullWidth(id: number, fullWidth: boolean): Promise<void> {

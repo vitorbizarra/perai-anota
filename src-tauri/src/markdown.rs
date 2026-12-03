@@ -748,7 +748,7 @@ pub fn blocks_to_markdown(blocks: &[Value]) -> String {
 
 // --- Plain text ----------------------------------------------------------------
 
-fn inline_plain_text(content: &Value) -> String {
+pub(crate) fn inline_plain_text(content: &Value) -> String {
     match content {
         Value::String(text) => text.clone(),
         Value::Array(items) => items
