@@ -17,6 +17,7 @@ import { WidgetGallery } from "./WidgetGallery";
 import { WIDGET_INFO } from "./widgetCatalog";
 import type { HomeContext } from "./widgetTypes";
 import { WIDGET_COMPONENTS } from "./widgets";
+import { useGridFlip } from "./useGridFlip";
 
 /** Height of a grid row and the space between cells, in pixels; App.css uses the same. */
 const ROW_HEIGHT = 132;
@@ -25,6 +26,8 @@ const GAP = 12;
 const NARROW_WIDTH = 600;
 /** How far the pointer moves before a press on a widget becomes a drag. */
 const DRAG_THRESHOLD = 4;
+/** How long widgets glide after swapping places; a little more than `useGridFlip`'s animation. */
+const SWAP_SETTLE_MS = 260;
 
 interface HomeScreenProps extends HomeContext {
   onNotice: (notice: Notice) => void;
@@ -47,6 +50,8 @@ interface Drag {
   active: boolean;
   /** The widget it last swapped places with, so it does not swap back and forth. */
   lastTarget: string | null;
+  /** When it last swapped places, from `performance.now()`. */
+  swappedAt: number;
 }
 
 interface Resize {
@@ -58,6 +63,16 @@ interface Resize {
   h: number;
   /** Width of a column plus the gap, at the time of the press. */
   columnStep: number;
+  /** The widget's size on screen at the time of the press, in pixels. */
+  width: number;
+  height: number;
+}
+
+/** The outline that follows the pointer while resizing, in pixels. */
+interface ResizePreview {
+  id: string;
+  width: number;
+  height: number;
 }
 
 /** Moves a widget to where another one is. */
@@ -100,10 +115,12 @@ export function HomeScreen(props: HomeScreenProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const resizeRef = useRef<Resize | null>(null);
-  const [resizingId, setResizingId] = useState<string | null>(null);
+  const [resizePreview, setResizePreview] = useState<ResizePreview | null>(null);
+  const resizingId = resizePreview?.id ?? null;
   /** A widget just added, to bring into view once it is on the grid. */
   const addedId = useRef<string | null>(null);
   const confirm = useConfirm();
+  useGridFlip(grid, layout);
 
   // Each workspace opens with its own layout, not being arranged.
   useEffect(() => {
@@ -203,6 +220,7 @@ export function HomeScreen(props: HomeScreenProps) {
       y: event.clientY,
       active: false,
       lastTarget: null,
+      swappedAt: 0,
     };
     dragRef.current = next;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -215,15 +233,20 @@ export function HomeScreen(props: HomeScreenProps) {
     if (!current.active && moved < DRAG_THRESHOLD) return;
     const next: Drag = { ...current, x: event.clientX, y: event.clientY, active: true };
     // The widget under the pointer, other than the one dragged, takes its place.
-    const over = document
-      .elementsFromPoint(event.clientX, event.clientY)
-      .map((element) => element.closest<HTMLElement>("[data-widget-id]"))
-      .find((element) => element && element.dataset.widgetId !== current.id);
-    const targetId = over?.dataset.widgetId ?? null;
-    if (targetId && targetId !== current.lastTarget) {
-      update((layout) => moveWidget(layout, current.id, targetId));
+    // Right after a swap the widgets are still gliding: one passing under the
+    // pointer would swap back, so wait until they settle.
+    if (performance.now() - current.swappedAt >= SWAP_SETTLE_MS) {
+      const over = document
+        .elementsFromPoint(event.clientX, event.clientY)
+        .map((element) => element.closest<HTMLElement>("[data-widget-id]"))
+        .find((element) => element && element.dataset.widgetId !== current.id);
+      const targetId = over?.dataset.widgetId ?? null;
+      if (targetId && targetId !== current.lastTarget) {
+        update((layout) => moveWidget(layout, current.id, targetId));
+        next.swappedAt = performance.now();
+      }
+      next.lastTarget = targetId;
     }
-    next.lastTarget = targetId;
     dragRef.current = next;
     setDrag(next);
   };
@@ -240,6 +263,7 @@ export function HomeScreen(props: HomeScreenProps) {
     if (event.button !== 0 || !grid) return;
     event.stopPropagation();
     const width = grid.getBoundingClientRect().width;
+    const card = event.currentTarget.closest<HTMLElement>("[data-widget-id]")!.getBoundingClientRect();
     resizeRef.current = {
       id: widget.id,
       pointerId: event.pointerId,
@@ -248,23 +272,32 @@ export function HomeScreen(props: HomeScreenProps) {
       w: Math.min(widget.w, columns),
       h: widget.h,
       columnStep: (width - GAP * (columns - 1)) / columns + GAP,
+      width: card.width,
+      height: card.height,
     };
-    setResizingId(widget.id);
+    setResizePreview({ id: widget.id, width: card.width, height: card.height });
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const handleResizeMove = (event: PointerEvent<HTMLElement>) => {
     const current = resizeRef.current;
     if (!current || current.pointerId !== event.pointerId) return;
-    const w = current.w + Math.round((event.clientX - current.startX) / current.columnStep);
-    const h = current.h + Math.round((event.clientY - current.startY) / (ROW_HEIGHT + GAP));
+    const dx = event.clientX - current.startX;
+    const dy = event.clientY - current.startY;
+    const w = current.w + Math.round(dx / current.columnStep);
+    const h = current.h + Math.round(dy / (ROW_HEIGHT + GAP));
     update((layout) => resizeWidget(layout, current.id, Math.min(w, columns), h));
+    setResizePreview({
+      id: current.id,
+      width: Math.max(current.columnStep - GAP, current.width + dx),
+      height: Math.max(ROW_HEIGHT, current.height + dy),
+    });
   };
 
   const endResize = (event: PointerEvent<HTMLElement>) => {
     if (resizeRef.current?.pointerId !== event.pointerId) return;
     resizeRef.current = null;
-    setResizingId(null);
+    setResizePreview(null);
   };
 
   /** Arrows move a widget among the others; with Shift they resize it; Delete removes it. */
@@ -388,10 +421,17 @@ export function HomeScreen(props: HomeScreenProps) {
                       >
                         <ResizeIcon />
                       </span>
-                      {resizingId === widget.id && (
-                        <span className="widget-size" aria-live="polite">
-                          {w} × {widget.h}
-                        </span>
+                      {resizePreview?.id === widget.id && (
+                        <>
+                          <span
+                            className="widget-resize-preview"
+                            style={{ width: resizePreview.width, height: resizePreview.height }}
+                          >
+                            <span className="widget-size" aria-live="polite">
+                              {w} × {widget.h}
+                            </span>
+                          </span>
+                        </>
                       )}
                     </>
                   )}

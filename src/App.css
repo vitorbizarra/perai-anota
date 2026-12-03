@@ -1649,8 +1649,20 @@ body.is-selecting-blocks {
 }
 
 .widget.resizing {
+  z-index: 2;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Follows the pointer while the widget snaps, with an animation, to whole cells. */
+.widget-resize-preview {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  pointer-events: none;
 }
 
 .widget-ghost {
@@ -1718,8 +1730,8 @@ body.is-selecting-blocks {
 
 .widget-size {
   position: absolute;
-  right: 26px;
-  bottom: 8px;
+  right: 22px;
+  bottom: 10px;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--text);
@@ -1843,7 +1855,9 @@ body.is-selecting-blocks {
   overflow-y: auto;
 }
 
+/* Agenda: one column, the time at the right edge however wide the widget is. */
 .widget-scroll .widget-list {
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
 }
 
