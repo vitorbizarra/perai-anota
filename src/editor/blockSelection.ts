@@ -5,7 +5,8 @@ import type { Block, BlockNoteEditor } from "@blocknote/core";
  * Notion-style block selection on top of BlockNote:
  *
  * - drag from an empty spot (the margins, or between blocks) to draw a box that
- *   selects the blocks it touches;
+ *   selects the blocks it touches, also inside lists and columns: boxing two
+ *   items of a sublist selects just them;
  * - Esc selects the block holding the cursor, and Shift+click selects every
  *   block from there to the clicked one;
  * - Shift+↑/↓ grows or shrinks the selection, ↑/↓ move it, Enter goes back to
@@ -87,8 +88,20 @@ function siblingRange(editor: AnyEditor, a: string, b: string): Selected | null 
   return { ids, anchor, head };
 }
 
+/**
+ * A block's element, children included. Columns are not `.bn-block-outer`:
+ * BlockNote draws a set of columns and each column as plain layout boxes.
+ */
 function blockElement(root: HTMLElement, id: string): HTMLElement | null {
-  return root.querySelector<HTMLElement>(`.bn-block-outer[data-id="${CSS.escape(id)}"]`);
+  const key = CSS.escape(id);
+  return root.querySelector<HTMLElement>(
+    `.bn-block-outer[data-id="${key}"], .bn-block-column-list[data-id="${key}"], .bn-block-column[data-id="${key}"]`,
+  );
+}
+
+/** The block's own content, without its children; none for columns. */
+function ownContentElement(element: HTMLElement): HTMLElement | null {
+  return element.querySelector<HTMLElement>(":scope > .bn-block > .bn-block-content");
 }
 
 /** Rectangle of an element in the scroll container's content coordinates. */
@@ -191,17 +204,37 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
     let lastPointer = { x: 0, y: 0 };
     let autoscroll = 0;
 
-    const topLevelInBox = (left: number, top: number, right: number, bottom: number) =>
-      editor.document
-        .map((block) => block.id)
-        .filter((id) => {
-          const element = blockElement(root, id);
-          if (!element) return false;
-          const rect = contentRect(container, element);
-          return (
-            rect.top < bottom && rect.top + rect.height > top && rect.left < right && rect.left + rect.width > left
-          );
+    /**
+     * The blocks the box touches, at the deepest level where they are still
+     * siblings: boxing two items of a sublist selects just them, not the list
+     * item above, and boxing blocks in one column selects just those. A block
+     * whose own content the box touches is taken whole, with its children.
+     */
+    const blocksInBox = (left: number, top: number, right: number, bottom: number) => {
+      const touches = (element: Element) => {
+        const rect = contentRect(container, element);
+        return rect.top < bottom && rect.top + rect.height > top && rect.left < right && rect.left + rect.width > left;
+      };
+      const within = (blocks: AnyBlock[]): string[] => {
+        const touched = blocks.filter((block) => {
+          const element = blockElement(root, block.id);
+          return element !== null && touches(element);
         });
+        if (touched.length !== 1) return touched.map((block) => block.id);
+        const [block] = touched;
+        if (block.children.length === 0) return [block.id];
+        const own = ownContentElement(blockElement(root, block.id)!);
+        if (own && touches(own)) return [block.id];
+        const inner = within(block.children);
+        // A column alone is no block to work with: take the whole set of
+        // columns when the box reaches across them, or misses their blocks.
+        if (inner.length === 0 || block.type === "columnList" && inner.some((id) => editor.getBlock(id)?.type === "column")) {
+          return [block.id];
+        }
+        return inner;
+      };
+      return within(editor.document);
+    };
 
     const updateBox = () => {
       if (!press || !box) return;
@@ -218,7 +251,7 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
         width: `${right - left}px`,
         height: `${bottom - top}px`,
       });
-      const ids = topLevelInBox(left, top, right, bottom);
+      const ids = blocksInBox(left, top, right, bottom);
       if (ids.length === 0) {
         clear();
       } else {
