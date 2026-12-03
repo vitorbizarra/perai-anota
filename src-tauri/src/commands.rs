@@ -11,7 +11,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::db::backup;
-use crate::db::events::{self, Event, EventFields};
+use crate::db::events::{self, Event, EventFields, Scope, Target};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
@@ -108,13 +108,31 @@ pub async fn update_event(
     db: State<'_, Db>,
     id: i64,
     fields: EventFields,
+    occurrence: Option<String>,
+    scope: Option<Scope>,
 ) -> Result<Event, String> {
-    events::update_event(&*db.lock()?, id, &fields).map_err(to_message)
+    let target = target(occurrence.as_deref(), scope);
+    events::update_event(&mut *db.lock()?, id, &fields, target).map_err(to_message)
 }
 
 #[tauri::command]
-pub async fn delete_event(db: State<'_, Db>, id: i64) -> Result<(), String> {
-    events::delete_event(&*db.lock()?, id).map_err(to_message)
+pub async fn delete_event(
+    db: State<'_, Db>,
+    id: i64,
+    occurrence: Option<String>,
+    scope: Option<Scope>,
+) -> Result<(), String> {
+    let target = target(occurrence.as_deref(), scope);
+    events::delete_event(&mut *db.lock()?, id, target).map_err(to_message)
+}
+
+/// Which occurrences of a repeating event a change is for; the whole series
+/// without an occurrence.
+fn target(occurrence: Option<&str>, scope: Option<Scope>) -> Option<Target<'_>> {
+    occurrence.map(|date| Target {
+        date,
+        scope: scope.unwrap_or(Scope::All),
+    })
 }
 
 #[tauri::command]

@@ -14,6 +14,7 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["invalid cover", "errorInvalidCover"],
   ["invalid color", "errorInvalidColor"],
   ["invalid theme", "errorInvalidTheme"],
+  ["invalid recurrence", "errorInvalidRecurrence"],
   ["event not found", "errorEventNotFound"],
   ["invalid event date", "errorInvalidEventDate"],
   ["unsupported database version", "errorUnsupportedVersion"],

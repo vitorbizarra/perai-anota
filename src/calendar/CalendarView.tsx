@@ -4,9 +4,11 @@ import {
   createEvent,
   deleteEvent,
   listEvents,
+  occurrenceKey,
   updateEvent,
   type CalendarEvent,
   type EventFields,
+  type Scope,
 } from "../api/events";
 import { WORKSPACE_COLORS } from "../api/workspaces";
 import { useDateFormats } from "../dateFormats";
@@ -22,6 +24,7 @@ import {
 } from "../sidebar/icons";
 import type { Notice } from "../ui/Toast";
 import { useHolidayRegions } from "./holidayPreferences";
+import { recurrenceSummary } from "./RecurrenceField";
 import { holidaysBetween, type Holiday } from "./holidays";
 import {
   addDays,
@@ -181,10 +184,10 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
    * listed once, under the first chosen day it takes place on.
    */
   const agenda = useMemo(() => {
-    const listed = new Set<number>();
+    const listed = new Set<string>();
     return chosen.flatMap((day) => {
-      const fresh = (eventsByDay.get(day) ?? []).filter((event) => !listed.has(event.id));
-      for (const event of fresh) listed.add(event.id);
+      const fresh = (eventsByDay.get(day) ?? []).filter((event) => !listed.has(occurrenceKey(event)));
+      for (const event of fresh) listed.add(occurrenceKey(event));
       const dayHolidays = holidays.get(day) ?? [];
       return fresh.length > 0 || dayHolidays.length > 0 ? [{ day, events: fresh, holidays: dayHolidays }] : [];
     });
@@ -255,11 +258,12 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
     });
   };
 
-  const handleSubmit = async (fields: EventFields) => {
+  const handleSubmit = async (fields: EventFields, scope?: Scope) => {
     if (!editing) return;
     try {
       if (editing.kind === "edit") {
-        await updateEvent(editing.event.id, fields);
+        const target = scope ? { occurrence: editing.event.startDate, scope } : undefined;
+        await updateEvent(editing.event.id, fields, target);
         if (!selection.days.has(fields.startDate)) selectOnly(fields.startDate);
       } else if (editing.dates.length > 1 && !isContiguous(editing.dates)) {
         await createOnEachDay(editing.dates, fields);
@@ -276,12 +280,16 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
     }
   };
 
-  /** Deletes at once and offers to undo, which creates the event again. */
-  const handleDelete = async (event: CalendarEvent) => {
+  /**
+   * Deletes at once and offers to undo, which creates the event again. Some
+   * occurrences of a repeating event (the user just said which) have no undo.
+   */
+  const handleDelete = async (event: CalendarEvent, scope?: Scope) => {
     try {
-      await deleteEvent(event.id);
+      await deleteEvent(event.id, scope ? { occurrence: event.startDate, scope } : undefined);
       setEditing(null);
       reload();
+      if (event.recurrence) return;
       onNotice({
         kind: "info",
         text: format("eventDeleted", { title: event.title || t("untitledEvent") }),
@@ -379,8 +387,13 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
               const isSelected = selection.days.has(iso);
               const dayEvents = eventsByDay.get(iso) ?? [];
               const dayHolidays = holidays.get(iso) ?? [];
-              // A holiday's line takes the place of one event.
-              const maxChips = dayHolidays.length > 0 ? MAX_CHIPS - 1 : MAX_CHIPS;
+              // A holiday's line takes the place of one event, on every day of
+              // its week, so bars over several days stay in line.
+              const weekFirst = index - (index % 7);
+              const weekHasHoliday = days
+                .slice(weekFirst, weekFirst + 7)
+                .some((other) => holidays.has(toIsoDate(other)));
+              const maxChips = weekHasHoliday ? MAX_CHIPS - 1 : MAX_CHIPS;
               const hidden = dayEvents.length - maxChips;
               const className = [
                 "calendar-day",
@@ -432,6 +445,11 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
                       <PlusIcon />
                     </button>
                   </div>
+                  {weekHasHoliday && dayHolidays.length === 0 && (
+                    <span className="calendar-holiday" aria-hidden="true">
+                      {" "}
+                    </span>
+                  )}
                   {dayHolidays.length > 0 && (
                     <span
                       className={`calendar-holiday${dayHolidays.every((h) => h.optional) ? " optional" : ""}`}
@@ -459,7 +477,7 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
                       .join(" ");
                     return (
                       <button
-                        key={event.id}
+                        key={occurrenceKey(event)}
                         type="button"
                         className={chipClass}
                         style={eventStyle(event)}
@@ -551,7 +569,7 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
                   ))}
                   {dayEvents.map((event) => (
                     <button
-                      key={event.id}
+                      key={occurrenceKey(event)}
                       type="button"
                       className="calendar-agenda-item"
                       style={eventStyle(event)}
@@ -576,6 +594,9 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
                         <span className="calendar-agenda-title">{event.title || t("untitledEvent")}</span>
                         {isMultiDay(event) && (
                           <span className="settings-description">{formatEventWhen(event)}</span>
+                        )}
+                        {event.recurrence && (
+                          <span className="settings-description">{recurrenceSummary(event.recurrence)}</span>
                         )}
                         {event.notes && <span className="calendar-agenda-notes">{event.notes}</span>}
                       </span>
@@ -616,7 +637,7 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
                   const shownDay = event.startDate < today ? today : event.startDate;
                   return (
                     <button
-                      key={event.id}
+                      key={occurrenceKey(event)}
                       type="button"
                       className="calendar-upcoming-item"
                       style={eventStyle(event)}
@@ -652,11 +673,11 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
 
       {editing && (
         <EventDialog
-          key={editing.kind === "edit" ? editing.event.id : `new:${editing.dates.join(",")}`}
+          key={editing.kind === "edit" ? occurrenceKey(editing.event) : `new:${editing.dates.join(",")}`}
           event={editing.kind === "edit" ? editing.event : null}
           dates={editing.kind === "edit" ? [editing.event.startDate] : editing.dates}
-          onSubmit={(fields) => void handleSubmit(fields)}
-          onDelete={editing.kind === "edit" ? () => void handleDelete(editing.event) : undefined}
+          onSubmit={(fields, scope) => void handleSubmit(fields, scope)}
+          onDelete={editing.kind === "edit" ? (scope) => void handleDelete(editing.event, scope) : undefined}
           onCancel={() => setEditing(null)}
         />
       )}

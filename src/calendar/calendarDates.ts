@@ -40,7 +40,7 @@ export function isMultiDay(event: Pick<CalendarEvent, "startDate" | "endDate">):
 }
 
 /** First day of the week in the UI language: 0 is Sunday, 1 is Monday. */
-function weekStartsOn(): number {
+export function weekStartsOn(): number {
   try {
     const tag = new Intl.Locale(locale()) as Intl.Locale & {
       getWeekInfo?: () => { firstDay: number };
