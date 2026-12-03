@@ -3,16 +3,22 @@ import { codeBlockOptions, syntaxHighlighter } from "@blocknote/code-block";
 import { withMultiColumn } from "@blocknote/xl-multi-column";
 
 import { createCodeCopyButton } from "./codeBlockCopy";
+import { createLanguagePicker, type Language } from "./codeBlockLanguage";
 import { pageLinkSpec } from "./pageLinks";
 
 const baseCodeBlock = createCodeBlockSpec({ ...codeBlockOptions, defaultLanguage: "text" });
 const baseRender = baseCodeBlock.implementation.render!;
 
+const languages: Language[] = Object.entries(codeBlockOptions.supportedLanguages).map(
+  ([id, language]) => ({ id, ...language }),
+);
+
 /**
- * BlockNote's code block with a copy button. Its `render` draws the language
- * picker in a non-editable box before the code; the button goes in that box,
- * which ProseMirror leaves alone. Only in the editor: not in the HTML made for
- * copying or exporting blocks.
+ * BlockNote's code block with the app's own language picker and a copy
+ * button. Its `render` draws a native <select> in a non-editable box before
+ * the code; both controls go in that box, and the <select> is hidden (see
+ * App.css). Only in the editor: not in the HTML made for copying or exporting
+ * blocks.
  */
 const codeBlock: typeof baseCodeBlock = {
   ...baseCodeBlock,
@@ -28,25 +34,34 @@ const codeBlock: typeof baseCodeBlock = {
       );
       if (!box) return rendered;
 
+      const picker = createLanguagePicker({
+        languages,
+        current: block.props.language,
+        editable: editor.isEditable,
+        // Redraws the block, with this picker showing the new language.
+        onPick: (language) => editor.updateBlock(block.id, { props: { language } }),
+        onDone: () => editor.focus(),
+      });
       const copy = createCodeCopyButton(() => {
         const content = editor.getBlock(block.id)?.content;
         return Array.isArray(content) ? content.map((part) => part.text).join("") : "";
       });
-      box.appendChild(copy.dom);
+      box.append(picker.dom, copy.dom);
       // `stopEvent` is a ProseMirror node view hook that BlockNote's types leave
       // out but passes through.
       const view: typeof rendered & { stopEvent: (event: Event) => boolean } = {
         ...rendered,
-        // The button redraws itself (icon, "Copied"). ProseMirror would take any
-        // change outside the code as the block's own and redraw the whole block,
-        // which also hid the button and language picker while hovered.
+        // The controls redraw themselves (an open menu, "Copied"). ProseMirror
+        // would take any change outside the code as the block's own and redraw
+        // the whole block, which hid the controls while hovered.
         ignoreMutation: (mutation) =>
-          copy.dom.contains(mutation.target) || (rendered.ignoreMutation?.(mutation) ?? false),
-        // The picker and the button handle their own events. ProseMirror would
-        // otherwise take a click on them as a click in the text: it focuses the
-        // editor and cancels the mousedown, so the picker's list never opened.
+          box.contains(mutation.target) || (rendered.ignoreMutation?.(mutation) ?? false),
+        // The controls handle their own events. ProseMirror would otherwise take
+        // a click on them as a click in the text: it focuses the editor and
+        // cancels the mousedown.
         stopEvent: (event) => event.target instanceof Node && box.contains(event.target),
         destroy: () => {
+          picker.destroy();
           copy.destroy();
           rendered.destroy?.();
         },

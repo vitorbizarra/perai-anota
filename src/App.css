@@ -928,40 +928,20 @@ body.is-selecting-blocks {
   color: var(--text);
 }
 
-/* The language picker, in the top left corner. BlockNote draws it as bare,
-   faint text that hardly reads as something to click; here it looks like the
-   copy button opposite, with an arrow for the list it opens. The arrow is a
-   mid gray, readable on the dark and the light surface. */
+/* BlockNote's native language <select> is replaced by the app's own picker
+   (editor/codeBlockLanguage.ts): the system draws a <select>'s list, which
+   does not match the app. */
 .bn-block-content[data-content-type="codeBlock"] > div > select {
-  top: 6px;
-  left: 14px;
-  height: 24px;
-  padding: 0 22px 0 8px;
-  border-radius: var(--radius);
-  background: transparent
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 16 16' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E")
-    no-repeat right 7px center;
-  font: inherit;
-  font-size: 12px;
-  line-height: 1;
+  display: none;
 }
 
-.bn-block-content[data-content-type="codeBlock"]:hover > div > select,
-.bn-block-content[data-content-type="codeBlock"] > div > select:focus {
-  opacity: 0.6;
-}
-
-.bn-block-content[data-content-type="codeBlock"] > div > select:hover {
-  opacity: 1;
-  background-color: color-mix(in srgb, currentColor 12%, transparent);
-}
-
-/* Copy button in the code block's top right corner, opposite the language
-   picker, and like it shown only while the pointer is over the block. */
+/* The code block's controls: the language picker in the top left corner and
+   the copy button in the top right one, shown while the pointer is over the
+   block, like BlockNote's own picker was. */
+.code-language-button,
 .code-copy-button {
   position: absolute;
   top: 6px;
-  right: 8px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -979,16 +959,77 @@ body.is-selecting-blocks {
   transition: opacity 0.3s 1s;
 }
 
-.bn-block-content[data-content-type="codeBlock"]:hover .code-copy-button,
-.code-copy-button:focus-visible,
+.code-language-button {
+  left: 14px;
+  padding-left: 8px;
+}
+
+.code-copy-button {
+  right: 8px;
+}
+
+.code-language-button:disabled {
+  cursor: default;
+}
+
+.bn-block-content[data-content-type="codeBlock"]:hover :is(.code-language-button, .code-copy-button),
+:is(.code-language-button, .code-copy-button):focus-visible,
+.code-language-button.open,
 .code-copy-button.copied {
   opacity: 0.6;
   transition-delay: 0.1s;
 }
 
-.bn-block-content[data-content-type="codeBlock"] .code-copy-button:hover {
+.bn-block-content[data-content-type="codeBlock"] :is(.code-language-button:not(:disabled), .code-copy-button):hover,
+.code-language-button.open {
   opacity: 1;
   background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* The language menu: the app's menu, with a search field above a list that
+   scrolls on its own. */
+.code-language-menu {
+  display: flex;
+  flex-direction: column;
+  max-height: min(360px, calc(100vh - 16px));
+}
+
+.code-language-search {
+  flex: none;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.code-language-search:focus {
+  border-color: var(--accent);
+}
+
+.code-language-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.code-language-list button {
+  font-size: 13px;
+}
+
+.menu .code-language-list button.active {
+  background: var(--bg-hover);
+}
+
+.code-language-empty {
+  padding: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 /* --- Page cover --------------------------------------------------------- */
@@ -4382,6 +4423,7 @@ kbd {
   }
 
   .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] > div > select,
+  .code-language-button,
   .code-copy-button {
     display: none;
   }

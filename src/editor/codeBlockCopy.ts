@@ -1,18 +1,7 @@
 import { t } from "../i18n";
+import { CHECK_ICON, COPY_ICON } from "./codeBlockIcons";
 
 const COPIED_FEEDBACK_MS = 2000;
-
-// The same drawings as CopyIcon and CheckIcon (sidebar/icons.tsx), as markup:
-// the code block is drawn outside React.
-const icon = (paths: string, strokeWidth = 1.6) =>
-  `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" ` +
-  `stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` +
-  `${paths}</svg>`;
-const COPY_ICON = icon(
-  '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/>' +
-    '<path d="M10.5 5.5V3.8a1.3 1.3 0 0 0-1.3-1.3H3.8a1.3 1.3 0 0 0-1.3 1.3v5.4a1.3 1.3 0 0 0 1.3 1.3h1.7"/>',
-);
-const CHECK_ICON = icon('<path d="M3.5 8.3l3 3 6-6.6"/>', 2);
 
 /**
  * A button that copies a code block's text, shown in its top right corner on
