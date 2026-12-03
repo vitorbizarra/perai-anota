@@ -21,3 +21,11 @@ export function printPage(): Promise<void> {
 export function dataVersion(): Promise<number> {
   return invoke("data_version");
 }
+
+/**
+ * Tells the app the page is handling a close request. Without it, the window
+ * closes anyway after a few seconds, so a crashed page can't keep it open.
+ */
+export function acknowledgeClose(): Promise<void> {
+  return invoke("acknowledge_close");
+}

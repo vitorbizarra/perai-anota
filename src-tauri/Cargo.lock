@@ -2397,7 +2397,7 @@ dependencies = [
 
 [[package]]
 name = "perai-anota"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "pulldown-cmark",
  "rusqlite",
@@ -2407,6 +2407,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-updater",
+ "webview2-com",
 ]
 
 [[package]]
