@@ -1913,28 +1913,29 @@ body.is-selecting-blocks {
   white-space: nowrap;
 }
 
-/* Greeting and clock */
+/* Greeting */
 .widget-greeting {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  flex-direction: column;
+  justify-content: center;
   height: 100%;
 }
 
-.widget-greeting-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.widget-greeting-text .settings-description {
+.widget-greeting .settings-description {
   margin: 2px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .home-greeting {
   margin: 0;
+  overflow: hidden;
   font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .home-actions {
@@ -1949,51 +1950,129 @@ body.is-selecting-blocks {
   line-height: 1.4;
 }
 
-.widget-clock {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  text-align: right;
-}
-
-.widget-clock-time {
-  font-size: 34px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
-.widget-clock .settings-description {
-  margin: 0;
-}
-
-@container (max-width: 520px) {
-  .widget-clock {
-    display: none;
-  }
-}
-
-@container (max-height: 120px) {
+@container (max-width: 300px) {
   .home-actions .button kbd {
     display: none;
   }
 }
 
-/* A taller greeting puts the clock under the text. */
-@container (min-height: 220px) {
-  .widget-greeting {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-between;
-  }
+/* Clock: the digits grow with the widget (container query units). */
+.clock-widget {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  height: 100%;
+  min-width: 0;
+}
 
-  .widget-clock {
-    display: flex;
-    align-items: flex-start;
-    order: -1;
+.clock-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.clock-time {
+  font-size: clamp(26px, min(46cqh, 21cqw), 110px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-date {
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* With a face: the face above the text, or beside it when the widget is wide. */
+.clock-widget.with-face {
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.clock-widget.with-face .clock-text {
+  align-items: center;
+}
+
+.clock-widget.with-face .clock-time {
+  font-size: clamp(20px, 11cqw, 34px);
+}
+
+.clock-face {
+  flex: 1;
+  min-height: 0;
+  max-width: 100%;
+  aspect-ratio: 1;
+}
+
+@container (min-aspect-ratio: 3 / 2) {
+  .clock-widget.with-face {
+    flex-direction: row;
+    justify-content: center;
+    gap: 24px;
     text-align: left;
   }
+
+  .clock-widget.with-face .clock-text {
+    align-items: flex-start;
+  }
+
+  .clock-widget.with-face .clock-face {
+    flex: none;
+    height: 100%;
+  }
+
+  .clock-widget.with-face .clock-time {
+    font-size: clamp(26px, 9cqw, 64px);
+  }
+}
+
+.clock-dial {
+  fill: var(--bg);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.clock-tick {
+  stroke: var(--text-muted);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+
+.clock-tick.major {
+  stroke: var(--text);
+  stroke-width: 2;
+  opacity: 1;
+}
+
+.clock-hand {
+  stroke: var(--text);
+  stroke-linecap: round;
+}
+
+.clock-hand.hour {
+  stroke-width: 4;
+}
+
+.clock-hand.minute {
+  stroke-width: 2.6;
+}
+
+.clock-hand.second {
+  stroke: var(--accent);
+  stroke-width: 1.2;
+}
+
+.clock-pin {
+  fill: var(--accent);
 }
 
 /* Agenda */

@@ -8,6 +8,7 @@ import { getHomeLayout, setHomeLayout } from "../api/home";
 
 export type WidgetKind =
   | "greeting"
+  | "clock"
   | "recent"
   | "favorites"
   | "agenda"
@@ -60,7 +61,8 @@ export interface Widget {
 }
 
 export interface HomeLayout {
-  version: 1;
+  /** 2 since the clock left the greeting for a widget of its own. */
+  version: 2;
   widgets: Widget[];
   /** Spans the window's width, like a page with "Full width", instead of a centered column. */
   fullWidth?: boolean;
@@ -87,7 +89,8 @@ export interface WidgetSpec {
 }
 
 export const WIDGET_SPECS: Record<WidgetKind, WidgetSpec> = {
-  greeting: { minW: 2, minH: 1, defaultW: 4, defaultH: 1, multiple: false },
+  greeting: { minW: 1, minH: 1, defaultW: 2, defaultH: 1, multiple: false },
+  clock: { minW: 1, minH: 1, defaultW: 1, defaultH: 1, multiple: false },
   recent: { minW: 1, minH: 1, defaultW: 2, defaultH: 2, multiple: false },
   favorites: { minW: 1, minH: 1, defaultW: 2, defaultH: 2, multiple: false },
   agenda: { minW: 1, minH: 2, defaultW: 2, defaultH: 2, multiple: false },
@@ -155,7 +158,8 @@ const LEGACY_HIDDEN_KEYS: Partial<Record<WidgetKind, string>> = {
  * vary, fitting four columns without holes.
  */
 const DEFAULT_WIDGETS: { kind: WidgetKind; w: number; h: number }[] = [
-  { kind: "greeting", w: 3, h: 1 },
+  { kind: "greeting", w: 2, h: 1 },
+  { kind: "clock", w: 1, h: 1 },
   { kind: "month", w: 1, h: 2 },
   { kind: "recent", w: 2, h: 2 },
   { kind: "agenda", w: 1, h: 2 },
@@ -165,7 +169,7 @@ const DEFAULT_WIDGETS: { kind: WidgetKind; w: number; h: number }[] = [
 
 export function defaultLayout(): HomeLayout {
   return {
-    version: 1,
+    version: 2,
     widgets: DEFAULT_WIDGETS.filter(({ kind }) => {
       const key = LEGACY_HIDDEN_KEYS[kind];
       return !key || localStorage.getItem(key) !== "true";
@@ -223,7 +227,15 @@ export function parseLayout(json: string | null): HomeLayout {
   }
   const fullWidth = (parsed as { fullWidth?: unknown }).fullWidth === true;
   const arranged = (parsed as { arranged?: unknown }).arranged === true;
-  return { version: 1, widgets, ...(fullWidth ? { fullWidth } : {}), ...(arranged ? { arranged } : {}) };
+  // Before version 2 the greeting showed the time: give those layouts the
+  // clock that left it, next to it, taking a column of the greeting's.
+  const greeting = widgets.findIndex((widget) => widget.kind === "greeting");
+  if ((parsed as { version?: unknown }).version !== 2 && greeting >= 0 && !widgets.some((w) => w.kind === "clock")) {
+    const { w } = widgets[greeting];
+    if (w > 1) widgets[greeting] = { ...widgets[greeting], w: w - 1 };
+    widgets.splice(greeting + 1, 0, createWidget("clock"));
+  }
+  return { version: 2, widgets, ...(fullWidth ? { fullWidth } : {}), ...(arranged ? { arranged } : {}) };
 }
 
 /** How long typing in a quick note or dragging waits before saving. */

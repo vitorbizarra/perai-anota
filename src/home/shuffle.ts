@@ -7,7 +7,8 @@ type Size = readonly [w: number, h: number];
 
 /** Sizes that suit each kind of widget, to pick from at random. */
 const SIZES: Record<WidgetKind, readonly Size[]> = {
-  greeting: [[4, 1], [3, 1], [2, 1], [2, 2]],
+  greeting: [[2, 1], [3, 1], [1, 1], [4, 1]],
+  clock: [[1, 1], [2, 1], [1, 2], [2, 2]],
   recent: [[2, 2], [1, 2], [2, 1], [1, 3], [2, 3]],
   favorites: [[1, 2], [2, 1], [2, 2], [1, 1]],
   agenda: [[1, 2], [2, 2], [1, 3]],

@@ -7,6 +7,7 @@ import {
   ChecklistIcon,
   ClockIcon,
   FlagIcon,
+  HistoryIcon,
   HourglassIcon,
   ProgressIcon,
   ShuffleIcon,
@@ -29,7 +30,8 @@ export interface WidgetInfo {
 
 export const WIDGET_INFO: Record<WidgetKind, WidgetInfo> = {
   greeting: { icon: <SunIcon />, title: "widgetGreeting", description: "widgetGreetingDescription" },
-  recent: { icon: <ClockIcon />, title: "recentPages", description: "widgetRecentDescription" },
+  clock: { icon: <ClockIcon />, title: "widgetClock", description: "widgetClockDescription" },
+  recent: { icon: <HistoryIcon />, title: "recentPages", description: "widgetRecentDescription" },
   favorites: { icon: <StarIcon />, title: "widgetFavorites", description: "widgetFavoritesDescription" },
   agenda: { icon: <AgendaIcon />, title: "widgetAgenda", description: "widgetAgendaDescription" },
   month: { icon: <CalendarIcon />, title: "widgetMonth", description: "widgetMonthDescription" },

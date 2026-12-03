@@ -643,3 +643,14 @@ export function PauseIcon() {
     </svg>
   );
 }
+
+/** A clock with an arrow going back around it, for what was opened before. */
+export function HistoryIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.6 8a5.4 5.4 0 1 0 1.6-3.8" />
+      <path d="M2.4 2.6v2.6H5" />
+      <path d="M8 5.2V8l2 1.3" />
+    </svg>
+  );
+}

@@ -4,6 +4,7 @@ import type { WidgetKind } from "../layout";
 import type { WidgetProps } from "../widgetTypes";
 import { AgendaWidget } from "./AgendaWidget";
 import { ChecklistWidget } from "./ChecklistWidget";
+import { ClockWidget } from "./ClockWidget";
 import { CountdownWidget } from "./CountdownWidget";
 import { HolidaysWidget } from "./HolidaysWidget";
 import { PomodoroWidget } from "./PomodoroWidget";
@@ -19,6 +20,7 @@ import { TemplatesWidget } from "./TemplatesWidget";
 
 export const WIDGET_COMPONENTS: Record<WidgetKind, ComponentType<WidgetProps>> = {
   greeting: GreetingWidget,
+  clock: ClockWidget,
   recent: RecentWidget,
   favorites: FavoritesWidget,
   agenda: AgendaWidget,

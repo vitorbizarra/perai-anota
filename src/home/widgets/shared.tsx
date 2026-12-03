@@ -41,13 +41,13 @@ export function PageRows(props: {
   );
 }
 
-/** The current time, updated when the minute changes. */
-export function useNow(): Date {
+/** The current time, updated when the minute changes (or every `step` milliseconds, on the dot). */
+export function useNow(step = 60_000): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = window.setTimeout(() => setNow(new Date()), 60_000 - (now.getTime() % 60_000) + 50);
+    const timer = window.setTimeout(() => setNow(new Date()), step - (now.getTime() % step) + 20);
     return () => window.clearTimeout(timer);
-  }, [now]);
+  }, [now, step]);
   return now;
 }
 
