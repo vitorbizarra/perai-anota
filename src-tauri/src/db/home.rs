@@ -108,7 +108,11 @@ pub struct ActivityDay {
 
 /// The days from `since` (YYYY-MM-DD) on that the workspace's pages were
 /// written on, oldest first. Pages in the trash count: the writing happened.
-pub fn list_activity(conn: &Connection, workspace_id: i64, since: &str) -> Result<Vec<ActivityDay>> {
+pub fn list_activity(
+    conn: &Connection,
+    workspace_id: i64,
+    since: &str,
+) -> Result<Vec<ActivityDay>> {
     let mut statement = conn.prepare(
         "SELECT a.day, SUM(a.edits), COUNT(*)
          FROM page_activity a JOIN pages p ON p.id = a.page_id
@@ -118,7 +122,11 @@ pub fn list_activity(conn: &Connection, workspace_id: i64, since: &str) -> Resul
     )?;
     let days = statement
         .query_map(params![workspace_id, since], |row| {
-            Ok(ActivityDay { day: row.get(0)?, edits: row.get(1)?, pages: row.get(2)? })
+            Ok(ActivityDay {
+                day: row.get(0)?,
+                edits: row.get(1)?,
+                pages: row.get(2)?,
+            })
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(days)
@@ -141,7 +149,11 @@ const MAX_PAST_WRITING: i64 = 30;
 /// Active pages written on a day like `today` (YYYY-MM-DD): a week before, the
 /// same day of an earlier month, or the same date of an earlier year. Most
 /// recent first.
-pub fn list_on_this_day(conn: &Connection, workspace_id: i64, today: &str) -> Result<Vec<PastWriting>> {
+pub fn list_on_this_day(
+    conn: &Connection,
+    workspace_id: i64,
+    today: &str,
+) -> Result<Vec<PastWriting>> {
     let mut statement = conn.prepare(
         "SELECT p.id, a.day, date(p.created_at / 1000, 'unixepoch', 'localtime') = a.day
          FROM page_activity a JOIN pages p ON p.id = a.page_id
@@ -153,7 +165,11 @@ pub fn list_on_this_day(conn: &Connection, workspace_id: i64, today: &str) -> Re
     )?;
     let found = statement
         .query_map(params![workspace_id, today, MAX_PAST_WRITING], |row| {
-            Ok(PastWriting { page_id: row.get(0)?, day: row.get(1)?, created: row.get(2)? })
+            Ok(PastWriting {
+                page_id: row.get(0)?,
+                day: row.get(1)?,
+                created: row.get(2)?,
+            })
         })?
         .collect::<rusqlite::Result<_>>()?;
     Ok(found)
@@ -274,7 +290,9 @@ mod tests {
         assert_eq!(days.len(), 1);
         assert_eq!(days[0].edits, 4);
         assert_eq!(days[0].pages, 2);
-        let today: String = conn.query_row("SELECT date('now', 'localtime')", [], |r| r.get(0)).unwrap();
+        let today: String = conn
+            .query_row("SELECT date('now', 'localtime')", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(days[0].day, today);
         assert!(list_activity(&conn, 1, "2999-01-01").unwrap().is_empty());
     }
