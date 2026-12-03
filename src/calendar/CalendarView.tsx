@@ -387,8 +387,13 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
               const isSelected = selection.days.has(iso);
               const dayEvents = eventsByDay.get(iso) ?? [];
               const dayHolidays = holidays.get(iso) ?? [];
-              // A holiday's line takes the place of one event.
-              const maxChips = dayHolidays.length > 0 ? MAX_CHIPS - 1 : MAX_CHIPS;
+              // A holiday's line takes the place of one event, on every day of
+              // its week, so bars over several days stay in line.
+              const weekFirst = index - (index % 7);
+              const weekHasHoliday = days
+                .slice(weekFirst, weekFirst + 7)
+                .some((other) => holidays.has(toIsoDate(other)));
+              const maxChips = weekHasHoliday ? MAX_CHIPS - 1 : MAX_CHIPS;
               const hidden = dayEvents.length - maxChips;
               const className = [
                 "calendar-day",
@@ -440,6 +445,11 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
                       <PlusIcon />
                     </button>
                   </div>
+                  {weekHasHoliday && dayHolidays.length === 0 && (
+                    <span className="calendar-holiday" aria-hidden="true">
+                      {" "}
+                    </span>
+                  )}
                   {dayHolidays.length > 0 && (
                     <span
                       className={`calendar-holiday${dayHolidays.every((h) => h.optional) ? " optional" : ""}`}
