@@ -14,6 +14,7 @@ import {
 } from "../i18n";
 import {
   CheckIcon,
+  CalendarIcon,
   ChevronIcon,
   DensityIcon,
   ClockIcon,
@@ -60,6 +61,8 @@ import { resolveTheme, type ThemePreference } from "../theme";
 import { setHomeSectionHidden, useHomeSectionHidden, type HomeSection } from "../homePreferences";
 import { SettingRow } from "../ui/SettingRow";
 import { ChoiceRow } from "./ChoiceRow";
+import { setHolidayRegion, useHolidayRegion } from "../calendar/holidayPreferences";
+import { HOLIDAY_REGIONS, holidaysOfYear, type HolidayRegion } from "../calendar/holidays";
 import { customPreviewStyle, MODE_OPTIONS, PALETTE_OPTIONS, themeName, ThemeSwatch } from "./themeOptions";
 import { LayoutSection, TextSection } from "./TextLayoutSections";
 import { IntegrationsSection } from "./IntegrationsSection";
@@ -73,6 +76,7 @@ type SectionId =
   | "appearance-text"
   | "appearance-layout"
   | "appearance-home"
+  | "calendar"
   | "data"
   | "integrations"
   | "about";
@@ -98,6 +102,7 @@ const NAV: NavEntry[] = [
       { id: "appearance-home", label: "homeSettingsTitle", icon: <HomeIcon /> },
     ],
   },
+  { id: "calendar", label: "calendar", icon: <CalendarIcon /> },
   { id: "integrations", label: "integrations", icon: <PlugIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
   { id: "about", label: "about", icon: <InfoIcon /> },
@@ -216,6 +221,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {section === "appearance-text" && <TextSection />}
             {section === "appearance-layout" && <LayoutSection />}
             {section === "appearance-home" && <HomeGroup />}
+            {section === "calendar" && <CalendarGroup />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
             {section === "about" && <AboutSection info={info} onStartTour={props.onStartTour} />}
@@ -639,6 +645,52 @@ function HomeSectionRow({ section }: { section: (typeof HOME_SECTIONS)[number] }
 }
 
 /** What the start screen shows. */
+/** How many holidays a place has this year, for its row. */
+function holidaysSummary(region: HolidayRegion): string {
+  const year = new Date().getFullYear();
+  const holidays = holidaysOfYear(region, year);
+  // By name: Carnival takes two days in Brazil but is one holiday.
+  const count = (optional: boolean) =>
+    new Set(holidays.filter((holiday) => holiday.optional === optional).map((holiday) => holiday.name)).size;
+  const values = { count: String(count(false)), optional: String(count(true)), year: String(year) };
+  const optional = count(true);
+  const key = optional === 0 ? "holidaysCount" : optional === 1 ? "holidaysCountOneOptional" : "holidaysCountOptional";
+  return format(key, values);
+}
+
+function CalendarGroup() {
+  const region = useHolidayRegion();
+  return (
+    <section className="settings-group">
+      <h3>{t("holidaysTitle")}</h3>
+      <p className="settings-description">{t("holidaysDescription")}</p>
+      <div className="setting-rows" role="radiogroup" aria-label={t("holidaysTitle")}>
+        {HOLIDAY_REGIONS.map((option) => (
+          <ChoiceRow
+            key={option}
+            selected={region === option}
+            tile={<span className="icon-tile region-tile">{option}</span>}
+            label={t(`region_${option}`)}
+            description={holidaysSummary(option)}
+            onSelect={() => setHolidayRegion(option)}
+          />
+        ))}
+        <ChoiceRow
+          selected={region === null}
+          tile={
+            <span className="icon-tile">
+              <CloseIcon />
+            </span>
+          }
+          label={t("holidaysNone")}
+          description={t("holidaysNoneDescription")}
+          onSelect={() => setHolidayRegion(null)}
+        />
+      </div>
+    </section>
+  );
+}
+
 function HomeGroup() {
   return (
     <section className="settings-group">

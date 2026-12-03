@@ -531,6 +531,13 @@ body.is-resizing-sidebar {
     0 0 0 4px var(--accent);
 }
 
+/* A place's code as the tile of its row in Settings › Calendar. */
+.region-tile {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
 /* The workspace's theme: small window pictures in a grid. */
 .field-label-value {
   margin-left: 8px;
@@ -3169,6 +3176,32 @@ kbd {
   margin-bottom: 2px;
 }
 
+/* A holiday: its name under the day's number, in red like the number;
+   an optional day off (ponto facultativo) in muted text. */
+.calendar-holiday {
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--danger);
+}
+
+.calendar-holiday.optional {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.calendar-day.holiday:not(.today, .outside) .calendar-day-number {
+  color: var(--danger);
+}
+
+.calendar-day.outside .calendar-holiday {
+  opacity: 0.6;
+}
+
 /* "+" at the top right of a day, shown while the pointer is over it. */
 .calendar-day-add {
   display: inline-flex;
@@ -3415,6 +3448,24 @@ kbd {
 .calendar-agenda-item:hover,
 .calendar-upcoming-item:hover {
   background: var(--bg-hover);
+}
+
+/* A holiday in the agenda: not an event, so it does not open. */
+.calendar-agenda-holiday {
+  --event-color: var(--danger);
+  cursor: default;
+}
+
+.calendar-agenda-holiday:hover {
+  background: transparent;
+}
+
+.calendar-agenda-holiday.optional {
+  --event-color: var(--text-muted);
+}
+
+.calendar-agenda-holiday .calendar-agenda-title {
+  white-space: normal;
 }
 
 .calendar-agenda-time {

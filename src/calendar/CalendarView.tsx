@@ -10,7 +10,7 @@ import {
 } from "../api/events";
 import { WORKSPACE_COLORS } from "../api/workspaces";
 import { useDateFormats } from "../dateFormats";
-import { format, t, type MessageKey } from "../i18n";
+import { format, getLanguage, t, type MessageKey } from "../i18n";
 import {
   CalendarIcon,
   ChevronIcon,
@@ -21,6 +21,8 @@ import {
   UndoIcon,
 } from "../sidebar/icons";
 import type { Notice } from "../ui/Toast";
+import { useHolidayRegion } from "./holidayPreferences";
+import { holidaysBetween, type Holiday } from "./holidays";
 import {
   addDays,
   daysBetween,
@@ -85,6 +87,11 @@ function eventStyle(event: CalendarEvent): CSSProperties {
   return { "--event-color": color ?? "var(--accent)" } as CSSProperties;
 }
 
+/** A holiday's name, saying when it is only an optional day off. */
+function holidayLabel(holiday: Holiday): string {
+  return holiday.optional ? `${holiday.name} (${t("holidayOptional")})` : holiday.name;
+}
+
 /** "No events", "1 event", "3 events", with the given messages. */
 function countLabel(count: number, none: MessageKey, one: MessageKey, many: MessageKey): string {
   if (count === 0) return t(none);
@@ -119,6 +126,15 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
   const gridLast = toIsoDate(days[days.length - 1]);
   const from = chosen[0] < gridFirst ? chosen[0] : gridFirst;
   const to = chosen[chosen.length - 1] > gridLast ? chosen[chosen.length - 1] : gridLast;
+
+  const holidayRegion = useHolidayRegion();
+  const language = getLanguage();
+  /** Each loaded day with its holidays, named in the app's language. */
+  const holidays = useMemo(
+    () => holidaysBetween(holidayRegion, from, to),
+    // The names change with the language.
+    [holidayRegion, from, to, language],
+  );
 
   const reload = useCallback(() => {
     listEvents(workspaceId, from, to).then(setEvents).catch(onError);
@@ -155,17 +171,18 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
   }, [events, month]);
 
   /**
-   * The agenda: the chosen days that have events, each event listed once,
-   * under the first chosen day it takes place on.
+   * The agenda: the chosen days that have events or holidays, each event
+   * listed once, under the first chosen day it takes place on.
    */
   const agenda = useMemo(() => {
     const listed = new Set<number>();
     return chosen.flatMap((day) => {
       const fresh = (eventsByDay.get(day) ?? []).filter((event) => !listed.has(event.id));
       for (const event of fresh) listed.add(event.id);
-      return fresh.length > 0 ? [{ day, events: fresh }] : [];
+      const dayHolidays = holidays.get(day) ?? [];
+      return fresh.length > 0 || dayHolidays.length > 0 ? [{ day, events: fresh, holidays: dayHolidays }] : [];
     });
-  }, [chosen, eventsByDay]);
+  }, [chosen, eventsByDay, holidays]);
 
   const showMonthOf = (iso: string) => {
     const date = parseIsoDate(iso);
@@ -355,11 +372,15 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
               const weekStart = index % 7 === 0;
               const isSelected = selection.days.has(iso);
               const dayEvents = eventsByDay.get(iso) ?? [];
-              const hidden = dayEvents.length - MAX_CHIPS;
+              const dayHolidays = holidays.get(iso) ?? [];
+              // A holiday's line takes the place of one event.
+              const maxChips = dayHolidays.length > 0 ? MAX_CHIPS - 1 : MAX_CHIPS;
+              const hidden = dayEvents.length - maxChips;
               const className = [
                 "calendar-day",
                 day.getMonth() !== month.month && "outside",
                 (day.getDay() === 0 || day.getDay() === 6) && "weekend",
+                dayHolidays.some((holiday) => !holiday.optional) && "holiday",
                 iso === today && "today",
                 isSelected && "selected",
                 // Chosen neighbors join into one highlighted block.
@@ -405,7 +426,15 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
                       <PlusIcon />
                     </button>
                   </div>
-                  {dayEvents.slice(0, hidden > 0 ? MAX_CHIPS - 1 : MAX_CHIPS).map((event) => {
+                  {dayHolidays.length > 0 && (
+                    <span
+                      className={`calendar-holiday${dayHolidays.every((h) => h.optional) ? " optional" : ""}`}
+                      title={dayHolidays.map(holidayLabel).join("\n")}
+                    >
+                      {dayHolidays.map((holiday) => holiday.name).join(" · ")}
+                    </span>
+                  )}
+                  {dayEvents.slice(0, hidden > 0 ? maxChips - 1 : maxChips).map((event) => {
                     const title = event.title || t("untitledEvent");
                     const multiDay = isMultiDay(event);
                     const starts = iso === event.startDate;
@@ -493,9 +522,23 @@ export function CalendarView({ workspaceId, workspaceName, revision, onError, on
             </header>
 
             {agenda.length > 0 ? (
-              agenda.map(({ day, events: dayEvents }) => (
+              agenda.map(({ day, events: dayEvents, holidays: dayHolidays }) => (
                 <section key={day} className="calendar-agenda-group">
                   {several && <h3 className="calendar-agenda-day">{formatDayTitle(day)}</h3>}
+                  {dayHolidays.map((holiday) => (
+                    <div
+                      key={holiday.name}
+                      className={`calendar-agenda-item calendar-agenda-holiday${holiday.optional ? " optional" : ""}`}
+                    >
+                      <span className="calendar-agenda-time">
+                        <strong>{t(holiday.optional ? "holidayOptionalShort" : "holiday")}</strong>
+                      </span>
+                      <span className="calendar-agenda-bar" aria-hidden="true" />
+                      <span className="calendar-agenda-text">
+                        <span className="calendar-agenda-title">{holiday.name}</span>
+                      </span>
+                    </div>
+                  ))}
                   {dayEvents.map((event) => (
                     <button
                       key={event.id}
