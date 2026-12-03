@@ -3468,6 +3468,12 @@ kbd {
   white-space: normal;
 }
 
+/* "Facultativo" is wider than the times the column is sized for. */
+.calendar-agenda-holiday .calendar-agenda-time {
+  width: auto;
+  min-width: 58px;
+}
+
 .calendar-agenda-time {
   display: flex;
   flex: none;
