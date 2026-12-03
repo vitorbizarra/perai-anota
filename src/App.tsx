@@ -54,7 +54,7 @@ import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sideba
 import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
 import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
-import { dataVersion } from "./api/app";
+import { acknowledgeClose, dataVersion } from "./api/app";
 import { cleanUpUnusedMedia } from "./api/media";
 import { printWithTitle } from "./print";
 import { useTheme } from "./theme";
@@ -225,6 +225,8 @@ function App() {
   useEffect(() => {
     const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
       const saved = await autosaver.flushAll();
+      // Answer before asking anything, since the user may take a while.
+      void acknowledgeClose();
       if (
         !saved &&
         !(await confirm({

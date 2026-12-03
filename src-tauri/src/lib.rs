@@ -7,6 +7,7 @@ pub mod markdown;
 pub mod mcp;
 pub mod media;
 mod updater;
+mod window_guard;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -66,6 +67,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::PendingUpdate::default())
+        .manage(window_guard::CloseAck::default())
+        .on_window_event(window_guard::on_window_event)
         .setup(|app| {
             let data_dir = app.path().data_dir()?.join(app_paths::DATA_FOLDER);
             std::fs::create_dir_all(&data_dir)?;
@@ -129,6 +132,7 @@ pub fn run() {
             commands::clean_up_unused_media,
             updater::check_for_update,
             updater::install_update,
+            window_guard::acknowledge_close,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
