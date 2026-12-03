@@ -898,6 +898,16 @@ body.is-selecting-blocks {
   pointer-events: none;
 }
 
+/* Blocks are spaced by their own padding, which a code block's background
+   fills: without a margin, two code blocks in a row touch. */
+.bn-block-content[data-content-type="codeBlock"] {
+  margin-block: 6px;
+}
+
+:root[data-density="compact"] .bn-block-content[data-content-type="codeBlock"] {
+  margin-block: 3px;
+}
+
 /* BlockNote draws code blocks dark in both themes; in the light theme they use
    the light surface and Shiki's light token colors instead. */
 .bn-container[data-color-scheme="light"] .bn-block-content[data-content-type="codeBlock"] {
