@@ -2,12 +2,17 @@ import type { ReactNode } from "react";
 
 import type { MessageKey } from "../i18n";
 import {
+  ActivityIcon,
   AgendaIcon,
   CalendarIcon,
   ChecklistIcon,
   ClockIcon,
   FlagIcon,
+  FlameIcon,
   HistoryIcon,
+  OnThisDayIcon,
+  PearIcon,
+  SmileIcon,
   HourglassIcon,
   ProgressIcon,
   ShuffleIcon,
@@ -45,4 +50,9 @@ export const WIDGET_INFO: Record<WidgetKind, WidgetInfo> = {
   randomPage: { icon: <ShuffleIcon />, title: "widgetRandomPage", description: "widgetRandomPageDescription" },
   timeProgress: { icon: <ProgressIcon />, title: "widgetTimeProgress", description: "widgetTimeProgressDescription" },
   holidays: { icon: <FlagIcon />, title: "widgetHolidays", description: "widgetHolidaysDescription" },
+  activity: { icon: <ActivityIcon />, title: "widgetActivity", description: "widgetActivityDescription" },
+  onThisDay: { icon: <OnThisDayIcon />, title: "widgetOnThisDay", description: "widgetOnThisDayDescription" },
+  pet: { icon: <PearIcon />, title: "widgetPet", description: "widgetPetDescription" },
+  mood: { icon: <SmileIcon />, title: "widgetMood", description: "widgetMoodDescription" },
+  habits: { icon: <FlameIcon />, title: "widgetHabits", description: "widgetHabitsDescription" },
 };

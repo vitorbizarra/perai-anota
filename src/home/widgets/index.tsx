@@ -14,6 +14,11 @@ import { GreetingWidget } from "./GreetingWidget";
 import { MonthWidget } from "./MonthWidget";
 import { FavoritesWidget, RecentWidget } from "./PageListWidgets";
 import { PinnedPageWidget } from "./PinnedPageWidget";
+import { ActivityWidget } from "./ActivityWidget";
+import { HabitsWidget } from "./HabitsWidget";
+import { MoodWidget } from "./MoodWidget";
+import { OnThisDayWidget } from "./OnThisDayWidget";
+import { PetWidget } from "./PetWidget";
 import { QuickNoteWidget } from "./QuickNoteWidget";
 import { TasksWidget } from "./TasksWidget";
 import { TemplatesWidget } from "./TemplatesWidget";
@@ -35,4 +40,9 @@ export const WIDGET_COMPONENTS: Record<WidgetKind, ComponentType<WidgetProps>> =
   randomPage: RandomPageWidget,
   timeProgress: TimeProgressWidget,
   holidays: HolidaysWidget,
+  activity: ActivityWidget,
+  onThisDay: OnThisDayWidget,
+  pet: PetWidget,
+  mood: MoodWidget,
+  habits: HabitsWidget,
 };

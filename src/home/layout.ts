@@ -22,7 +22,12 @@ export type WidgetKind =
   | "pomodoro"
   | "randomPage"
   | "timeProgress"
-  | "holidays";
+  | "holidays"
+  | "activity"
+  | "onThisDay"
+  | "pet"
+  | "mood"
+  | "habits";
 
 /** An item of a checklist widget. */
 export interface ChecklistItem {
@@ -30,6 +35,16 @@ export interface ChecklistItem {
   text: string;
   done: boolean;
 }
+
+/** A habit of a habits widget, with the days (YYYY-MM-DD) it was done on. */
+export interface Habit {
+  id: string;
+  name: string;
+  days: string[];
+}
+
+/** Mood levels, from 1 (bad) to 5 (great). */
+export type MoodLevel = 1 | 2 | 3 | 4 | 5;
 
 /** A pomodoro widget's timer. */
 export interface PomodoroTimer {
@@ -52,12 +67,16 @@ export interface Widget {
   text?: string;
   /** Checklist: its items, in order. */
   items?: ChecklistItem[];
-  /** Countdown: what it counts down to. */
+  /** Countdown: what it counts down to. Pet: its name. */
   title?: string;
   /** Countdown: the day, YYYY-MM-DD; null until chosen. */
   date?: string | null;
   /** Pomodoro: the timer, kept so it goes on while another page is open. */
   timer?: PomodoroTimer;
+  /** Mood: the level chosen each day, by YYYY-MM-DD. */
+  moods?: Record<string, MoodLevel>;
+  /** Habits: the habits, in order. */
+  habits?: Habit[];
 }
 
 export interface HomeLayout {
@@ -105,7 +124,16 @@ export const WIDGET_SPECS: Record<WidgetKind, WidgetSpec> = {
   randomPage: { minW: 1, minH: 2, defaultW: 2, defaultH: 2, multiple: false },
   timeProgress: { minW: 1, minH: 2, defaultW: 1, defaultH: 2, multiple: false },
   holidays: { minW: 1, minH: 1, defaultW: 1, defaultH: 2, multiple: false },
+  activity: { minW: 2, minH: 1, defaultW: 2, defaultH: 1, multiple: false },
+  onThisDay: { minW: 1, minH: 2, defaultW: 1, defaultH: 2, multiple: false },
+  pet: { minW: 1, minH: 1, defaultW: 1, defaultH: 2, multiple: false },
+  mood: { minW: 1, minH: 1, defaultW: 2, defaultH: 1, multiple: false },
+  habits: { minW: 1, minH: 2, defaultW: 2, defaultH: 2, multiple: true },
 };
+
+/** Days of mood and habits kept: older ones are dropped when the widget changes. */
+export const MOOD_DAYS_KEPT = 400;
+export const HABIT_DAYS_KEPT = 120;
 
 export const FOCUS_MS = 25 * 60_000;
 export const BREAK_MS = 5 * 60_000;
@@ -143,6 +171,9 @@ export function createWidget(kind: WidgetKind): Widget {
     widget.date = null;
   }
   if (kind === "pomodoro") widget.timer = { mode: "focus", endsAt: null, remaining: FOCUS_MS };
+  if (kind === "pet") widget.title = "";
+  if (kind === "mood") widget.moods = {};
+  if (kind === "habits") widget.habits = [];
   return widget;
 }
 
@@ -187,6 +218,36 @@ function parseItems(value: unknown): ChecklistItem[] {
   );
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseMoods(value: unknown): Record<string, MoodLevel> {
+  const moods: Record<string, MoodLevel> = {};
+  if (typeof value !== "object" || value === null) return moods;
+  for (const [day, level] of Object.entries(value)) {
+    if (ISO_DAY.test(day) && typeof level === "number" && [1, 2, 3, 4, 5].includes(level)) {
+      moods[day] = level as MoodLevel;
+    }
+  }
+  return moods;
+}
+
+function parseHabits(value: unknown): Habit[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((habit: Record<string, unknown>) =>
+    typeof habit === "object" && habit !== null && typeof habit.name === "string"
+      ? [
+          {
+            id: typeof habit.id === "string" ? habit.id : newWidgetId(),
+            name: habit.name,
+            days: Array.isArray(habit.days)
+              ? [...new Set(habit.days.filter((day): day is string => typeof day === "string" && ISO_DAY.test(day)))]
+              : [],
+          },
+        ]
+      : [],
+  );
+}
+
 function parseTimer(value: unknown): PomodoroTimer {
   const timer = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
   const mode = timer.mode === "break" ? "break" : "focus";
@@ -223,6 +284,9 @@ export function parseLayout(json: string | null): HomeLayout {
       widget.date = typeof item.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.date) ? item.date : null;
     }
     if (item.kind === "pomodoro") widget.timer = parseTimer(item.timer);
+    if (item.kind === "pet") widget.title = typeof item.title === "string" ? item.title : "";
+    if (item.kind === "mood") widget.moods = parseMoods(item.moods);
+    if (item.kind === "habits") widget.habits = parseHabits(item.habits);
     widgets.push(widget);
   }
   const fullWidth = (parsed as { fullWidth?: unknown }).fullWidth === true;

@@ -23,6 +23,11 @@ const SIZES: Record<WidgetKind, readonly Size[]> = {
   randomPage: [[2, 2], [1, 3], [2, 3]],
   timeProgress: [[1, 2], [2, 2]],
   holidays: [[1, 2], [1, 3], [2, 1]],
+  activity: [[2, 1], [3, 1], [4, 1], [2, 2]],
+  onThisDay: [[1, 2], [2, 2], [1, 3]],
+  pet: [[1, 2], [1, 1], [2, 2]],
+  mood: [[2, 1], [1, 1], [1, 2], [2, 2]],
+  habits: [[2, 2], [1, 2], [2, 3]],
 };
 
 /** Arrangements tried; a hole-free one usually turns up within the first few dozen. */

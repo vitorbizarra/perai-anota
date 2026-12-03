@@ -34,6 +34,57 @@ function Calendar() {
 }
 
 const SKETCHES: Record<WidgetKind, () => ReactNode> = {
+  activity: () => (
+    <span className="sk-heat">
+      {Array.from({ length: 70 }, (_, i) => (
+        <span key={i} className={`sk-heat-cell l${[0, 1, 0, 2, 3, 0, 1, 4, 2, 0, 3, 1][(i * 7) % 12]}`} />
+      ))}
+    </span>
+  ),
+  onThisDay: () => (
+    <span className="sk-stack">
+      <span className="sk-label" />
+      <span className="sk-row">
+        <span className="sk-square" />
+        <Bar w={58} />
+      </span>
+      <span className="sk-label" />
+      <span className="sk-row">
+        <span className="sk-square" />
+        <Bar w={46} />
+      </span>
+    </span>
+  ),
+  pet: () => (
+    <span className="sk-center">
+      <span className="sk-pear">🍐</span>
+      <span className="sk-speech" />
+    </span>
+  ),
+  mood: () => (
+    <span className="sk-stack sk-mood">
+      <span className="sk-faces">😕😐🙂😄</span>
+      <span className="sk-dots">
+        {[4, 3, 5, 0, 4, 2, 5].map((level, i) => (
+          <span key={i} className={`sk-dot m${level}`} />
+        ))}
+      </span>
+    </span>
+  ),
+  habits: () => (
+    <span className="sk-rows">
+      {[[1, 1, 0, 1, 1], [0, 1, 1, 1, 0], [1, 0, 1, 1, 1]].map((row, i) => (
+        <span key={i} className="sk-row">
+          <Bar w={30} />
+          <span className="sk-habit">
+            {row.map((done, j) => (
+              <span key={j} className={done ? "on" : undefined} />
+            ))}
+          </span>
+        </span>
+      ))}
+    </span>
+  ),
   greeting: () => (
     <span className="sk-stack">
       <Bar w={55} strong />
