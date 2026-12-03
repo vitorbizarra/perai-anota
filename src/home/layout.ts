@@ -198,7 +198,7 @@ export function parseLayout(json: string | null): HomeLayout {
     if (item.kind === "checklist") widget.items = parseItems(item.items);
     if (item.kind === "countdown") {
       widget.title = typeof item.title === "string" ? item.title : "";
-      widget.date = typeof item.date === "string" && /^d{4}-d{2}-d{2}$/.test(item.date) ? item.date : null;
+      widget.date = typeof item.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.date) ? item.date : null;
     }
     if (item.kind === "pomodoro") widget.timer = parseTimer(item.timer);
     widgets.push(widget);
