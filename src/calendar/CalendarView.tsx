@@ -58,6 +58,8 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 const TOGGLE_KEY_LABEL = IS_MAC ? "⌘" : "Ctrl";
 
 interface CalendarViewProps {
+  /** The day chosen when the calendar opens, YYYY-MM-DD; today by default. */
+  initialDay?: string;
   workspaceId: number;
   workspaceName: string;
   /** Changes when another process (e.g. an assistant over MCP) edits the data. */
@@ -113,11 +115,11 @@ function selectionTitle(days: readonly string[]): string {
 }
 
 /** The calendar page: a month of events, and the agenda of the chosen days. */
-export function CalendarView({ workspaceId, workspaceName, revision, onError, onNotice }: CalendarViewProps) {
-  const [selection, setSelection] = useState<DaySelection>(() => singleDay(todayIso()));
+export function CalendarView({ initialDay, workspaceId, workspaceName, revision, onError, onNotice }: CalendarViewProps) {
+  const [selection, setSelection] = useState<DaySelection>(() => singleDay(initialDay ?? todayIso()));
   const [month, setMonth] = useState(() => {
-    const today = new Date();
-    return { year: today.getFullYear(), month: today.getMonth() };
+    const day = parseIsoDate(initialDay ?? todayIso());
+    return { year: day.getFullYear(), month: day.getMonth() };
   });
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   /** Events from today on, for "Upcoming events". */
