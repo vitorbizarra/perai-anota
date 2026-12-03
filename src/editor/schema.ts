@@ -33,18 +33,25 @@ const codeBlock: typeof baseCodeBlock = {
         return Array.isArray(content) ? content.map((part) => part.text).join("") : "";
       });
       box.appendChild(copy.dom);
-      return {
+      // `stopEvent` is a ProseMirror node view hook that BlockNote's types leave
+      // out but passes through.
+      const view: typeof rendered & { stopEvent: (event: Event) => boolean } = {
         ...rendered,
         // The button redraws itself (icon, "Copied"). ProseMirror would take any
         // change outside the code as the block's own and redraw the whole block,
         // which also hid the button and language picker while hovered.
         ignoreMutation: (mutation) =>
           copy.dom.contains(mutation.target) || (rendered.ignoreMutation?.(mutation) ?? false),
+        // The picker and the button handle their own events. ProseMirror would
+        // otherwise take a click on them as a click in the text: it focuses the
+        // editor and cancels the mousedown, so the picker's list never opened.
+        stopEvent: (event) => event.target instanceof Node && box.contains(event.target),
         destroy: () => {
           copy.destroy();
           rendered.destroy?.();
         },
       };
+      return view;
     },
   },
 };
