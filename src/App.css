@@ -898,6 +898,16 @@ body.is-selecting-blocks {
   pointer-events: none;
 }
 
+/* Blocks are spaced by their own padding, which a code block's background
+   fills: without a margin, two code blocks in a row touch. */
+.bn-block-content[data-content-type="codeBlock"] {
+  margin-block: 6px;
+}
+
+:root[data-density="compact"] .bn-block-content[data-content-type="codeBlock"] {
+  margin-block: 3px;
+}
+
 /* BlockNote draws code blocks dark in both themes; in the light theme they use
    the light surface and Shiki's light token colors instead. */
 .bn-container[data-color-scheme="light"] .bn-block-content[data-content-type="codeBlock"] {
@@ -916,6 +926,110 @@ body.is-selecting-blocks {
 
 .bn-container[data-color-scheme="light"] .bn-block-content[data-content-type="codeBlock"] > div > select {
   color: var(--text);
+}
+
+/* BlockNote's native language <select> is replaced by the app's own picker
+   (editor/codeBlockLanguage.ts): the system draws a <select>'s list, which
+   does not match the app. */
+.bn-block-content[data-content-type="codeBlock"] > div > select {
+  display: none;
+}
+
+/* The code block's controls: the language picker in the top left corner and
+   the copy button in the top right one, shown while the pointer is over the
+   block, like BlockNote's own picker was. */
+.code-language-button,
+.code-copy-button {
+  position: absolute;
+  top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.3s 1s;
+}
+
+.code-language-button {
+  left: 14px;
+  padding-left: 8px;
+}
+
+.code-copy-button {
+  right: 8px;
+}
+
+.code-language-button:disabled {
+  cursor: default;
+}
+
+.bn-block-content[data-content-type="codeBlock"]:hover :is(.code-language-button, .code-copy-button),
+:is(.code-language-button, .code-copy-button):focus-visible,
+.code-language-button.open,
+.code-copy-button.copied {
+  opacity: 0.6;
+  transition-delay: 0.1s;
+}
+
+.bn-block-content[data-content-type="codeBlock"] :is(.code-language-button:not(:disabled), .code-copy-button):hover,
+.code-language-button.open {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* The language menu: the app's menu, with a search field above a list that
+   scrolls on its own. */
+.code-language-menu {
+  display: flex;
+  flex-direction: column;
+  max-height: min(360px, calc(100vh - 16px));
+}
+
+.code-language-search {
+  flex: none;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.code-language-search:focus {
+  border-color: var(--accent);
+}
+
+.code-language-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.code-language-list button {
+  font-size: 13px;
+}
+
+.menu .code-language-list button.active {
+  background: var(--bg-hover);
+}
+
+.code-language-empty {
+  padding: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 /* --- Page cover --------------------------------------------------------- */
@@ -4308,7 +4422,9 @@ kbd {
     color: var(--shiki-light);
   }
 
-  .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] > div > select {
+  .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] > div > select,
+  .code-language-button,
+  .code-copy-button {
     display: none;
   }
 }

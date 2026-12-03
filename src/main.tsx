@@ -6,6 +6,7 @@ import { ConfirmProvider } from "./ui/confirm";
 import { getLanguage, t } from "./i18n";
 import { setupPrinting } from "./print";
 import { setupContextMenu } from "./contextMenu";
+import { setupShortcuts } from "./shortcuts";
 import { applyAppearance } from "./appearance";
 import { applyTheme, loadThemePreference } from "./theme";
 
@@ -15,6 +16,7 @@ applyTheme(loadThemePreference());
 applyAppearance();
 setupPrinting();
 setupContextMenu();
+setupShortcuts();
 
 document.documentElement.lang = getLanguage();
 document.title = t("appName");

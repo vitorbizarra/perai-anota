@@ -5,8 +5,12 @@ import type { Language } from "../i18n";
 // The release notes come from the GitHub release (see
 // .github/release-notes/): English first, a `---` line, then Portuguese under
 // "## Novidades". They use a small part of Markdown, drawn here as text
-// (never as HTML): `**Group**` lines, `- ` items, paragraphs, `**bold**` and
-// `code` in a line, and GitHub alerts (`> [!IMPORTANT]`).
+// (never as HTML): `**Group**` lines, `- ` items, paragraphs, `**bold**`,
+// `code` and `<kbd>keys</kbd>` in a line, and GitHub alerts (`> [!IMPORTANT]`).
+//
+// The installed version draws the notes of the next one, so the notes can
+// only use what the oldest renderer still in use knows: 0.1.4 and older show
+// `<kbd>` as plain text. Keep HTML out of the notes; write keys as **Ctrl**.
 
 /** The part of the notes in the UI language, without its "What's new" heading. */
 export function notesForLanguage(notes: string, language: Language): string {
@@ -21,9 +25,12 @@ export function notesForLanguage(notes: string, language: Language): string {
   return pick.replace(/^\s*##[^\n]*\n/, "").trim();
 }
 
-/** `**bold**` and `code` inside a line. */
+/** `**bold**`, `code` and `<kbd>` keys inside a line. */
 function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((piece, index) => {
+  return text.split(/(\*\*[^*]+\*\*|`[^`]+`|<kbd>[^<]+<\/kbd>)/).map((piece, index) => {
+    if (piece.startsWith("<kbd>") && piece.endsWith("</kbd>")) {
+      return <kbd key={index}>{piece.slice(5, -6)}</kbd>;
+    }
     if (piece.startsWith("**") && piece.endsWith("**") && piece.length > 4) {
       return <strong key={index}>{piece.slice(2, -2)}</strong>;
     }

@@ -247,7 +247,9 @@ close it before rebuilding: Windows cannot replace an executable that is running
 1. Bump `version` in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
 2. Write the release notes in `.github/release-notes/vX.Y.Z.md` (English, a `---` line, then
    Portuguese under `## Novidades`). They become the release body and what the app shows before
-   updating, so fix them there, not in the draft; the workflow fails without the file.
+   updating, so fix them there, not in the draft; the workflow fails without the file. Stick to
+   `**bold**` group lines, `- ` items, `**bold**` and `` `code` `` (no HTML such as `<kbd>`): the
+   installed version draws them, and older ones show anything else as plain text.
 3. Commit, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. The release workflow builds the Windows, macOS (Apple Silicon and Intel) and Linux
    installers and the signed update files, and attaches them to a draft GitHub Release. Review it
@@ -498,7 +500,9 @@ substituir um executável em uso.
 1. Atualize `version` em `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`.
 2. Escreva as notas da versão em `.github/release-notes/vX.Y.Z.md` (inglês, uma linha `---` e
    depois o português sob `## Novidades`). Elas viram o texto do release e o que o app mostra
-   antes de atualizar, então corrija-as ali, não no rascunho; sem o arquivo, o workflow falha.
+   antes de atualizar, então corrija-as ali, não no rascunho; sem o arquivo, o workflow falha. Use
+   só linhas de grupo em `**negrito**`, itens com `- `, `**negrito**` e `` `código` `` (nada de HTML
+   como `<kbd>`): quem desenha as notas é a versão instalada, e as antigas mostram o resto como texto.
 3. Faça o commit, depois crie e envie a tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. O workflow de release gera os instaladores para Windows, macOS (Apple Silicon e Intel) e Linux
    e os arquivos de atualização assinados, e os anexa a um rascunho de GitHub Release. Revise e
