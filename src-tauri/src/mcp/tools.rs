@@ -878,6 +878,19 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         recurrence: recurrence.unwrap_or_else(|| event.recurrence.clone()),
     };
     let updated = events::update_event(conn, event.id, &fields, target).map_err(db_error)?;
+    if updated.id != event.id {
+        return Ok(format!(
+            "Updated event “{}”: the changed occurrences are now event id {} ({}){}.",
+            event_title(&updated.title),
+            updated.id,
+            event_when(&updated),
+            updated
+                .recurrence
+                .as_ref()
+                .map(|rule| format!(", {}", recurrence_label(rule)))
+                .unwrap_or_default()
+        ));
+    }
     Ok(format!(
         "Updated event “{}” (id {}): {}.",
         event_title(&updated.title),
