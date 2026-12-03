@@ -928,6 +928,34 @@ body.is-selecting-blocks {
   color: var(--text);
 }
 
+/* The language picker, in the top left corner. BlockNote draws it as bare,
+   faint text that hardly reads as something to click; here it looks like the
+   copy button opposite, with an arrow for the list it opens. The arrow is a
+   mid gray, readable on the dark and the light surface. */
+.bn-block-content[data-content-type="codeBlock"] > div > select {
+  top: 6px;
+  left: 14px;
+  height: 24px;
+  padding: 0 22px 0 8px;
+  border-radius: var(--radius);
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 16 16' fill='none' stroke='%23999' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 7px center;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.bn-block-content[data-content-type="codeBlock"]:hover > div > select,
+.bn-block-content[data-content-type="codeBlock"] > div > select:focus {
+  opacity: 0.6;
+}
+
+.bn-block-content[data-content-type="codeBlock"] > div > select:hover {
+  opacity: 1;
+  background-color: color-mix(in srgb, currentColor 12%, transparent);
+}
+
 /* Copy button in the code block's top right corner, opposite the language
    picker, and like it shown only while the pointer is over the block. */
 .code-copy-button {
