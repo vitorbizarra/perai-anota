@@ -92,5 +92,78 @@ export function shuffleLayout(layout: HomeLayout, columns: number): HomeLayout {
       best = widgets;
     }
   }
-  return { ...layout, widgets: best };
+  // Not arranged by hand: at another width it fits again.
+  return { ...layout, widgets: best, arranged: false };
+}
+
+/** A small seeded random generator (mulberry32): the same widgets always fit the same way. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Sizes a widget may take to fit: those that suit its kind and those next to its own. */
+function fitSizes(widget: Widget, columns: number): Size[] {
+  const sizes = new Map<string, Size>();
+  const add = (w: number, h: number) => {
+    const size = clampSize(widget.kind, Math.min(w, columns), h);
+    sizes.set(`${size.w}x${size.h}`, [size.w, size.h]);
+  };
+  add(widget.w, widget.h);
+  for (const [w, h] of SIZES[widget.kind]) add(w, h);
+  for (const [dw, dh] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [2, 0]]) add(widget.w + dw, widget.h + dh);
+  return [...sizes.values()];
+}
+
+const fitted = new Map<string, Widget[]>();
+const FIT_CACHE_LIMIT = 50;
+
+/**
+ * The widgets in the same order, at sizes that fill a grid of `columns`
+ * without holes, as close to their own sizes as can be. Used for layouts the
+ * user has not arranged by hand (the default, a shuffle), so they suit any
+ * width. The same widgets and columns always give the same sizes.
+ */
+export function fitWidgets(widgets: readonly Widget[], columns: number): Widget[] {
+  const key = `${columns}|${widgets.map((w) => `${w.id}:${w.kind}:${w.w}x${w.h}`).join(",")}`;
+  const cached = fitted.get(key);
+  if (cached) return widgets.map((widget, i) => ({ ...widget, w: cached[i].w, h: cached[i].h }));
+
+  const random = seeded(hash(key));
+  const options = widgets.map((widget) => fitSizes(widget, columns));
+  const own = widgets.map((widget) => clampSize(widget.kind, Math.min(widget.w, columns), widget.h));
+  const score = (sizes: { w: number; h: number }[]) =>
+    holes(sizes, columns) * 100 +
+    sizes.reduce((sum, size, i) => sum + Math.abs(size.w - own[i].w) + Math.abs(size.h - own[i].h), 0);
+  let best = own;
+  let bestScore = score(own);
+  for (let attempt = 0; attempt < ATTEMPTS && bestScore > 0; attempt++) {
+    // Each attempt changes some widgets only, so most keep their own size.
+    const change = random() * 0.6 + 0.2;
+    const sizes = own.map((size, i) => {
+      if (random() > change) return size;
+      const [w, h] = options[i][Math.floor(random() * options[i].length)];
+      return { w, h };
+    });
+    const value = score(sizes);
+    if (value < bestScore) {
+      best = sizes;
+      bestScore = value;
+    }
+  }
+  if (fitted.size >= FIT_CACHE_LIMIT) fitted.clear();
+  fitted.set(key, best.map(({ w, h }) => ({ w, h }) as Widget));
+  return widgets.map((widget, i) => ({ ...widget, w: best[i].w, h: best[i].h }));
 }

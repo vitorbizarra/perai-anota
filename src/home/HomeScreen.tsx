@@ -33,7 +33,7 @@ import {
   type Widget,
   type WidgetKind,
 } from "./layout";
-import { shuffleLayout } from "./shuffle";
+import { fitWidgets, shuffleLayout } from "./shuffle";
 import { WidgetGallery } from "./WidgetGallery";
 import { WIDGET_INFO } from "./widgetCatalog";
 import type { HomeContext } from "./widgetTypes";
@@ -143,6 +143,20 @@ export function HomeScreen(props: HomeScreenProps) {
   const confirm = useConfirm();
   useGridFlip(grid, layout);
   const fullWidth = layout?.fullWidth === true;
+  /** The widgets at the sizes shown: their own once arranged by hand, else fitted to the columns. */
+  const shown = layout ? (layout.arranged ? layout.widgets : fitWidgets(layout.widgets, columns)) : [];
+
+  /**
+   * Moving or resizing by hand: from then on the layout keeps its sizes, so
+   * it starts from the sizes on screen.
+   */
+  const arrange = useCallback(
+    (change: (layout: HomeLayout) => HomeLayout) =>
+      update((current) =>
+        change(current.arranged ? current : { ...current, widgets: fitWidgets(current.widgets, columns), arranged: true }),
+      ),
+    [update, columns],
+  );
 
   // Each workspace opens with its own layout, not being arranged.
   useEffect(() => {
@@ -265,7 +279,7 @@ export function HomeScreen(props: HomeScreenProps) {
         .find((element) => element && element.dataset.widgetId !== current.id);
       const targetId = over?.dataset.widgetId ?? null;
       if (targetId && targetId !== current.lastTarget) {
-        update((layout) => moveWidget(layout, current.id, targetId));
+        arrange((layout) => moveWidget(layout, current.id, targetId));
         next.swappedAt = performance.now();
       }
       next.lastTarget = targetId;
@@ -309,7 +323,7 @@ export function HomeScreen(props: HomeScreenProps) {
     const dy = event.clientY - current.startY;
     const w = current.w + Math.round(dx / current.columnStep);
     const h = current.h + Math.round(dy / (ROW_HEIGHT + GAP));
-    update((layout) => resizeWidget(layout, current.id, Math.min(w, columns), h));
+    arrange((layout) => resizeWidget(layout, current.id, Math.min(w, columns), h));
     setResizePreview({
       id: current.id,
       width: Math.max(current.columnStep - GAP, current.width + dx),
@@ -330,11 +344,11 @@ export function HomeScreen(props: HomeScreenProps) {
     if (step !== undefined) {
       event.preventDefault();
       if (!event.shiftKey) {
-        update((layout) => moveWidgetBy(layout, widget.id, step));
+        arrange((layout) => moveWidgetBy(layout, widget.id, step));
       } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        update((layout) => resizeWidget(layout, widget.id, Math.min(widget.w, columns) + step, widget.h));
+        arrange((layout) => resizeWidget(layout, widget.id, Math.min(widget.w, columns) + step, widget.h));
       } else {
-        update((layout) => resizeWidget(layout, widget.id, widget.w, widget.h + step));
+        arrange((layout) => resizeWidget(layout, widget.id, widget.w, widget.h + step));
       }
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
@@ -415,7 +429,7 @@ export function HomeScreen(props: HomeScreenProps) {
             className={editing ? "home-grid editing" : "home-grid"}
             style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
           >
-            {layout.widgets.map((widget) => {
+            {shown.map((widget) => {
               const Component = WIDGET_COMPONENTS[widget.kind];
               const info = WIDGET_INFO[widget.kind];
               const w = Math.min(widget.w, columns);

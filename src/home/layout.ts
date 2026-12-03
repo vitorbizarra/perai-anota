@@ -64,6 +64,11 @@ export interface HomeLayout {
   widgets: Widget[];
   /** Spans the window's width, like a page with "Full width", instead of a centered column. */
   fullWidth?: boolean;
+  /**
+   * Moved or resized by hand: shown at its own sizes. Otherwise (the default,
+   * a shuffle) the sizes adapt to the grid's columns so it has no holes.
+   */
+  arranged?: boolean;
 }
 
 /** Columns of the grid at the usual width; a wider grid (full width) has up to MAX_COLUMNS. */
@@ -164,7 +169,8 @@ export function defaultLayout(): HomeLayout {
     widgets: DEFAULT_WIDGETS.filter(({ kind }) => {
       const key = LEGACY_HIDDEN_KEYS[kind];
       return !key || localStorage.getItem(key) !== "true";
-    }).map(({ kind, w, h }) => ({ ...createWidget(kind), w, h })),
+      // Steady ids: the default fits a width the same way every time it shows.
+    }).map(({ kind, w, h }) => ({ ...createWidget(kind), id: `default-${kind}`, w, h })),
   };
 }
 
@@ -216,7 +222,8 @@ export function parseLayout(json: string | null): HomeLayout {
     widgets.push(widget);
   }
   const fullWidth = (parsed as { fullWidth?: unknown }).fullWidth === true;
-  return { version: 1, widgets, ...(fullWidth ? { fullWidth } : {}) };
+  const arranged = (parsed as { arranged?: unknown }).arranged === true;
+  return { version: 1, widgets, ...(fullWidth ? { fullWidth } : {}), ...(arranged ? { arranged } : {}) };
 }
 
 /** How long typing in a quick note or dragging waits before saving. */
