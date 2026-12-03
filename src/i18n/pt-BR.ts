@@ -229,6 +229,9 @@ export const ptBR = {
   updateErrorHint: "Você também pode baixar a versão nova em github.com/vitorbizarra/perai-anota/releases.",
 
   fullWidth: "Largura total",
+  favoritePage: "Favorita",
+  addPageFavorite: "Adicionar às favoritas",
+  removePageFavorite: "Remover das favoritas",
   copyMarkdown: "Copiar como Markdown",
   copyMarkdownDone: "Página copiada como Markdown.",
   exportPage: "Exportar página em Markdown",

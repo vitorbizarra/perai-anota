@@ -23,6 +23,7 @@ import {
   PencilIcon,
   PlusIcon,
   SearchIcon,
+  StarIcon,
   TrashIcon,
 } from "./icons";
 import {
@@ -57,6 +58,8 @@ export interface SidebarProps {
   onMove: (id: number, parentId: ParentId, position: number) => void;
   /** Opens the "move to" picker for a page. */
   onMoveTo: (id: number) => void;
+  /** Adds a page to the favorites, or takes it out. */
+  onToggleFavorite: (id: number, favorite: boolean) => void;
   onSearch: () => void;
   /** Closes the open page and shows the start screen. */
   onHome: () => void;
@@ -99,6 +102,7 @@ export function Sidebar(props: SidebarProps) {
     onDelete,
     onMove,
     onMoveTo,
+    onToggleFavorite,
     onSearch,
     onHome,
     calendarOpen,
@@ -117,6 +121,7 @@ export function Sidebar(props: SidebarProps) {
   /** Page whose "⋯" menu is open, and where to show it. */
   const [rowMenu, setRowMenu] = useState<{ pageId: number; x: number; y: number } | null>(null);
   const closeRowMenu = useCallback(() => setRowMenu(null), []);
+  const rowMenuFavorite = rowMenu ? pagesById.get(rowMenu.pageId)?.favorite === true : false;
 
   useEffect(() => {
     localStorage.setItem(EXPANDED_STORAGE_KEY, JSON.stringify([...expanded]));
@@ -335,6 +340,11 @@ export function Sidebar(props: SidebarProps) {
               label: t("moveTo"),
               icon: <MoveIcon />,
               onSelect: () => onMoveTo(rowMenu.pageId),
+            },
+            {
+              label: t(rowMenuFavorite ? "removePageFavorite" : "addPageFavorite"),
+              icon: <StarIcon filled={rowMenuFavorite} />,
+              onSelect: () => onToggleFavorite(rowMenu.pageId, !rowMenuFavorite),
             },
             "separator",
             {

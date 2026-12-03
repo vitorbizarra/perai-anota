@@ -10,6 +10,7 @@ import {
   renamePage,
   savePage,
   setPageCover,
+  setPageFavorite,
   setPageFullWidth,
   setPageIcon,
   type Page,
@@ -41,7 +42,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { Tour } from "./tour/Tour";
 import { Updates } from "./updates/UpdateDialogs";
@@ -266,7 +267,7 @@ function App() {
     if (workspaceId === null) return null;
     try {
       const { id, title, icon, position } = await createPage(workspaceId, parentId, "");
-      setPages((current) => [...current, { id, parentId, title, icon, position }]);
+      setPages((current) => [...current, { id, parentId, title, icon, position, favorite: false }]);
       return id;
     } catch (err) {
       showError(err);
@@ -294,7 +295,7 @@ function App() {
       await setPageIcon(page.id, template.icon);
       setPages((current) => [
         ...current,
-        { id: page.id, parentId: null, title, icon: template.icon, position: page.position },
+        { id: page.id, parentId: null, title, icon: template.icon, position: page.position, favorite: false },
       ]);
       setSelectedId(page.id);
     } catch (err) {
@@ -593,6 +594,19 @@ function App() {
     [showError],
   );
 
+  const handleToggleFavorite = useCallback(
+    async (id: number, favorite: boolean) => {
+      setPages((current) => current.map((p) => (p.id === id ? { ...p, favorite } : p)));
+      try {
+        await setPageFavorite(id, favorite);
+      } catch (err) {
+        showError(err);
+        reloadPages();
+      }
+    },
+    [showError, reloadPages],
+  );
+
   const handleToggleFullWidth = async () => {
     if (!openPage) return;
     const fullWidth = !openPage.fullWidth;
@@ -711,6 +725,7 @@ function App() {
   }, []);
 
   const movingPage = pages.find((p) => p.id === moveTargetId);
+  const openPageFavorite = pages.some((p) => p.id === openPage?.id && p.favorite);
 
   /** The last three opened pages that are still in this workspace. */
   const recentPages = () => {
@@ -740,6 +755,7 @@ function App() {
           onDelete={handleTrashPage}
           onMove={handleMovePage}
           onMoveTo={setMoveTargetId}
+          onToggleFavorite={(id, favorite) => void handleToggleFavorite(id, favorite)}
           onSearch={() => setSearchOpen(true)}
           onHome={() => {
             setSelectedId(null);
@@ -805,6 +821,12 @@ function App() {
                 items={[
                   {
                     section: "menuSectionView",
+                    label: "favoritePage",
+                    icon: <StarIcon />,
+                    checked: openPageFavorite,
+                    onSelect: () => void handleToggleFavorite(openPage.id, !openPageFavorite),
+                  },
+                  {
                     label: "fullWidth",
                     icon: <FullWidthIcon />,
                     checked: openPage.fullWidth,

@@ -228,6 +228,9 @@ export const en: Record<MessageKey, string> = {
   updateErrorHint: "You can also download the new version from github.com/vitorbizarra/perai-anota/releases.",
 
   fullWidth: "Full width",
+  favoritePage: "Favorite",
+  addPageFavorite: "Add to favorites",
+  removePageFavorite: "Remove from favorites",
   copyMarkdown: "Copy as Markdown",
   copyMarkdownDone: "Page copied as Markdown.",
   exportPage: "Export page as Markdown",
