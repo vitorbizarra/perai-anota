@@ -1,12 +1,21 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import type { CalendarEvent, EventFields } from "../api/events";
+import type { CalendarEvent, EventFields, Recurrence, Scope } from "../api/events";
 import { WORKSPACE_COLORS } from "../api/workspaces";
 import { format, t, type MessageKey } from "../i18n";
-import { CalendarIcon, CheckIcon, CloseIcon, PencilIcon, PlusIcon, TrashIcon } from "../sidebar/icons";
+import {
+  CalendarIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  CloseIcon,
+  PencilIcon,
+  PlusIcon,
+  TrashIcon,
+} from "../sidebar/icons";
 import { Dialog } from "../ui/Dialog";
 import { addDays, daysBetween, formatShortDay } from "./calendarDates";
 import { isContiguous } from "./daySelection";
+import { RecurrenceField, recurrenceError } from "./RecurrenceField";
 
 interface EventDialogProps {
   /** The event being edited, or null to create one on `dates`. */
@@ -16,11 +25,17 @@ interface EventDialogProps {
    * one event over all of them; days apart make the same event on each one.
    */
   dates: readonly string[];
-  /** For days apart, `fields` holds the first day: the caller creates one per day. */
-  onSubmit: (fields: EventFields) => void;
-  onDelete?: () => void;
+  /**
+   * For days apart, `fields` holds the first day: the caller creates one per
+   * day. For an occurrence of a repeating event, `scope` says which ones.
+   */
+  onSubmit: (fields: EventFields, scope?: Scope) => void;
+  onDelete?: (scope?: Scope) => void;
   onCancel: () => void;
 }
+
+/** A change to a repeating event waiting for the user to say which occurrences. */
+type Asking = { action: "save"; fields: EventFields; ruleChanged: boolean } | { action: "delete" };
 
 /** Creates or edits a calendar event, in the style of the workspace dialog. */
 export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: EventDialogProps) {
@@ -35,12 +50,20 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
   const [endTime, setEndTime] = useState(event?.endTime ?? "");
   const [color, setColor] = useState(event?.color ?? null);
   const [notes, setNotes] = useState(event?.notes ?? "");
+  const [recurrence, setRecurrence] = useState<Recurrence | null>(event?.recurrence ?? null);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const repeating = Boolean(event?.recurrence);
 
   // YYYY-MM-DD and HH:MM compare like the days and times they hold.
   const endBeforeStart =
     endDate < startDate || (timed && endDate === startDate && endTime !== "" && endTime < startTime);
   const valid =
-    title.trim() !== "" && startDate !== "" && endDate !== "" && (!timed || startTime !== "") && !endBeforeStart;
+    title.trim() !== "" &&
+    startDate !== "" &&
+    endDate !== "" &&
+    (!timed || startTime !== "") &&
+    !endBeforeStart &&
+    recurrenceError(recurrence, startDate) === null;
 
   /** Moving the start moves the end too, so the event keeps its length. */
   const changeStartDate = (next: string) => {
@@ -51,7 +74,7 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
   const handleSubmit = (formEvent: FormEvent) => {
     formEvent.preventDefault();
     if (!valid) return;
-    onSubmit({
+    const fields: EventFields = {
       title: title.trim(),
       startDate,
       endDate,
@@ -59,7 +82,24 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
       endTime: timed && endTime ? endTime : null,
       notes,
       color,
-    });
+      recurrence: separateDays ? null : recurrence,
+    };
+    if (repeating) {
+      const ruleChanged = JSON.stringify(recurrence) !== JSON.stringify(event?.recurrence);
+      setAsking({ action: "save", fields, ruleChanged });
+    } else {
+      onSubmit(fields);
+    }
+  };
+
+  const handleDelete = () => {
+    if (repeating) setAsking({ action: "delete" });
+    else onDelete?.();
+  };
+
+  const choose = (scope: Scope) => {
+    if (asking?.action === "save") onSubmit(asking.fields, scope);
+    else if (asking?.action === "delete") onDelete?.(scope);
   };
 
   return (
@@ -67,7 +107,8 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
       title={creating ? t("newEvent") : t("editEvent")}
       icon={creating ? <CalendarIcon /> : <PencilIcon />}
       className="event-dialog"
-      onClose={onCancel}
+      // Escape steps back from the question first.
+      onClose={() => (asking ? setAsking(null) : onCancel())}
     >
       <form className="dialog-form event-form" onSubmit={handleSubmit}>
         <label className="field">
@@ -243,6 +284,10 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
           </div>
         </div>
 
+        {!separateDays && (
+          <RecurrenceField value={recurrence} startDate={startDate} onChange={setRecurrence} />
+        )}
+
         <label className="field">
           <span className="field-label">{t("eventNotesLabel")}</span>
           <textarea
@@ -254,9 +299,18 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
           />
         </label>
 
+        {asking ? (
+          <ScopeQuestion
+            action={asking.action}
+            // A new rule does not fit a single occurrence.
+            allowSingle={asking.action === "delete" || !asking.ruleChanged}
+            onChoose={choose}
+            onBack={() => setAsking(null)}
+          />
+        ) : (
         <div className="dialog-footer dialog-footer-inline">
           {onDelete && (
-            <button type="button" className="button event-delete" onClick={onDelete}>
+            <button type="button" className="button event-delete" onClick={handleDelete}>
               <TrashIcon />
               {t("deleteEvent")}
             </button>
@@ -270,7 +324,59 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
             {creating ? t("create") : t("save")}
           </button>
         </div>
+        )}
       </form>
     </Dialog>
+  );
+}
+
+const SCOPES: { scope: Scope; title: MessageKey; description: MessageKey }[] = [
+  { scope: "single", title: "scopeSingle", description: "scopeSingleDescription" },
+  { scope: "following", title: "scopeFollowing", description: "scopeFollowingDescription" },
+  { scope: "all", title: "scopeAll", description: "scopeAllDescription" },
+];
+
+/**
+ * In place of the footer, for a repeating event: which occurrences a change
+ * or a deletion is for.
+ */
+function ScopeQuestion(props: {
+  action: "save" | "delete";
+  allowSingle: boolean;
+  onChoose: (scope: Scope) => void;
+  onBack: () => void;
+}) {
+  const { action, allowSingle, onChoose, onBack } = props;
+  const ref = useRef<HTMLDivElement>(null);
+  // It shows at the bottom of a dialog that may scroll.
+  useEffect(() => ref.current?.scrollIntoView({ block: "nearest" }), []);
+  return (
+    <div ref={ref} className="event-scope" role="group" aria-labelledby="event-scope-title">
+      <span className="field-label" id="event-scope-title">
+        {t(action === "save" ? "scopeSaveTitle" : "scopeDeleteTitle")}
+      </span>
+      <div className="setting-rows">
+        {SCOPES.filter((option) => allowSingle || option.scope !== "single").map((option, index) => (
+          <button
+            key={option.scope}
+            type="button"
+            className={`setting-row choice-row${action === "delete" ? " danger" : ""}`}
+            autoFocus={index === 0}
+            onClick={() => onChoose(option.scope)}
+          >
+            <span className="setting-row-text">
+              <span className="setting-row-title">{t(option.title)}</span>
+              <span className="settings-description">{t(option.description)}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="dialog-footer dialog-footer-inline">
+        <button type="button" className="button" onClick={onBack}>
+          <ChevronLeftIcon />
+          {t("back")}
+        </button>
+      </div>
+    </div>
   );
 }
