@@ -186,6 +186,11 @@ pub async fn set_page_full_width(
 }
 
 #[tauri::command]
+pub async fn set_page_favorite(db: State<'_, Db>, id: i64, favorite: bool) -> Result<(), String> {
+    pages::set_page_favorite(&*db.lock()?, id, favorite).map_err(to_message)
+}
+
+#[tauri::command]
 pub async fn set_page_cover(
     db: State<'_, Db>,
     id: i64,

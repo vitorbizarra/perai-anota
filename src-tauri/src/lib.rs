@@ -101,6 +101,7 @@ pub fn run() {
             commands::rename_page,
             commands::set_page_icon,
             commands::set_page_full_width,
+            commands::set_page_favorite,
             commands::set_page_cover,
             commands::move_page,
             commands::move_page_to,
