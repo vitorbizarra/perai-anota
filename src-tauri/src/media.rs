@@ -366,7 +366,7 @@ mod tests {
     use super::*;
     use crate::db::open_in_memory;
     use crate::db::pages::{create_page, save_page, set_page_icon};
-    use crate::db::workspaces::{list_workspaces, update_workspace};
+    use crate::db::workspaces::{WorkspaceFields, list_workspaces, update_workspace};
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir =
@@ -449,7 +449,11 @@ mod tests {
         let page_icon = save(&dir, "d.png", b"page icon").unwrap();
         let workspace_icon = save(&dir, "e.png", b"workspace icon").unwrap();
         set_page_icon(&conn, page.id, Some(&page_icon)).unwrap();
-        update_workspace(&conn, workspace, "", Some(&workspace_icon), None).unwrap();
+        let fields = WorkspaceFields {
+            icon: Some(&workspace_icon),
+            ..Default::default()
+        };
+        update_workspace(&conn, workspace, fields).unwrap();
         assert_eq!(collect_garbage(&conn, &dir, Duration::ZERO).unwrap(), 0);
 
         let backup = dir.join("backup-media");

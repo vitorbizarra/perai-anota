@@ -40,7 +40,13 @@ export function Dialog({
   }, [onClose]);
 
   return (
-    <div className="modal-backdrop centered" onMouseDown={onClose}>
+    <div
+      className="modal-backdrop centered scrollable"
+      onMouseDown={(event) => {
+        // A dialog taller than the window scrolls: its scrollbar is not outside.
+        if (event.clientX < event.currentTarget.clientWidth) onClose();
+      }}
+    >
       <div
         className={`dialog dialog-${tone}${className ? ` ${className}` : ""}`}
         role="dialog"

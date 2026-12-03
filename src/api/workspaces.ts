@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
+import type { ThemePreference } from "../theme";
+
 /** Mirrors `db::workspaces::Workspace` in Rust. */
 export interface Workspace {
   id: number;
@@ -11,6 +13,8 @@ export interface Workspace {
   color: string | null;
   /** Listed first in the workspace menu. */
   favorite: boolean;
+  /** Theme shown while the workspace is open; null follows the app's theme. */
+  theme: ThemePreference | null;
 }
 
 /**
@@ -45,10 +49,10 @@ export function createWorkspace(name: string): Promise<Workspace> {
   return invoke("create_workspace", { name });
 }
 
-/** Saves the name, emoji icon and initials color; null icon or color removes it. */
+/** Saves the name, emoji icon, initials color and theme; null removes any of the last three. */
 export function updateWorkspace(
   id: number,
-  fields: Pick<Workspace, "name" | "icon" | "color">,
+  fields: Pick<Workspace, "name" | "icon" | "color" | "theme">,
 ): Promise<void> {
   return invoke("update_workspace", { id, ...fields });
 }

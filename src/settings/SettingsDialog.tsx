@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { appInfo, type AppInfo } from "../api/app";
 import {
@@ -60,6 +60,7 @@ import { resolveTheme, type ThemePreference } from "../theme";
 import { setHomeSectionHidden, useHomeSectionHidden, type HomeSection } from "../homePreferences";
 import { SettingRow } from "../ui/SettingRow";
 import { ChoiceRow } from "./ChoiceRow";
+import { customPreviewStyle, MODE_OPTIONS, PALETTE_OPTIONS, themeName, ThemeSwatch } from "./themeOptions";
 import { LayoutSection, TextSection } from "./TextLayoutSections";
 import { IntegrationsSection } from "./IntegrationsSection";
 import { UpdateSettings } from "../updates/UpdateSettings";
@@ -107,33 +108,15 @@ const SECTIONS: (Section & { parent?: MessageKey })[] = NAV.flatMap((entry) =>
   "children" in entry ? entry.children.map((child) => ({ ...child, parent: entry.label })) : [entry],
 );
 
-/** Light, dark or following the system: the app's own colors. */
-const MODE_OPTIONS: { value: ThemePreference; label: MessageKey }[] = [
-  { value: "light", label: "themeLight" },
-  { value: "dark", label: "themeDark" },
-  { value: "system", label: "themeSystem" },
-];
-
-/** Ready-made palettes, each built on the light or dark scheme. */
-const PALETTE_OPTIONS: { value: ThemePreference; label: MessageKey }[] = [
-  { value: "dracula", label: "themeDracula" },
-  { value: "nord", label: "themeNord" },
-  { value: "gruvbox", label: "themeGruvbox" },
-  { value: "tokyo-night", label: "themeTokyoNight" },
-  { value: "catppuccin-mocha", label: "themeCatppuccinMocha" },
-  { value: "rose-pine", label: "themeRosePine" },
-  { value: "sakura-night", label: "themeSakuraNight" },
-  { value: "solarized", label: "themeSolarized" },
-  { value: "catppuccin-latte", label: "themeCatppuccinLatte" },
-  { value: "rose-pine-dawn", label: "themeRosePineDawn" },
-  { value: "sakura", label: "themeSakura" },
-];
-
 interface SettingsDialogProps {
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
   customTheme: CustomTheme;
   onCustomThemeChange: (theme: CustomTheme) => void;
+  /** The current workspace's own theme, shown instead of `theme`; null if none. */
+  workspaceTheme: ThemePreference | null;
+  /** Makes the current workspace follow `theme` again. */
+  onClearWorkspaceTheme: () => void;
   /** Name of the current workspace, used to describe what gets exported. */
   workspaceName: string;
   canExportAll: boolean;
@@ -470,16 +453,6 @@ function DateFormatsGroup() {
   );
 }
 
-/** The preview card of the custom theme, in its current colors. */
-function customPreviewStyle(theme: CustomTheme): CSSProperties {
-  return {
-    background: theme.sidebar,
-    "--preview-window": theme.background,
-    "--preview-sidebar": theme.sidebar,
-    "--preview-line": theme.accent,
-  } as CSSProperties;
-}
-
 const CUSTOM_COLORS: {
   key: "background" | "sidebar" | "text" | "accent";
   label: MessageKey;
@@ -557,30 +530,33 @@ function CustomThemeEditor({
   );
 }
 
-/** A theme in a list: a tile, its name, an optional note and a check when chosen. */
-/** A small picture of a theme's window: sidebar, page and a few lines. */
-function ThemeSwatch({ theme, style }: { theme: string; style?: CSSProperties }) {
-  return (
-    <span className={`theme-preview theme-preview-${theme}`} style={style} aria-hidden="true">
-      <span className="theme-preview-window">
-        <span className="theme-preview-sidebar" />
-        <span className="theme-preview-lines">
-          <span />
-          <span />
-          <span />
-        </span>
-      </span>
-    </span>
-  );
-}
-
 function baseLabel(theme: ThemePreference): string {
   return t(resolveTheme(theme) === "dark" ? "themeDark" : "themeLight");
 }
 
-function ThemeGroup({ theme, onThemeChange, customTheme, onCustomThemeChange }: SettingsDialogProps) {
+function ThemeGroup(props: SettingsDialogProps) {
+  const { theme, onThemeChange, customTheme, onCustomThemeChange, workspaceTheme } = props;
   return (
     <>
+      {workspaceTheme && (
+        <section className="settings-group">
+          <div className="setting-rows">
+            <SettingRow
+              icon={<PaletteIcon />}
+              title={t("workspaceThemeNoteTitle")}
+              description={format("workspaceThemeNoteDescription", {
+                workspace: props.workspaceName,
+                theme: themeName(workspaceTheme),
+              })}
+              action={
+                <button type="button" className="button" onClick={props.onClearWorkspaceTheme}>
+                  {t("useAppTheme")}
+                </button>
+              }
+            />
+          </div>
+        </section>
+      )}
       <section className="settings-group">
         <h3>{t("themeModeTitle")}</h3>
         <p className="settings-description">{t("themeDescription")}</p>

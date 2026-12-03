@@ -41,16 +41,33 @@ const PALETTES: Partial<Record<ThemePreference, ResolvedTheme>> = {
 };
 
 const STORAGE_KEY = "perai-anota.theme";
+/**
+ * The theme last shown, the workspace's own or the app's: applied at startup,
+ * before the workspaces load, so a workspace with its own theme does not
+ * flash the app's first.
+ */
+const SHOWN_KEY = "perai-anota.shownTheme";
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+export function isThemePreference(value: unknown): value is ThemePreference {
+  return (
+    value === "light" ||
+    value === "dark" ||
+    value === "system" ||
+    value === "custom" ||
+    (typeof value === "string" && value in PALETTES)
+  );
+}
 
 export function loadThemePreference(): ThemePreference {
   const stored = localStorage.getItem(STORAGE_KEY);
-  return stored === "light" ||
-    stored === "dark" ||
-    stored === "custom" ||
-    (stored !== null && stored in PALETTES)
-    ? (stored as ThemePreference)
-    : "system";
+  return isThemePreference(stored) ? stored : "system";
+}
+
+/** The theme to show at startup: the last one shown, else the app's. */
+export function loadShownTheme(): ThemePreference {
+  const shown = localStorage.getItem(SHOWN_KEY);
+  return isThemePreference(shown) ? shown : loadThemePreference();
 }
 
 export function resolveTheme(preference: ThemePreference): ResolvedTheme {
@@ -79,22 +96,32 @@ export function applyTheme(preference: ThemePreference): ResolvedTheme {
 }
 
 /**
- * The user's theme preference and custom theme, persisted locally, and the
- * scheme the preference resolves to.
+ * The app's theme preference and custom theme, persisted locally, and what is
+ * shown: the open workspace's own theme (`workspaceTheme`) if it has one,
+ * else the app's. `resolved` is the scheme the shown theme builds on.
+ *
+ * `workspaceTheme` is undefined until the workspaces load: until then the
+ * theme applied at startup stays, so it does not flash the app's.
  */
-export function useTheme() {
+export function useTheme(workspaceTheme: ThemePreference | null | undefined) {
   const [preference, setPreference] = useState(loadThemePreference);
   const [custom, setCustom] = useState(loadCustomTheme);
-  const [resolved, setResolved] = useState(() => resolveTheme(preference));
+  const [startup] = useState(loadShownTheme);
+  const shown = workspaceTheme === undefined ? startup : (workspaceTheme ?? preference);
+  const [resolved, setResolved] = useState(() => resolveTheme(shown));
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, preference);
-    setResolved(applyTheme(preference));
-    if (preference !== "system") return;
+  }, [preference]);
+
+  useEffect(() => {
+    localStorage.setItem(SHOWN_KEY, shown);
+    setResolved(applyTheme(shown));
+    if (shown !== "system") return;
     const handleChange = () => setResolved(applyTheme("system"));
     darkQuery.addEventListener("change", handleChange);
     return () => darkQuery.removeEventListener("change", handleChange);
-  }, [preference, custom]);
+  }, [shown, custom]);
 
   const setCustomTheme = (theme: CustomTheme) => {
     // Saved first: applyTheme reads the custom theme from storage.
@@ -102,5 +129,5 @@ export function useTheme() {
     setCustom(theme);
   };
 
-  return { preference, setPreference, resolved, custom, setCustomTheme };
+  return { preference, setPreference, shown, resolved, custom, setCustomTheme };
 }
