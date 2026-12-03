@@ -49,3 +49,46 @@ pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
         }
     });
 }
+
+/// Reloads the page when its WebView2 renderer crashes or hangs, instead of
+/// leaving the window blank.
+#[cfg(windows)]
+pub fn reload_on_renderer_failure<R: Runtime>(webview: &tauri::WebviewWindow<R>) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
+    };
+    use webview2_com::ProcessFailedEventHandler;
+
+    let result = webview.with_webview(|platform| unsafe {
+        let Ok(core) = platform.controller().CoreWebView2() else {
+            eprintln!("perai-anota: cannot reach the WebView2 to watch for crashes");
+            return;
+        };
+        let handler = ProcessFailedEventHandler::create(Box::new(|sender, args| {
+            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+            if let Some(args) = args {
+                args.ProcessFailedKind(&mut kind)?;
+            }
+            if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+                || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE
+            {
+                eprintln!("perai-anota: the page stopped ({kind:?}), reloading it");
+                if let Some(sender) = sender {
+                    sender.Reload()?;
+                }
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        if let Err(e) = core.add_ProcessFailed(&handler, &mut token) {
+            eprintln!("perai-anota: cannot watch the WebView2 for crashes: {e}");
+        }
+    });
+    if let Err(e) = result {
+        eprintln!("perai-anota: cannot reach the WebView2 to watch for crashes: {e}");
+    }
+}
+
+#[cfg(not(windows))]
+pub fn reload_on_renderer_failure<R: Runtime>(_webview: &tauri::WebviewWindow<R>) {}

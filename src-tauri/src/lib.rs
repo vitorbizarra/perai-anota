@@ -81,6 +81,9 @@ pub fn run() {
             }
             app.manage(Db(Mutex::new(conn)));
             app.manage(MediaDir(media_dir));
+            if let Some(window) = app.get_webview_window("main") {
+                window_guard::reload_on_renderer_failure(&window);
+            }
             Ok(())
         })
         .register_asynchronous_uri_scheme_protocol(media::SCHEME, |ctx, request, responder| {
