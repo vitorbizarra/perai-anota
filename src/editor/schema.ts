@@ -35,6 +35,11 @@ const codeBlock: typeof baseCodeBlock = {
       box.appendChild(copy.dom);
       return {
         ...rendered,
+        // The button redraws itself (icon, "Copied"). ProseMirror would take any
+        // change outside the code as the block's own and redraw the whole block,
+        // which also hid the button and language picker while hovered.
+        ignoreMutation: (mutation) =>
+          copy.dom.contains(mutation.target) || (rendered.ignoreMutation?.(mutation) ?? false),
         destroy: () => {
           copy.destroy();
           rendered.destroy?.();

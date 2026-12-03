@@ -36,8 +36,9 @@ export function createCodeCopyButton(getText: () => string): {
   };
   show(false);
 
+  // Only touches the button if the language changed since it was drawn.
   const onPointerEnter = () => {
-    if (timer === undefined) show(false);
+    if (timer === undefined && button.title !== t("copyCode")) show(false);
   };
   // Keep the caret and selection where they are in the editor.
   const onMouseDown = (event: MouseEvent) => event.preventDefault();
