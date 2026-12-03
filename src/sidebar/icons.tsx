@@ -501,3 +501,76 @@ export function PasteBelowIcon() {
     </svg>
   );
 }
+
+/** Four tiles of different sizes, for the start screen's widgets. */
+export function LayoutIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2" y="2" width="5.2" height="7" rx="1.2" />
+      <rect x="8.8" y="2" width="5.2" height="4" rx="1.2" />
+      <rect x="8.8" y="7.6" width="5.2" height="6.4" rx="1.2" />
+      <rect x="2" y="10.6" width="5.2" height="3.4" rx="1.2" />
+    </svg>
+  );
+}
+
+/** A list of events, each with a dot. */
+export function AgendaIcon() {
+  return (
+    <svg {...common}>
+      <path d="M6.5 4h7M6.5 8h7M6.5 12h7" />
+      <circle cx="3" cy="4" r="0.9" fill="currentColor" />
+      <circle cx="3" cy="8" r="0.9" fill="currentColor" />
+      <circle cx="3" cy="12" r="0.9" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** A sticky note with a folded corner. */
+export function NoteIcon() {
+  return (
+    <svg {...common}>
+      <path d="M13.5 9.5V3.8a1.3 1.3 0 0 0-1.3-1.3H3.8a1.3 1.3 0 0 0-1.3 1.3v8.4a1.3 1.3 0 0 0 1.3 1.3h5.7z" />
+      <path d="M9.5 13.5v-2.7a1.3 1.3 0 0 1 1.3-1.3h2.7" />
+    </svg>
+  );
+}
+
+/** A pushpin. */
+export function PinIcon() {
+  return (
+    <svg {...common}>
+      <path d="M9.8 2.2l4 4-2.3.9-2.6 2.6.3 2.6-1.1 1.1-5.5-5.5 1.1-1.1 2.6.3 2.6-2.6z" />
+      <path d="M5.3 10.7 2.2 13.8" />
+    </svg>
+  );
+}
+
+/** Checked boxes in a list, for tasks. */
+export function TasksIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2" y="2.5" width="4" height="4" rx="1" />
+      <rect x="2" y="9.5" width="4" height="4" rx="1" />
+      <path d="M8.5 4.5h5.5M8.5 11.5h5.5" />
+    </svg>
+  );
+}
+
+/** Two diagonal arrows apart, for resizing. */
+export function ResizeIcon() {
+  return (
+    <svg {...common}>
+      <path d="M13.5 9v4.5H9M2.5 7V2.5H7M13.5 13.5l-4-4M2.5 2.5l4 4" />
+    </svg>
+  );
+}
+
+/** A grip of six dots, to drag something by. */
+export function GripIcon() {
+  return (
+    <svg {...common} fill="currentColor" stroke="none">
+      {[4.5, 8, 11.5].flatMap((y) => [6, 10].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.1" />))}
+    </svg>
+  );
+}

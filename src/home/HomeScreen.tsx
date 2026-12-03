@@ -1,0 +1,426 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+
+import { format, t } from "../i18n";
+import { CheckIcon, CloseIcon, LayoutIcon, PlusIcon, RefreshIcon, ResizeIcon, UndoIcon } from "../sidebar/icons";
+import { useConfirm } from "../ui/confirm";
+import type { Notice } from "../ui/Toast";
+import { GRID_COLUMNS, clampSize, createWidget, useHomeLayout, type HomeLayout, type Widget, type WidgetKind } from "./layout";
+import { WidgetGallery } from "./WidgetGallery";
+import { WIDGET_INFO } from "./widgetCatalog";
+import type { HomeContext } from "./widgetTypes";
+import { WIDGET_COMPONENTS } from "./widgets";
+
+/** Height of a grid row and the space between cells, in pixels; App.css uses the same. */
+const ROW_HEIGHT = 132;
+const GAP = 12;
+/** Below this width the grid shows half the columns. */
+const NARROW_WIDTH = 600;
+/** How far the pointer moves before a press on a widget becomes a drag. */
+const DRAG_THRESHOLD = 4;
+
+interface HomeScreenProps extends HomeContext {
+  onNotice: (notice: Notice) => void;
+}
+
+/** A widget being dragged: where it was grabbed and where the pointer is. */
+interface Drag {
+  id: string;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  /** Where in the widget it was grabbed. */
+  offsetX: number;
+  offsetY: number;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  /** Past the threshold: the widget follows the pointer. */
+  active: boolean;
+  /** The widget it last swapped places with, so it does not swap back and forth. */
+  lastTarget: string | null;
+}
+
+interface Resize {
+  id: string;
+  pointerId: number;
+  startX: number;
+  startY: number;
+  w: number;
+  h: number;
+  /** Width of a column plus the gap, at the time of the press. */
+  columnStep: number;
+}
+
+/** Moves a widget to where another one is. */
+function moveWidget(layout: HomeLayout, id: string, targetId: string): HomeLayout {
+  const widgets = [...layout.widgets];
+  const from = widgets.findIndex((w) => w.id === id);
+  const to = widgets.findIndex((w) => w.id === targetId);
+  if (from < 0 || to < 0 || from === to) return layout;
+  const [widget] = widgets.splice(from, 1);
+  widgets.splice(to, 0, widget);
+  return { ...layout, widgets };
+}
+
+function moveWidgetBy(layout: HomeLayout, id: string, delta: number): HomeLayout {
+  const index = layout.widgets.findIndex((w) => w.id === id);
+  const target = layout.widgets[index + delta];
+  return target ? moveWidget(layout, id, target.id) : layout;
+}
+
+function patchWidget(layout: HomeLayout, id: string, patch: Partial<Widget>): HomeLayout {
+  return { ...layout, widgets: layout.widgets.map((w) => (w.id === id ? { ...w, ...patch } : w)) };
+}
+
+function resizeWidget(layout: HomeLayout, id: string, w: number, h: number): HomeLayout {
+  const widget = layout.widgets.find((item) => item.id === id);
+  if (!widget) return layout;
+  const size = clampSize(widget.kind, w, h);
+  if (size.w === widget.w && size.h === widget.h) return layout;
+  return patchWidget(layout, id, size);
+}
+
+/** The start screen: a grid of widgets the user arranges, per workspace. */
+export function HomeScreen(props: HomeScreenProps) {
+  const { workspaceId, onError, onNotice } = props;
+  const [layout, update, reset] = useHomeLayout(workspaceId, onError);
+  const [editing, setEditing] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+  const [columns, setColumns] = useState(GRID_COLUMNS);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const resizeRef = useRef<Resize | null>(null);
+  const [resizingId, setResizingId] = useState<string | null>(null);
+  /** A widget just added, to bring into view once it is on the grid. */
+  const addedId = useRef<string | null>(null);
+  const confirm = useConfirm();
+
+  // Each workspace opens with its own layout, not being arranged.
+  useEffect(() => {
+    setEditing(false);
+    setGalleryOpen(false);
+  }, [workspaceId]);
+
+  useLayoutEffect(() => {
+    if (!grid) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setColumns(entry.contentRect.width < NARROW_WIDTH ? GRID_COLUMNS / 2 : GRID_COLUMNS);
+    });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [grid]);
+
+  useEffect(() => {
+    const id = addedId.current;
+    if (!id || !grid) return;
+    const element = grid.querySelector<HTMLElement>(`[data-widget-id="${id}"]`);
+    if (!element) return;
+    addedId.current = null;
+    element.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    element.focus({ preventScroll: true });
+  }, [layout, grid]);
+
+  // Escape finishes arranging, unless a dialog is open above.
+  useEffect(() => {
+    if (!editing || galleryOpen) return;
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector(".modal-backdrop")) setEditing(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [editing, galleryOpen]);
+
+  const removeWidget = useCallback(
+    (id: string) => {
+      if (!layout) return;
+      const index = layout.widgets.findIndex((w) => w.id === id);
+      const widget = layout.widgets[index];
+      if (!widget) return;
+      update((current) => ({ ...current, widgets: current.widgets.filter((w) => w.id !== id) }));
+      onNotice({
+        kind: "info",
+        text: format("widgetRemoved", { widget: t(WIDGET_INFO[widget.kind].title) }),
+        action: {
+          label: t("undo"),
+          icon: <UndoIcon />,
+          onAction: () =>
+            update((current) => {
+              if (current.widgets.some((w) => w.id === id)) return current;
+              const widgets = [...current.widgets];
+              widgets.splice(Math.min(index, widgets.length), 0, widget);
+              return { ...current, widgets };
+            }),
+        },
+      });
+    },
+    [layout, update, onNotice],
+  );
+
+  const addWidget = (kind: WidgetKind) => {
+    const widget = createWidget(kind);
+    addedId.current = widget.id;
+    update((current) => ({ ...current, widgets: [...current.widgets, widget] }));
+    setGalleryOpen(false);
+    setEditing(true);
+  };
+
+  const handleReset = async () => {
+    const ok = await confirm({
+      title: t("homeResetLayoutTitle"),
+      description: t("homeResetLayoutDescription"),
+      confirmLabel: t("homeResetLayout"),
+      confirmIcon: <RefreshIcon />,
+    });
+    if (ok) reset();
+  };
+
+  // --- Dragging a widget to another place -----------------------------------------
+
+  const handlePointerDown = (event: PointerEvent<HTMLElement>, id: string) => {
+    if (!editing || event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("button, input, textarea")) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const next: Drag = {
+      id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+      x: event.clientX,
+      y: event.clientY,
+      active: false,
+      lastTarget: null,
+    };
+    dragRef.current = next;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
+    const current = dragRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    const moved = Math.hypot(event.clientX - current.startX, event.clientY - current.startY);
+    if (!current.active && moved < DRAG_THRESHOLD) return;
+    const next: Drag = { ...current, x: event.clientX, y: event.clientY, active: true };
+    // The widget under the pointer, other than the one dragged, takes its place.
+    const over = document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .map((element) => element.closest<HTMLElement>("[data-widget-id]"))
+      .find((element) => element && element.dataset.widgetId !== current.id);
+    const targetId = over?.dataset.widgetId ?? null;
+    if (targetId && targetId !== current.lastTarget) {
+      update((layout) => moveWidget(layout, current.id, targetId));
+    }
+    next.lastTarget = targetId;
+    dragRef.current = next;
+    setDrag(next);
+  };
+
+  const endDrag = (event: PointerEvent<HTMLElement>) => {
+    if (dragRef.current?.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDrag(null);
+  };
+
+  // --- Resizing from the corner handle --------------------------------------------
+
+  const handleResizeDown = (event: PointerEvent<HTMLElement>, widget: Widget) => {
+    if (event.button !== 0 || !grid) return;
+    event.stopPropagation();
+    const width = grid.getBoundingClientRect().width;
+    resizeRef.current = {
+      id: widget.id,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      w: Math.min(widget.w, columns),
+      h: widget.h,
+      columnStep: (width - GAP * (columns - 1)) / columns + GAP,
+    };
+    setResizingId(widget.id);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleResizeMove = (event: PointerEvent<HTMLElement>) => {
+    const current = resizeRef.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    const w = current.w + Math.round((event.clientX - current.startX) / current.columnStep);
+    const h = current.h + Math.round((event.clientY - current.startY) / (ROW_HEIGHT + GAP));
+    update((layout) => resizeWidget(layout, current.id, Math.min(w, columns), h));
+  };
+
+  const endResize = (event: PointerEvent<HTMLElement>) => {
+    if (resizeRef.current?.pointerId !== event.pointerId) return;
+    resizeRef.current = null;
+    setResizingId(null);
+  };
+
+  /** Arrows move a widget among the others; with Shift they resize it; Delete removes it. */
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>, widget: Widget) => {
+    if (!editing || event.target !== event.currentTarget) return;
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (step !== undefined) {
+      event.preventDefault();
+      if (!event.shiftKey) {
+        update((layout) => moveWidgetBy(layout, widget.id, step));
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        update((layout) => resizeWidget(layout, widget.id, Math.min(widget.w, columns) + step, widget.h));
+      } else {
+        update((layout) => resizeWidget(layout, widget.id, widget.w, widget.h + step));
+      }
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      removeWidget(widget.id);
+    }
+  };
+
+  const dragged = drag?.active ? layout?.widgets.find((w) => w.id === drag.id) : undefined;
+
+  return (
+    <div className="empty-state home-screen">
+      <div className="home">
+        <div className={editing ? "home-toolbar editing" : "home-toolbar"}>
+          {editing ? (
+            <>
+              <span className="home-toolbar-hint settings-description">{t("homeEditHint")}</span>
+              <button type="button" className="button" onClick={() => void handleReset()}>
+                <RefreshIcon />
+                {t("homeResetLayout")}
+              </button>
+              <button type="button" className="button" onClick={() => setGalleryOpen(true)}>
+                <PlusIcon />
+                {t("widgetAdd")}
+              </button>
+              <button type="button" className="button primary" onClick={() => setEditing(false)}>
+                <CheckIcon />
+                {t("homeEditDone")}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="button home-customize" onClick={() => setEditing(true)}>
+              <LayoutIcon />
+              {t("homeCustomize")}
+            </button>
+          )}
+        </div>
+
+        {layout && layout.widgets.length === 0 && (
+          <div className="home-empty-layout">
+            <span className="icon-tile">
+              <LayoutIcon />
+            </span>
+            <strong>{t("homeEmptyTitle")}</strong>
+            <p className="settings-description">{t("homeEmptyDescription")}</p>
+            <button type="button" className="button primary" onClick={() => setGalleryOpen(true)}>
+              <PlusIcon />
+              {t("widgetAdd")}
+            </button>
+          </div>
+        )}
+
+        {layout && layout.widgets.length > 0 && (
+          <div
+            ref={setGrid}
+            className={editing ? "home-grid editing" : "home-grid"}
+            style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+          >
+            {layout.widgets.map((widget) => {
+              const Component = WIDGET_COMPONENTS[widget.kind];
+              const info = WIDGET_INFO[widget.kind];
+              const w = Math.min(widget.w, columns);
+              const classes = ["widget", `widget-kind-${widget.kind}`];
+              if (drag?.active && drag.id === widget.id) classes.push("dragging");
+              if (resizingId === widget.id) classes.push("resizing");
+              return (
+                <section
+                  key={widget.id}
+                  data-widget-id={widget.id}
+                  data-tour={widget.kind === "templates" ? "templates" : undefined}
+                  className={classes.join(" ")}
+                  style={{ gridColumn: `span ${w}`, gridRow: `span ${widget.h}` }}
+                  tabIndex={editing ? 0 : undefined}
+                  aria-label={editing ? format("widgetPosition", { widget: t(info.title), w: String(w), h: String(widget.h) }) : undefined}
+                  onPointerDown={(event) => handlePointerDown(event, widget.id)}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={endDrag}
+                  onPointerCancel={endDrag}
+                  onKeyDown={(event) => handleKeyDown(event, widget)}
+                >
+                  <div className="widget-body" inert={editing}>
+                    <Component
+                      widget={widget}
+                      context={props}
+                      editing={editing}
+                      onChange={(patch) => update((current) => patchWidget(current, widget.id, patch))}
+                    />
+                  </div>
+                  {editing && (
+                    <>
+                      <button
+                        type="button"
+                        className="widget-remove"
+                        onClick={() => removeWidget(widget.id)}
+                        aria-label={format("widgetRemove", { widget: t(info.title) })}
+                        title={format("widgetRemove", { widget: t(info.title) })}
+                      >
+                        <CloseIcon />
+                      </button>
+                      <span
+                        className="widget-resize"
+                        role="presentation"
+                        title={t("widgetResize")}
+                        onPointerDown={(event) => handleResizeDown(event, widget)}
+                        onPointerMove={handleResizeMove}
+                        onPointerUp={endResize}
+                        onPointerCancel={endResize}
+                      >
+                        <ResizeIcon />
+                      </span>
+                      {resizingId === widget.id && (
+                        <span className="widget-size" aria-live="polite">
+                          {w} × {widget.h}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {drag && dragged && (
+        <div
+          className="widget-ghost"
+          style={{
+            left: drag.x - drag.offsetX,
+            top: drag.y - drag.offsetY,
+            width: drag.width,
+            height: drag.height,
+          }}
+          aria-hidden="true"
+        >
+          <span className="widget-header-icon">{WIDGET_INFO[dragged.kind].icon}</span>
+          {t(WIDGET_INFO[dragged.kind].title)}
+        </div>
+      )}
+
+      {galleryOpen && layout && (
+        <WidgetGallery widgets={layout.widgets} onAdd={addWidget} onClose={() => setGalleryOpen(false)} />
+      )}
+    </div>
+  );
+}

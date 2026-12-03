@@ -21,8 +21,6 @@ import {
   CloseIcon,
   DatabaseIcon,
   DownloadIcon,
-  EyeIcon,
-  EyeOffIcon,
   FileTextIcon,
   FolderIcon,
   GlobeIcon,
@@ -34,7 +32,6 @@ import {
   MoonIcon,
   PaletteIcon,
   PlugIcon,
-  PlusIcon,
   RestoreIcon,
   SunIcon,
   TextIcon,
@@ -58,7 +55,6 @@ import {
 } from "../dateFormats";
 import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import { resolveTheme, type ThemePreference } from "../theme";
-import { setHomeSectionHidden, useHomeSectionHidden, type HomeSection } from "../homePreferences";
 import { SettingRow } from "../ui/SettingRow";
 import { ChoiceRow } from "./ChoiceRow";
 import { setHolidayRegionShown, useHolidayRegions } from "../calendar/holidayPreferences";
@@ -75,7 +71,6 @@ type SectionId =
   | "appearance-theme"
   | "appearance-text"
   | "appearance-layout"
-  | "appearance-home"
   | "calendar"
   | "data"
   | "integrations"
@@ -99,7 +94,6 @@ const NAV: NavEntry[] = [
       { id: "appearance-theme", label: "theme", icon: <SunIcon /> },
       { id: "appearance-text", label: "appearanceText", icon: <TextIcon /> },
       { id: "appearance-layout", label: "appearanceLayout", icon: <DensityIcon /> },
-      { id: "appearance-home", label: "homeSettingsTitle", icon: <HomeIcon /> },
     ],
   },
   { id: "calendar", label: "calendar", icon: <CalendarIcon /> },
@@ -220,7 +214,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {section === "appearance-theme" && <ThemeGroup {...props} />}
             {section === "appearance-text" && <TextSection />}
             {section === "appearance-layout" && <LayoutSection />}
-            {section === "appearance-home" && <HomeGroup />}
             {section === "calendar" && <CalendarGroup />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
@@ -616,35 +609,6 @@ function ThemeGroup(props: SettingsDialogProps) {
   );
 }
 
-/** Start screen sections the user can show or hide, in screen order. */
-const HOME_SECTIONS: { id: HomeSection; icon: ReactNode; title: MessageKey; description: MessageKey }[] = [
-  { id: "recent", icon: <ClockIcon />, title: "showRecentTitle", description: "showRecentDescription" },
-  { id: "templates", icon: <PlusIcon />, title: "showTemplatesTitle", description: "showTemplatesDescription" },
-];
-
-function HomeSectionRow({ section }: { section: (typeof HOME_SECTIONS)[number] }) {
-  const hidden = useHomeSectionHidden(section.id);
-  return (
-    <SettingRow
-      icon={section.icon}
-      title={t(section.title)}
-      description={t(section.description)}
-      action={
-        <button
-          type="button"
-          className="button"
-          aria-pressed={!hidden}
-          onClick={() => setHomeSectionHidden(section.id, !hidden)}
-        >
-          {hidden ? <EyeIcon /> : <EyeOffIcon />}
-          {t(hidden ? "show" : "hide")}
-        </button>
-      }
-    />
-  );
-}
-
-/** What the start screen shows. */
 /** How many holidays a place has this year, for its row. */
 function holidaysSummary(region: HolidayRegion): string {
   const year = new Date().getFullYear();
@@ -679,18 +643,6 @@ function CalendarGroup() {
             />
           );
         })}
-      </div>
-    </section>
-  );
-}
-
-function HomeGroup() {
-  return (
-    <section className="settings-group">
-      <div className="setting-rows">
-        {HOME_SECTIONS.map((section) => (
-          <HomeSectionRow key={section.id} section={section} />
-        ))}
       </div>
     </section>
   );

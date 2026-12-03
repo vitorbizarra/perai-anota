@@ -1,0 +1,210 @@
+// The start screen's widgets: which ones, in which order and at which size.
+// Each workspace has its own layout, saved in the database so it goes along
+// with backups; with none saved, the workspace shows the default layout.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { getHomeLayout, setHomeLayout } from "../api/home";
+
+export type WidgetKind =
+  | "greeting"
+  | "recent"
+  | "favorites"
+  | "agenda"
+  | "month"
+  | "quickNote"
+  | "templates"
+  | "pinnedPage"
+  | "tasks";
+
+/** A widget on the grid. Widgets flow in order, each taking `w` columns and `h` rows. */
+export interface Widget {
+  id: string;
+  kind: WidgetKind;
+  w: number;
+  h: number;
+  /** Pinned page: the page shown. */
+  pageId?: number | null;
+  /** Quick note: what it says. */
+  text?: string;
+}
+
+export interface HomeLayout {
+  version: 1;
+  widgets: Widget[];
+}
+
+/** Columns of the grid when it is wide enough; narrow windows show half. */
+export const GRID_COLUMNS = 4;
+export const MAX_ROWS = 4;
+
+/** Sizes a kind of widget can take, and whether the screen can hold several. */
+export interface WidgetSpec {
+  minW: number;
+  minH: number;
+  defaultW: number;
+  defaultH: number;
+  /** Several of it make sense, each with its own content. */
+  multiple: boolean;
+}
+
+export const WIDGET_SPECS: Record<WidgetKind, WidgetSpec> = {
+  greeting: { minW: 2, minH: 1, defaultW: 4, defaultH: 1, multiple: false },
+  recent: { minW: 1, minH: 1, defaultW: 2, defaultH: 2, multiple: false },
+  favorites: { minW: 1, minH: 1, defaultW: 2, defaultH: 2, multiple: false },
+  agenda: { minW: 1, minH: 2, defaultW: 2, defaultH: 2, multiple: false },
+  month: { minW: 1, minH: 2, defaultW: 1, defaultH: 2, multiple: false },
+  quickNote: { minW: 1, minH: 1, defaultW: 1, defaultH: 2, multiple: true },
+  templates: { minW: 1, minH: 2, defaultW: 2, defaultH: 2, multiple: false },
+  pinnedPage: { minW: 1, minH: 2, defaultW: 2, defaultH: 2, multiple: true },
+  tasks: { minW: 1, minH: 1, defaultW: 2, defaultH: 2, multiple: false },
+};
+
+/** Order of the kinds in the widget gallery. */
+export const WIDGET_KINDS = Object.keys(WIDGET_SPECS) as WidgetKind[];
+
+function isKind(value: unknown): value is WidgetKind {
+  return typeof value === "string" && value in WIDGET_SPECS;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** The size of a widget kept within what its kind allows. */
+export function clampSize(kind: WidgetKind, w: number, h: number): { w: number; h: number } {
+  const spec = WIDGET_SPECS[kind];
+  return { w: clamp(Math.round(w), spec.minW, GRID_COLUMNS), h: clamp(Math.round(h), spec.minH, MAX_ROWS) };
+}
+
+export function newWidgetId(): string {
+  return crypto.randomUUID();
+}
+
+/** A new widget of a kind, at its default size. */
+export function createWidget(kind: WidgetKind): Widget {
+  const spec = WIDGET_SPECS[kind];
+  const widget: Widget = { id: newWidgetId(), kind, w: spec.defaultW, h: spec.defaultH };
+  if (kind === "pinnedPage") widget.pageId = null;
+  if (kind === "quickNote") widget.text = "";
+  return widget;
+}
+
+// Before 0.2.0 the start screen could hide its "Recent" and "Templates"
+// sections; the default layout leaves out the ones the user hid.
+const LEGACY_HIDDEN_KEYS: Partial<Record<WidgetKind, string>> = {
+  recent: "perai-anota.home.recentHidden",
+  templates: "perai-anota.home.templatesHidden",
+};
+
+/** The layout of a workspace that has not changed its start screen. */
+export function defaultLayout(): HomeLayout {
+  const kinds: WidgetKind[] = ["greeting", "recent", "agenda", "templates", "tasks"];
+  return {
+    version: 1,
+    widgets: kinds
+      .filter((kind) => {
+        const key = LEGACY_HIDDEN_KEYS[kind];
+        return !key || localStorage.getItem(key) !== "true";
+      })
+      .map(createWidget),
+  };
+}
+
+/** Reads a saved layout, skipping whatever it does not understand. */
+export function parseLayout(json: string | null): HomeLayout {
+  if (json === null) return defaultLayout();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return defaultLayout();
+  }
+  const list = (parsed as { widgets?: unknown })?.widgets;
+  if (!Array.isArray(list)) return defaultLayout();
+  const seen = new Set<string>();
+  const widgets: Widget[] = [];
+  for (const item of list as Record<string, unknown>[]) {
+    if (typeof item !== "object" || item === null || !isKind(item.kind)) continue;
+    const id = typeof item.id === "string" && !seen.has(item.id) ? item.id : newWidgetId();
+    seen.add(id);
+    const size = clampSize(item.kind, Number(item.w) || 1, Number(item.h) || 1);
+    const widget: Widget = { id, kind: item.kind, ...size };
+    if (item.kind === "pinnedPage") widget.pageId = typeof item.pageId === "number" ? item.pageId : null;
+    if (item.kind === "quickNote") widget.text = typeof item.text === "string" ? item.text : "";
+    widgets.push(widget);
+  }
+  return { version: 1, widgets };
+}
+
+/** How long typing in a quick note or dragging waits before saving. */
+const SAVE_DELAY_MS = 500;
+
+/**
+ * The workspace's layout, null while it loads. Changes show at once and are
+ * saved shortly after; switching workspaces saves what was pending first.
+ */
+export function useHomeLayout(
+  workspaceId: number,
+  onError: (err: unknown) => void,
+): [HomeLayout | null, (update: (layout: HomeLayout) => HomeLayout) => void, () => void] {
+  const [layout, setLayout] = useState<HomeLayout | null>(null);
+  const pending = useRef<{ workspaceId: number; json: string | null } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+
+  const flush = useCallback(() => {
+    window.clearTimeout(timer.current);
+    const save = pending.current;
+    pending.current = null;
+    if (save) setHomeLayout(save.workspaceId, save.json).catch((err: unknown) => onErrorRef.current(err));
+  }, []);
+
+  const schedule = useCallback(
+    (json: string | null) => {
+      pending.current = { workspaceId, json };
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(flush, SAVE_DELAY_MS);
+    },
+    [workspaceId, flush],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    setLayout(null);
+    getHomeLayout(workspaceId)
+      .then((json) => {
+        if (!cancelled) setLayout(parseLayout(json));
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        onErrorRef.current(err);
+        setLayout(defaultLayout());
+      });
+    return () => {
+      cancelled = true;
+      flush();
+    };
+  }, [workspaceId, flush]);
+
+  const update = useCallback(
+    (change: (layout: HomeLayout) => HomeLayout) => {
+      setLayout((current) => {
+        if (!current) return current;
+        const next = change(current);
+        if (next !== current) schedule(JSON.stringify(next));
+        return next;
+      });
+    },
+    [schedule],
+  );
+
+  /** Back to the default layout, which is not saved: it follows later defaults. */
+  const reset = useCallback(() => {
+    setLayout(defaultLayout());
+    schedule(null);
+  }, [schedule]);
+
+  return [layout, update, reset];
+}

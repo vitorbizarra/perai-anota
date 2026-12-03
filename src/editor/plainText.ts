@@ -26,7 +26,8 @@ function isTableContent(content: unknown): content is TableContentLike {
   );
 }
 
-function inlineToText(content: unknown): string {
+/** The text of inline content, with page links by the title they show. */
+export function inlineToText(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   return content
