@@ -2251,6 +2251,289 @@ body.is-selecting-blocks {
   font-size: 13px;
 }
 
+/* A small text field inside a widget (checklist, countdown). */
+.widget-inline-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.widget-inline-input:focus {
+  border-color: var(--accent);
+}
+
+.widget-inline-input::placeholder {
+  color: var(--text-muted);
+}
+
+/* Big figures: days left, the pomodoro's time. */
+.widget-big-number {
+  font-size: 32px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Checklist */
+.widget-checklist {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -6px 6px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.widget-checklist li {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+
+.widget-checklist li:hover {
+  background: var(--bg-hover);
+}
+
+.widget-checklist label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.widget-checklist input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.widget-checklist label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-checklist li.done label span {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.widget-checklist-remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 2px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.widget-checklist li:hover .widget-checklist-remove,
+.widget-checklist-remove:focus-visible {
+  opacity: 1;
+}
+
+.widget-checklist-remove:hover {
+  color: var(--danger);
+}
+
+/* Countdown */
+.widget-countdown-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.widget-countdown-row {
+  display: flex;
+  gap: 6px;
+}
+
+.widget-countdown-row .button {
+  flex: none;
+  height: 30px;
+}
+
+.widget-countdown {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.widget-countdown-unit {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+/* Pomodoro */
+.widget-segmented {
+  display: inline-flex;
+  margin-right: 6px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+}
+
+.widget-segmented button {
+  padding: 2px 9px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.widget-segmented button.active {
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.widget-pomodoro {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 0;
+}
+
+.widget-pomodoro .widget-big-number.running {
+  color: var(--text);
+}
+
+.widget-pomodoro .widget-big-number:not(.running) {
+  color: var(--text-muted);
+}
+
+.widget-pomodoro-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.widget-round-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.widget-round-button:hover {
+  background: var(--bg-hover);
+}
+
+.widget-round-button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.widget-round-button.primary:hover {
+  filter: brightness(1.05);
+}
+
+.widget-progress-track {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--bg-hover);
+}
+
+.widget-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: width 0.3s linear;
+}
+
+.widget-pomodoro + .widget-progress-track {
+  margin-top: 8px;
+}
+
+/* Time progress */
+.widget-progress-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.widget-progress-label {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+/* Rediscover */
+.widget-random-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.widget-random-title .page-glyph {
+  width: auto;
+}
+
+/* Holidays */
+.widget-holiday-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.widget-holiday-date {
+  flex: none;
+  min-width: 70px;
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.widget-holiday.optional .widget-holiday-date {
+  color: var(--text-muted);
+}
+
 /* --- Widget gallery ------------------------------------------------------------- */
 
 .dialog.widget-gallery-dialog {

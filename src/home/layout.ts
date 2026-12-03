@@ -15,7 +15,29 @@ export type WidgetKind =
   | "quickNote"
   | "templates"
   | "pinnedPage"
-  | "tasks";
+  | "tasks"
+  | "checklist"
+  | "countdown"
+  | "pomodoro"
+  | "randomPage"
+  | "timeProgress"
+  | "holidays";
+
+/** An item of a checklist widget. */
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+/** A pomodoro widget's timer. */
+export interface PomodoroTimer {
+  mode: "focus" | "break";
+  /** When it rings, in milliseconds since the epoch; null while paused. */
+  endsAt: number | null;
+  /** Time left while paused, in milliseconds. */
+  remaining: number;
+}
 
 /** A widget on the grid. Widgets flow in order, each taking `w` columns and `h` rows. */
 export interface Widget {
@@ -27,6 +49,14 @@ export interface Widget {
   pageId?: number | null;
   /** Quick note: what it says. */
   text?: string;
+  /** Checklist: its items, in order. */
+  items?: ChecklistItem[];
+  /** Countdown: what it counts down to. */
+  title?: string;
+  /** Countdown: the day, YYYY-MM-DD; null until chosen. */
+  date?: string | null;
+  /** Pomodoro: the timer, kept so it goes on while another page is open. */
+  timer?: PomodoroTimer;
 }
 
 export interface HomeLayout {
@@ -58,7 +88,16 @@ export const WIDGET_SPECS: Record<WidgetKind, WidgetSpec> = {
   templates: { minW: 1, minH: 2, defaultW: 2, defaultH: 2, multiple: false },
   pinnedPage: { minW: 1, minH: 2, defaultW: 2, defaultH: 2, multiple: true },
   tasks: { minW: 1, minH: 1, defaultW: 2, defaultH: 2, multiple: false },
+  checklist: { minW: 1, minH: 2, defaultW: 1, defaultH: 2, multiple: true },
+  countdown: { minW: 1, minH: 1, defaultW: 1, defaultH: 1, multiple: true },
+  pomodoro: { minW: 1, minH: 1, defaultW: 1, defaultH: 1, multiple: false },
+  randomPage: { minW: 1, minH: 2, defaultW: 2, defaultH: 2, multiple: false },
+  timeProgress: { minW: 1, minH: 2, defaultW: 1, defaultH: 2, multiple: false },
+  holidays: { minW: 1, minH: 1, defaultW: 1, defaultH: 2, multiple: false },
 };
+
+export const FOCUS_MS = 25 * 60_000;
+export const BREAK_MS = 5 * 60_000;
 
 /** Order of the kinds in the widget gallery. */
 export const WIDGET_KINDS = Object.keys(WIDGET_SPECS) as WidgetKind[];
@@ -87,6 +126,12 @@ export function createWidget(kind: WidgetKind): Widget {
   const widget: Widget = { id: newWidgetId(), kind, w: spec.defaultW, h: spec.defaultH };
   if (kind === "pinnedPage") widget.pageId = null;
   if (kind === "quickNote") widget.text = "";
+  if (kind === "checklist") widget.items = [];
+  if (kind === "countdown") {
+    widget.title = "";
+    widget.date = null;
+  }
+  if (kind === "pomodoro") widget.timer = { mode: "focus", endsAt: null, remaining: FOCUS_MS };
   return widget;
 }
 
@@ -111,6 +156,24 @@ export function defaultLayout(): HomeLayout {
   };
 }
 
+function parseItems(value: unknown): ChecklistItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: Record<string, unknown>) =>
+    typeof item === "object" && item !== null && typeof item.text === "string"
+      ? [{ id: typeof item.id === "string" ? item.id : newWidgetId(), text: item.text, done: item.done === true }]
+      : [],
+  );
+}
+
+function parseTimer(value: unknown): PomodoroTimer {
+  const timer = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  const mode = timer.mode === "break" ? "break" : "focus";
+  const full = mode === "focus" ? FOCUS_MS : BREAK_MS;
+  const remaining = typeof timer.remaining === "number" && timer.remaining >= 0 ? Math.min(timer.remaining, full) : full;
+  const endsAt = typeof timer.endsAt === "number" ? timer.endsAt : null;
+  return { mode, endsAt, remaining };
+}
+
 /** Reads a saved layout, skipping whatever it does not understand. */
 export function parseLayout(json: string | null): HomeLayout {
   if (json === null) return defaultLayout();
@@ -132,6 +195,12 @@ export function parseLayout(json: string | null): HomeLayout {
     const widget: Widget = { id, kind: item.kind, ...size };
     if (item.kind === "pinnedPage") widget.pageId = typeof item.pageId === "number" ? item.pageId : null;
     if (item.kind === "quickNote") widget.text = typeof item.text === "string" ? item.text : "";
+    if (item.kind === "checklist") widget.items = parseItems(item.items);
+    if (item.kind === "countdown") {
+      widget.title = typeof item.title === "string" ? item.title : "";
+      widget.date = typeof item.date === "string" && /^d{4}-d{2}-d{2}$/.test(item.date) ? item.date : null;
+    }
+    if (item.kind === "pomodoro") widget.timer = parseTimer(item.timer);
     widgets.push(widget);
   }
   return { version: 1, widgets };

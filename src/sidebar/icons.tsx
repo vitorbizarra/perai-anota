@@ -574,3 +574,72 @@ export function GripIcon() {
     </svg>
   );
 }
+
+/** A box with a check mark, for a checklist. */
+export function ChecklistIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="2.2" />
+      <path d="M5.4 8.2l1.8 1.8 3.5-3.7" />
+    </svg>
+  );
+}
+
+/** An hourglass, for counting down. */
+export function HourglassIcon() {
+  return (
+    <svg {...common}>
+      <path d="M4 2h8M4 14h8" />
+      <path d="M5 2v1.8c0 1.3.7 2.4 1.8 3.1L8 8l1.2-.9A3.7 3.7 0 0 0 11 3.8V2" />
+      <path d="M5 14v-1.8c0-1.3.7-2.4 1.8-3.1L8 8l1.2.9a3.7 3.7 0 0 1 1.8 3.3V14" />
+    </svg>
+  );
+}
+
+/** A stopwatch, for a focus timer. */
+export function TimerIcon() {
+  return (
+    <svg {...common}>
+      <circle cx="8" cy="9" r="5.3" />
+      <path d="M8 6.2V9l1.8 1.2M6.3 1.8h3.4M12.4 4.1l1-1" />
+    </svg>
+  );
+}
+
+/** Bars partly filled, for the passing of time. */
+export function ProgressIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 4h11M2.5 8h11M2.5 12h11" strokeOpacity="0.35" />
+      <path d="M2.5 4h8M2.5 8h4.5M2.5 12h9.5" />
+    </svg>
+  );
+}
+
+/** A flag, for holidays. */
+export function FlagIcon() {
+  return (
+    <svg {...common}>
+      <path d="M3.5 14V2.5" />
+      <path d="M3.5 3h8.2l-1.6 2.7 1.6 2.8H3.5" />
+    </svg>
+  );
+}
+
+/** A triangle pointing right, to start. */
+export function PlayIcon() {
+  return (
+    <svg {...common}>
+      <path d="M5 3.2v9.6L12.5 8z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Two bars, to pause. */
+export function PauseIcon() {
+  return (
+    <svg {...common}>
+      <path d="M5.5 3.5v9M10.5 3.5v9" strokeWidth="2.2" />
+    </svg>
+  );
+}
