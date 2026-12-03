@@ -2608,6 +2608,10 @@ body.is-selecting-blocks {
   border-radius: 50%;
 }
 
+.mood-dot.future {
+  opacity: 0.25;
+}
+
 .mood-dot.today {
   outline: 1.5px solid var(--text-muted);
   outline-offset: 1px;
@@ -2714,9 +2718,15 @@ body.is-selecting-blocks {
   transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
 
-.habit-day:hover {
+.habit-day:hover:not(:disabled) {
   border-color: var(--accent);
   transform: scale(1.1);
+}
+
+.habit-day:disabled {
+  border-style: dashed;
+  cursor: default;
+  opacity: 0.45;
 }
 
 .habit-day.today {
@@ -2753,10 +2763,8 @@ body.is-selecting-blocks {
     grid-template-columns: minmax(0, 1fr) repeat(5, 20px) 30px;
   }
 
-  .habit-weekday.d0,
-  .habit-weekday.d1,
-  .habit-day.d0,
-  .habit-day.d1 {
+  .habit-weekday.outside5,
+  .habit-day.outside5 {
     display: none;
   }
 
@@ -2772,10 +2780,8 @@ body.is-selecting-blocks {
     grid-template-columns: minmax(0, 1fr) repeat(3, 20px) 30px;
   }
 
-  .habit-weekday.d2,
-  .habit-weekday.d3,
-  .habit-day.d2,
-  .habit-day.d3 {
+  .habit-weekday.outside3,
+  .habit-day.outside3 {
     display: none;
   }
 }

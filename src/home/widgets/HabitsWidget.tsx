@@ -6,17 +6,24 @@ import { CloseIcon } from "../../sidebar/icons";
 import { HABIT_DAYS_KEPT, newWidgetId, type Habit } from "../layout";
 import { WIDGET_INFO } from "../widgetCatalog";
 import type { WidgetProps } from "../widgetTypes";
-import { streakUpTo } from "./activity";
+import { calendarWeeks, streakUpTo } from "./activity";
 import { weekdayInitial } from "./MoodWidget";
 import { WidgetEmpty, WidgetHeader, useToday } from "./shared";
 
-/** Habits to keep up, with a tick for each of the last seven days and the streak. */
+/** Habits to keep up, with a tick for each day of this week and the streak. */
 export function HabitsWidget({ widget, editing, onChange }: WidgetProps) {
   const info = WIDGET_INFO[widget.kind];
   const today = useToday();
   const habits = widget.habits ?? [];
   const [draft, setDraft] = useState("");
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  // This week, as the calendar has it: days to come show, but cannot be ticked yet.
+  const days = calendarWeeks(today);
+  // A narrow widget shows five days, or three, always with today among them.
+  const now = days.indexOf(today);
+  const five = Math.min(Math.max(now - 2, 0), 2);
+  const three = Math.min(Math.max(now - 1, five), five + 2);
+  const hide = (i: number) =>
+    (i < five || i >= five + 5 ? " outside5" : "") + (i < three || i >= three + 3 ? " outside3" : "");
   const doneToday = habits.filter((habit) => habit.days.includes(today)).length;
 
   const save = (next: Habit[]) => {
@@ -53,7 +60,7 @@ export function HabitsWidget({ widget, editing, onChange }: WidgetProps) {
         <div className="habits-grid widget-scroll">
           <span />
           {days.map((day, i) => (
-            <span key={day} className={`habit-weekday d${i}${day === today ? " today" : ""}`} aria-hidden="true">
+            <span key={day} className={`habit-weekday${hide(i)}${day === today ? " today" : ""}`} aria-hidden="true">
               {weekdayInitial(day)}
             </span>
           ))}
@@ -80,8 +87,9 @@ export function HabitsWidget({ widget, editing, onChange }: WidgetProps) {
                     <button
                       key={day}
                       type="button"
-                      className={`habit-day d${i}${done ? " done" : ""}${day === today ? " today" : ""}`}
+                      className={`habit-day${hide(i)}${done ? " done" : ""}${day === today ? " today" : ""}`}
                       aria-pressed={done}
+                      disabled={day > today}
                       onClick={() => toggle(habit, day)}
                       title={`${habit.name}, ${formatDayTitle(day)}`}
                       aria-label={`${habit.name}, ${formatDayTitle(day)}`}

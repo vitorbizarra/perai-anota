@@ -1,4 +1,5 @@
 import { addDays, formatDayTitle, formatWeekdayShort } from "../../calendar/calendarDates";
+import { calendarWeeks } from "./activity";
 import { t, type MessageKey } from "../../i18n";
 import { MOOD_DAYS_KEPT, type MoodLevel } from "../layout";
 import { WIDGET_INFO } from "../widgetCatalog";
@@ -24,10 +25,10 @@ export function MoodWidget({ widget, onChange }: WidgetProps) {
   const today = useToday();
   const moods = widget.moods ?? {};
   const current = moods[today];
-  // A week in one row; taller, four weeks.
+  // This week in one row; taller, four weeks. Weeks start as in the calendar.
   const count = widget.h >= 2 ? 28 : 7;
-  const days = Array.from({ length: count }, (_, i) => addDays(today, i - count + 1));
-  const week = days.slice(-7).flatMap((day) => (moods[day] ? [moods[day]] : []));
+  const days = calendarWeeks(today, count / 7);
+  const week = Array.from({ length: 7 }, (_, i) => moods[addDays(today, -i)] ?? 0).filter((level) => level > 0);
   const average = week.length > 0 ? Math.round(week.reduce((sum, level) => sum + level, 0) / week.length) : null;
 
   const choose = (level: MoodLevel) => {
@@ -79,7 +80,7 @@ export function MoodWidget({ widget, onChange }: WidgetProps) {
             return (
               <span
                 key={day}
-                className={`mood-dot${level ? ` level-${level}` : ""}${day === today ? " today" : ""}`}
+                className={`mood-dot${level ? ` level-${level}` : ""}${day === today ? " today" : ""}${day > today ? " future" : ""}`}
                 title={`${formatDayTitle(day)}${level ? `: ${t(MOODS[level - 1].label)}` : ""}`}
               />
             );

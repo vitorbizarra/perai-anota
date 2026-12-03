@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { addDays, formatDayTitle, parseIsoDate, weekStartsOn } from "../../calendar/calendarDates";
+import { formatDayTitle } from "../../calendar/calendarDates";
 import { format, t } from "../../i18n";
 import { WIDGET_INFO } from "../widgetCatalog";
 import type { WidgetProps } from "../widgetTypes";
-import { useActivity } from "./activity";
+import { calendarWeeks, useActivity } from "./activity";
 import { WidgetHeader, useToday } from "./shared";
 
 const GAP = 3;
@@ -35,10 +35,8 @@ export function ActivityWidget({ widget, context }: WidgetProps) {
   const { cell, weeks } = useFit(map);
 
   const { cells, total } = useMemo(() => {
-    // The last column is this week: it starts on the week's first day.
-    const offset = (parseIsoDate(today).getDay() - weekStartsOn() + 7) % 7;
-    const first = addDays(today, -offset - (weeks - 1) * 7);
-    const shown = Array.from({ length: weeks * 7 }, (_, i) => addDays(first, i));
+    // The last column is this week, starting on the calendar's first day of the week.
+    const shown = calendarWeeks(today, weeks);
     // Levels split the days written on into four, so a busy month does not wash out the rest.
     const edits = shown
       .map((day) => activity.days.get(day)?.edits ?? 0)

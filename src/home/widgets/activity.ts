@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { listActivity, type ActivityDay } from "../../api/home";
-import { addDays } from "../../calendar/calendarDates";
+import { addDays, parseIsoDate, weekStartsOn } from "../../calendar/calendarDates";
 import type { HomeContext } from "../widgetTypes";
 import { useToday } from "./shared";
 
@@ -32,6 +32,13 @@ export function streakUpTo(today: string, has: (day: string) => boolean): number
     day = addDays(day, -1);
   }
   return streak;
+}
+
+/** The days of the weeks up to `today`'s, from the first day of the week as the calendar has it. */
+export function calendarWeeks(today: string, weeks = 1): string[] {
+  const offset = (parseIsoDate(today).getDay() - weekStartsOn() + 7) % 7;
+  const first = addDays(today, -offset - (weeks - 1) * 7);
+  return Array.from({ length: weeks * 7 }, (_, i) => addDays(first, i));
 }
 
 export function useActivity(context: Pick<HomeContext, "workspaceId" | "revision" | "onError">): Activity {
