@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { WORKSPACE_COLORS, workspaceColorKey, type Workspace } from "../api/workspaces";
+import { loadCustomTheme } from "../customTheme";
+import {
+  customPreviewStyle,
+  MODE_OPTIONS,
+  PALETTE_OPTIONS,
+  themeName,
+  ThemeSwatch,
+} from "../settings/themeOptions";
+import { loadThemePreference, type ThemePreference } from "../theme";
 import { EmojiPicker } from "../editor/EmojiPicker";
 import { t } from "../i18n";
 import { Dialog } from "../ui/Dialog";
@@ -64,7 +73,7 @@ export function WorkspaceAvatar({
 }
 
 /** Fields edited in the workspace dialog. */
-export type WorkspaceFields = Pick<Workspace, "name" | "icon" | "color">;
+export type WorkspaceFields = Pick<Workspace, "name" | "icon" | "color" | "theme">;
 
 interface WorkspaceSwitcherProps {
   workspaces: readonly Workspace[];
@@ -268,13 +277,62 @@ interface WorkspaceDialogProps {
   onSubmit: (fields: WorkspaceFields) => void;
 }
 
-/** Creates a workspace or edits its name, icon and initials color. */
+/**
+ * The workspace's theme: the app's (the first tile, showing the theme set in
+ * Settings) or one of its own, as a grid of small window pictures like the
+ * color swatches. The chosen theme's name shows next to the label.
+ */
+function WorkspaceThemeField(props: {
+  value: ThemePreference | null;
+  onChange: (theme: ThemePreference | null) => void;
+}) {
+  const { value, onChange } = props;
+  const appTheme = loadThemePreference();
+  const custom = customPreviewStyle(loadCustomTheme());
+  const options: { value: ThemePreference | null; tile: ThemePreference; label: string }[] = [
+    { value: null, tile: appTheme, label: t("workspaceThemeApp") },
+    ...[...MODE_OPTIONS, ...PALETTE_OPTIONS].map((o) => ({ value: o.value, tile: o.value, label: t(o.label) })),
+    { value: "custom", tile: "custom", label: t("themeCustom") },
+  ];
+  const label = value === null ? `${t("workspaceThemeApp")} (${themeName(appTheme)})` : themeName(value);
+  return (
+    <div className="field workspace-theme-field">
+      <span className="field-label" id="workspace-theme-label">
+        {t("workspaceThemeLabel")}
+        <span className="field-label-value">{label}</span>
+      </span>
+      <div className="theme-swatches" role="radiogroup" aria-labelledby="workspace-theme-label">
+        {options.map((option) => {
+          const selected = option.value === value;
+          return (
+            <button
+              key={option.value ?? "app"}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={option.label}
+              title={option.label}
+              className={`theme-swatch${selected ? " selected" : ""}${option.value === null ? " app-theme" : ""}`}
+              onClick={() => onChange(option.value)}
+            >
+              <ThemeSwatch theme={option.tile} style={option.tile === "custom" ? custom : undefined} />
+            </button>
+          );
+        })}
+      </div>
+      <span className="settings-description">{t("workspaceThemeDescription")}</span>
+    </div>
+  );
+}
+
+/** Creates a workspace or edits its name, icon, initials color and theme. */
 function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialogProps) {
   const creating = editing.kind === "create";
   const initial = creating ? null : editing.workspace;
   const [name, setName] = useState(initial?.name ?? "");
   const [icon, setIcon] = useState(initial?.icon ?? null);
   const [color, setColor] = useState(initial?.color ?? null);
+  const [theme, setTheme] = useState<ThemePreference | null>(initial?.theme ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const trimmed = name.trim();
   const id = initial?.id ?? nextId;
@@ -284,7 +342,7 @@ function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialo
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (creating && !trimmed) return;
-    onSubmit({ name: trimmed, icon, color });
+    onSubmit({ name: trimmed, icon, color, theme });
   };
 
   return (
@@ -371,6 +429,7 @@ function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialo
           </div>
         )}
 
+        <WorkspaceThemeField value={theme} onChange={setTheme} />
 
         <div className="dialog-footer dialog-footer-inline">
           <button type="button" className="button" onClick={onCancel}>

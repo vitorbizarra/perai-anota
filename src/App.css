@@ -531,6 +531,84 @@ body.is-resizing-sidebar {
     0 0 0 4px var(--accent);
 }
 
+/* A place's code as the tile of its row in Settings › Calendar. */
+.region-tile {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* The workspace's theme: small window pictures in a grid. */
+.field-label-value {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.workspace-theme-field .settings-description {
+  margin: 0;
+}
+
+.theme-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 8px;
+}
+
+.theme-swatch {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.theme-swatch .theme-preview {
+  width: 100%;
+  padding: 5px 0 0 5px;
+  border-radius: 8px;
+}
+
+.theme-swatch .theme-preview-window {
+  border-top-left-radius: 4px;
+}
+
+.theme-swatch .theme-preview-sidebar {
+  border-top-left-radius: 4px;
+}
+
+.theme-swatch .theme-preview-lines {
+  gap: 3px;
+  padding: 6px 5px;
+}
+
+.theme-swatch .theme-preview-lines span {
+  height: 3px;
+}
+
+.theme-swatch .theme-preview-lines span:first-child {
+  height: 4px;
+}
+
+.theme-swatch:hover .theme-preview {
+  border-color: var(--text-muted);
+}
+
+.theme-swatch.selected .theme-preview {
+  border-color: var(--accent);
+}
+
+/* "App theme" is set apart from the workspace's own choices. */
+.theme-swatch.app-theme .theme-preview {
+  border-style: dashed;
+}
+
+.theme-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .menu-label {
   padding: 6px 10px 4px;
   font-size: 11px;
@@ -2019,6 +2097,13 @@ kbd {
   padding-top: 0;
 }
 
+/* A dialog taller than the window scrolls instead of losing its top and bottom. */
+.modal-backdrop.scrollable {
+  align-items: safe center;
+  padding-block: 16px;
+  overflow-y: auto;
+}
+
 .settings-nav {
   display: flex;
   flex-direction: column;
@@ -3091,6 +3176,32 @@ kbd {
   margin-bottom: 2px;
 }
 
+/* A holiday: its name under the day's number, in red like the number;
+   an optional day off (ponto facultativo) in muted text. */
+.calendar-holiday {
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--danger);
+}
+
+.calendar-holiday.optional {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.calendar-day.holiday:not(.today, .outside) .calendar-day-number {
+  color: var(--danger);
+}
+
+.calendar-day.outside .calendar-holiday {
+  opacity: 0.6;
+}
+
 /* "+" at the top right of a day, shown while the pointer is over it. */
 .calendar-day-add {
   display: inline-flex;
@@ -3337,6 +3448,30 @@ kbd {
 .calendar-agenda-item:hover,
 .calendar-upcoming-item:hover {
   background: var(--bg-hover);
+}
+
+/* A holiday in the agenda: not an event, so it does not open. */
+.calendar-agenda-holiday {
+  --event-color: var(--danger);
+  cursor: default;
+}
+
+.calendar-agenda-holiday:hover {
+  background: transparent;
+}
+
+.calendar-agenda-holiday.optional {
+  --event-color: var(--text-muted);
+}
+
+.calendar-agenda-holiday .calendar-agenda-title {
+  white-space: normal;
+}
+
+/* "Facultativo" is wider than the times the column is sized for. */
+.calendar-agenda-holiday .calendar-agenda-time {
+  width: auto;
+  min-width: 58px;
 }
 
 .calendar-agenda-time {

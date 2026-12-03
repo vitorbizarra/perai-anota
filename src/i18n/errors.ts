@@ -13,6 +13,7 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["invalid icon", "errorInvalidIcon"],
   ["invalid cover", "errorInvalidCover"],
   ["invalid color", "errorInvalidColor"],
+  ["invalid theme", "errorInvalidTheme"],
   ["event not found", "errorEventNotFound"],
   ["invalid event date", "errorInvalidEventDate"],
   ["unsupported database version", "errorUnsupportedVersion"],

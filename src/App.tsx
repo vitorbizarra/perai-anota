@@ -97,7 +97,9 @@ function App() {
   const [trashedPage, setTrashedPage] = useState<Page | null>(null);
   /** Page being moved with the "move to" picker. */
   const [moveTargetId, setMoveTargetId] = useState<number | null>(null);
-  const theme = useTheme();
+  const currentWorkspace = workspaces.find((w) => w.id === workspaceId);
+  // Undefined until the workspaces load, so the startup theme stays meanwhile.
+  const theme = useTheme(currentWorkspace ? currentWorkspace.theme : undefined);
   const confirm = useConfirm();
   // Re-render the whole app when the UI language changes.
   const language = useLanguage();
@@ -477,8 +479,8 @@ function App() {
   const handleCreateWorkspace = async (fields: WorkspaceFields) => {
     try {
       const created = await createWorkspace(fields.name);
-      const workspace = { ...created, icon: fields.icon, color: fields.color };
-      if (fields.icon || fields.color) await updateWorkspace(created.id, fields);
+      const workspace = { ...created, ...fields };
+      if (fields.icon || fields.color || fields.theme) await updateWorkspace(created.id, fields);
       setWorkspaces((current) => [...current, workspace]);
       await switchWorkspace(workspace.id);
     } catch (err) {
@@ -912,7 +914,7 @@ function App() {
         ) : calendarOpen && workspaceId !== null ? (
           <CalendarView
             workspaceId={workspaceId}
-            workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+            workspaceName={workspaceLabel(currentWorkspace)}
             revision={externalRevision}
             onError={showError}
             onNotice={setNotice}
@@ -920,7 +922,7 @@ function App() {
         ) : (
           selectedId === null ? (
             <EmptyState
-              workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+              workspaceName={workspaceLabel(currentWorkspace)}
               searchShortcut={SEARCH_SHORTCUT_LABEL}
               onCreatePage={() => void handleCreatePage(null)}
               onSearch={() => setSearchOpen(true)}
@@ -952,7 +954,16 @@ function App() {
           onThemeChange={theme.setPreference}
           customTheme={theme.custom}
           onCustomThemeChange={theme.setCustomTheme}
-          workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+          workspaceTheme={currentWorkspace?.theme ?? null}
+          onClearWorkspaceTheme={() => {
+            if (currentWorkspace) void handleUpdateWorkspace(currentWorkspace.id, {
+                name: currentWorkspace.name,
+                icon: currentWorkspace.icon,
+                color: currentWorkspace.color,
+                theme: null,
+              });
+          }}
+          workspaceName={workspaceLabel(currentWorkspace)}
           canExportAll={pages.length > 0}
           busy={busy}
           onExportAll={handleExportAll}
@@ -988,7 +999,7 @@ function App() {
       {trashOpen && workspaceId !== null && (
         <TrashDialog
           workspaceId={workspaceId}
-          workspaceName={workspaceLabel(workspaces.find((w) => w.id === workspaceId))}
+          workspaceName={workspaceLabel(currentWorkspace)}
           onRestore={handleRestorePage}
           onOpen={(id) => void handleOpenTrashedPage(id)}
           onError={showError}

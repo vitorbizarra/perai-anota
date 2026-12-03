@@ -8,11 +8,11 @@ import { setupPrinting } from "./print";
 import { setupContextMenu } from "./contextMenu";
 import { setupShortcuts } from "./shortcuts";
 import { applyAppearance } from "./appearance";
-import { applyTheme, loadThemePreference } from "./theme";
+import { applyTheme, loadShownTheme } from "./theme";
 
 // Apply the saved theme and text settings before the first render to avoid a
 // flash of the wrong ones.
-applyTheme(loadThemePreference());
+applyTheme(loadShownTheme());
 applyAppearance();
 setupPrinting();
 setupContextMenu();

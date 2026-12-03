@@ -10,6 +10,26 @@ pub const WORKSPACE_COLORS: &[&str] = &[
     "blue", "purple", "green", "orange", "red", "sky", "lilac", "gray",
 ];
 
+/// Themes a workspace can use instead of the app's: the keys of
+/// `ThemePreference` in the frontend (`src/theme.ts`); keep both in sync.
+pub const WORKSPACE_THEMES: &[&str] = &[
+    "light",
+    "dark",
+    "system",
+    "custom",
+    "dracula",
+    "nord",
+    "gruvbox",
+    "solarized",
+    "catppuccin-latte",
+    "catppuccin-mocha",
+    "rose-pine",
+    "rose-pine-dawn",
+    "tokyo-night",
+    "sakura",
+    "sakura-night",
+];
+
 /// A separate set of pages. Every page belongs to exactly one workspace.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,6 +44,9 @@ pub struct Workspace {
     pub color: Option<String>,
     /// Listed first in the workspace menu.
     pub favorite: bool,
+    /// Theme shown while the workspace is open (a `WORKSPACE_THEMES` key);
+    /// `None` follows the app's theme.
+    pub theme: Option<String>,
 }
 
 pub(crate) fn workspace_exists(conn: &Connection, id: i64) -> Result<bool> {
@@ -35,7 +58,7 @@ pub(crate) fn workspace_exists(conn: &Connection, id: i64) -> Result<bool> {
 
 pub fn list_workspaces(conn: &Connection) -> Result<Vec<Workspace>> {
     let mut stmt = conn.prepare(
-        "SELECT id, name, position, icon, color, favorite FROM workspaces ORDER BY position",
+        "SELECT id, name, position, icon, color, favorite, theme FROM workspaces ORDER BY position",
     )?;
     let workspaces = stmt
         .query_map([], |row| {
@@ -46,6 +69,7 @@ pub fn list_workspaces(conn: &Connection) -> Result<Vec<Workspace>> {
                 icon: row.get(3)?,
                 color: row.get(4)?,
                 favorite: row.get(5)?,
+                theme: row.get(6)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -70,26 +94,34 @@ pub fn create_workspace(conn: &Connection, name: &str) -> Result<Workspace> {
         icon: None,
         color: None,
         favorite: false,
+        theme: None,
     })
 }
 
-/// Changes a workspace's name, emoji icon and initials color at once. An
-/// empty icon or color removes it.
-pub fn update_workspace(
-    conn: &Connection,
-    id: i64,
-    name: &str,
-    icon: Option<&str>,
-    color: Option<&str>,
-) -> Result<()> {
-    let icon = normalize_icon(icon)?;
-    let color = color.map(str::trim).filter(|c| !c.is_empty());
+/// What the workspace dialog edits: name, emoji icon, initials color and
+/// theme. An empty icon, color or theme removes it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct WorkspaceFields<'a> {
+    pub name: &'a str,
+    pub icon: Option<&'a str>,
+    pub color: Option<&'a str>,
+    pub theme: Option<&'a str>,
+}
+
+/// Changes a workspace's name, icon, color and theme at once.
+pub fn update_workspace(conn: &Connection, id: i64, fields: WorkspaceFields) -> Result<()> {
+    let icon = normalize_icon(fields.icon)?;
+    let color = fields.color.map(str::trim).filter(|c| !c.is_empty());
     if color.is_some_and(|c| !WORKSPACE_COLORS.contains(&c)) {
         return Err(Error::InvalidColor);
     }
+    let theme = fields.theme.map(str::trim).filter(|t| !t.is_empty());
+    if theme.is_some_and(|t| !WORKSPACE_THEMES.contains(&t)) {
+        return Err(Error::InvalidTheme);
+    }
     let updated = conn.execute(
-        "UPDATE workspaces SET name = ?2, icon = ?3, color = ?4 WHERE id = ?1",
-        params![id, name, icon, color],
+        "UPDATE workspaces SET name = ?2, icon = ?3, color = ?4, theme = ?5 WHERE id = ?1",
+        params![id, fields.name, icon, color, theme],
     )?;
     if updated == 0 {
         return Err(Error::WorkspaceNotFound);
@@ -198,23 +230,57 @@ mod tests {
         let work = create_workspace(&conn, "Trabalho").unwrap();
         assert_eq!((work.icon.as_deref(), work.color.as_deref()), (None, None));
 
-        update_workspace(&conn, work.id, "Empresa", Some("💼"), Some("green")).unwrap();
+        let fields = |name, icon, color| WorkspaceFields {
+            name,
+            icon,
+            color,
+            theme: None,
+        };
+        update_workspace(&conn, work.id, fields("Empresa", Some("💼"), Some("green"))).unwrap();
         let saved = list_workspaces(&conn).unwrap().pop().unwrap();
         assert_eq!(saved.name, "Empresa");
         assert_eq!(saved.icon.as_deref(), Some("💼"));
         assert_eq!(saved.color.as_deref(), Some("green"));
 
-        update_workspace(&conn, work.id, "Empresa", Some(""), None).unwrap();
+        update_workspace(&conn, work.id, fields("Empresa", Some(""), None)).unwrap();
         let saved = list_workspaces(&conn).unwrap().pop().unwrap();
         assert_eq!((saved.icon, saved.color), (None, None));
 
         assert!(matches!(
-            update_workspace(&conn, work.id, "x", None, Some("#ff0000")),
+            update_workspace(&conn, work.id, fields("x", None, Some("#ff0000"))),
             Err(Error::InvalidColor)
         ));
         assert!(matches!(
-            update_workspace(&conn, 99, "x", None, None),
+            update_workspace(&conn, 99, fields("x", None, None)),
             Err(Error::WorkspaceNotFound)
+        ));
+    }
+
+    #[test]
+    fn update_sets_and_clears_the_theme() {
+        let conn = open_in_memory().unwrap();
+        let work = create_workspace(&conn, "Trabalho").unwrap();
+        assert_eq!(work.theme, None);
+        let with_theme = |theme| WorkspaceFields {
+            name: "Trabalho",
+            theme,
+            ..Default::default()
+        };
+
+        update_workspace(&conn, work.id, with_theme(Some("dracula"))).unwrap();
+        assert_eq!(
+            list_workspaces(&conn).unwrap()[1].theme.as_deref(),
+            Some("dracula")
+        );
+        // Other workspaces keep following the app's theme.
+        assert_eq!(list_workspaces(&conn).unwrap()[0].theme, None);
+
+        update_workspace(&conn, work.id, with_theme(Some(""))).unwrap();
+        assert_eq!(list_workspaces(&conn).unwrap()[1].theme, None);
+
+        assert!(matches!(
+            update_workspace(&conn, work.id, with_theme(Some("neon"))),
+            Err(Error::InvalidTheme)
         ));
     }
 

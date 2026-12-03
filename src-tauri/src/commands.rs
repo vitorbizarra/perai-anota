@@ -61,9 +61,15 @@ pub async fn update_workspace(
     name: String,
     icon: Option<String>,
     color: Option<String>,
+    theme: Option<String>,
 ) -> Result<(), String> {
-    workspaces::update_workspace(&*db.lock()?, id, &name, icon.as_deref(), color.as_deref())
-        .map_err(to_message)
+    let fields = workspaces::WorkspaceFields {
+        name: &name,
+        icon: icon.as_deref(),
+        color: color.as_deref(),
+        theme: theme.as_deref(),
+    };
+    workspaces::update_workspace(&*db.lock()?, id, fields).map_err(to_message)
 }
 
 #[tauri::command]
