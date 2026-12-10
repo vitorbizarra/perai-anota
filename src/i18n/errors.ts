@@ -20,6 +20,7 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["invalid recurrence", "errorInvalidRecurrence"],
   ["event not found", "errorEventNotFound"],
   ["invalid event date", "errorInvalidEventDate"],
+  ["invalid reminder", "errorInvalidReminder"],
   ["unsupported database version", "errorUnsupportedVersion"],
   ["database error", "errorDatabase"],
   ["invalid backup target", "errorBackupTarget"],

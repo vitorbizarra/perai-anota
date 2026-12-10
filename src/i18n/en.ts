@@ -478,6 +478,7 @@ export const en: Record<MessageKey, string> = {
   scopeAllDescription: "The whole series, from the first one.",
   back: "Back",
   errorInvalidRecurrence: "The chosen repetition is invalid.",
+  errorInvalidReminder: "The chosen reminder is invalid.",
   eventColorDefault: "Accent color",
   eventNotesLabel: "Notes",
   eventNotesPlaceholder: "Place, details, links…",

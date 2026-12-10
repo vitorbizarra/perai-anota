@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use crate::db::events::{self, Event, EventFields, Scope, Target};
+use crate::db::events::{self, Event, EventFields, MAX_REMINDER_MINUTES, Scope, Target};
 use crate::db::labels;
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::recurrence::{Frequency, Recurrence};
@@ -53,6 +53,7 @@ pub fn definitions() -> Value {
             "end_time": { "type": "string", "description": "End time on the end date, HH:MM (24 hours). Needs start_time." },
             "notes": { "type": "string", "description": "Details, place, links: plain text." },
             "color": { "type": "string", "enum": WORKSPACE_COLORS, "description": "Event color; leave out (or empty) for the app's accent color." },
+            "reminder": { "type": ["integer", "null"], "minimum": 0, "maximum": MAX_REMINDER_MINUTES, "description": "Minutes before the start the app shows a notification (0 = when it starts); for an all-day event, counted from 09:00 on its first day. null removes it." },
             "recurrence": {
                 "type": ["object", "null"],
                 "description": "Makes the event repeat from its start date on; null stops it repeating.",
@@ -284,6 +285,31 @@ fn required_id(args: &Value, key: &str) -> Result<i64, String> {
 fn arg_clearable(args: &Value, key: &str) -> Option<Option<String>> {
     let value = arg_str(args, key)?.trim();
     Some((!value.is_empty()).then(|| value.to_string()))
+}
+
+/// The `reminder` argument: `Some(None)` for null (no reminder), `None` when absent.
+fn arg_reminder(args: &Value) -> Result<Option<Option<u32>>, String> {
+    match args.get("reminder") {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(value) => value
+            .as_u64()
+            .and_then(|m| u32::try_from(m).ok())
+            .filter(|&m| m <= MAX_REMINDER_MINUTES)
+            .map(|m| Some(Some(m)))
+            .ok_or_else(|| {
+                format!("`reminder` must be a number of minutes from 0 to {MAX_REMINDER_MINUTES}, or null.")
+            }),
+    }
+}
+
+/// A reminder for messages, e.g. ", reminder 10 min before".
+fn reminder_label(reminder: Option<u32>) -> String {
+    match reminder {
+        None => String::new(),
+        Some(0) => ", reminder when it starts".to_string(),
+        Some(minutes) => format!(", reminder {minutes} min before"),
+    }
 }
 
 fn workspace_label(workspace: &Workspace) -> &str {
@@ -766,6 +792,7 @@ fn event_entry(event: &Event, workspace: &Workspace) -> String {
     if let Some(rule) = &event.recurrence {
         line.push_str(&format!(", {}", recurrence_label(rule)));
     }
+    line.push_str(&reminder_label(event.reminder));
     line.push(')');
     if !event.notes.is_empty() {
         line.push_str(&format!("\n  Notes: {}", event.notes.replace('\n', "\n  ")));
@@ -927,14 +954,16 @@ fn create_event(conn: &mut Connection, args: &Value) -> ToolResult {
         notes: arg_str(args, "notes").unwrap_or("").to_string(),
         color: arg_clearable(args, "color").flatten(),
         recurrence: arg_recurrence(args)?.flatten(),
+        reminder: arg_reminder(args)?.flatten(),
     };
     let event = events::create_event(conn, workspace.id, &fields).map_err(db_error)?;
     Ok(format!(
-        "Created event “{}” (id {}) in workspace “{}”: {}.",
+        "Created event “{}” (id {}) in workspace “{}”: {}{}.",
         event_title(&event.title),
         event.id,
         workspace_label(&workspace),
-        event_when(&event)
+        event_when(&event),
+        reminder_label(event.reminder)
     ))
 }
 
@@ -952,6 +981,7 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         event.start_date = target.date.to_string();
     }
     let recurrence = arg_recurrence(args)?;
+    let reminder = arg_reminder(args)?;
     let keys = [
         "title",
         "start_date",
@@ -961,9 +991,12 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         "notes",
         "color",
     ];
-    if recurrence.is_none() && keys.iter().all(|key| arg_str(args, key).is_none()) {
+    if recurrence.is_none()
+        && reminder.is_none()
+        && keys.iter().all(|key| arg_str(args, key).is_none())
+    {
         return Err(format!(
-            "Nothing to update: give any of {}.",
+            "Nothing to update: give any of {}, recurrence, reminder.",
             keys.join(", ")
         ));
     }
@@ -1000,6 +1033,7 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         notes: arg_str(args, "notes").map_or_else(|| event.notes.clone(), str::to_string),
         color: arg_clearable(args, "color").unwrap_or_else(|| event.color.clone()),
         recurrence: recurrence.unwrap_or_else(|| event.recurrence.clone()),
+        reminder: reminder.unwrap_or(event.reminder),
     };
     let updated = events::update_event(conn, event.id, &fields, target).map_err(db_error)?;
     if updated.id != event.id {
@@ -1016,10 +1050,11 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         ));
     }
     Ok(format!(
-        "Updated event “{}” (id {}): {}.",
+        "Updated event “{}” (id {}): {}{}.",
         event_title(&updated.title),
         updated.id,
-        event_when(&updated)
+        event_when(&updated),
+        reminder_label(updated.reminder)
     ))
 }
 

@@ -612,6 +612,38 @@ mod tests {
     }
 
     #[test]
+    fn sets_and_removes_event_reminders() {
+        let mut s = server();
+        let (text, error) = tool(
+            &mut s,
+            "create_event",
+            json!({ "title": "Call", "start_date": "2026-12-02", "start_time": "14:00", "reminder": 10 }),
+        );
+        assert!(!error, "{text}");
+        assert!(text.ends_with(", reminder 10 min before."), "{text}");
+        let (text, _) = tool(
+            &mut s,
+            "list_events",
+            json!({ "from": "2026-12-02", "to": "2026-12-02" }),
+        );
+        assert!(text.contains("reminder 10 min before)"), "{text}");
+        let (text, error) = tool(
+            &mut s,
+            "update_event",
+            json!({ "event_id": 1, "reminder": null }),
+        );
+        assert!(!error, "{text}");
+        assert!(!text.contains("reminder"), "{text}");
+        let (text, error) = tool(
+            &mut s,
+            "update_event",
+            json!({ "event_id": 1, "reminder": -5 }),
+        );
+        assert!(error);
+        assert!(text.starts_with("`reminder` must be"), "{text}");
+    }
+
+    #[test]
     fn list_events_defaults_to_the_next_30_days() {
         let mut s = server();
         let today: String = s

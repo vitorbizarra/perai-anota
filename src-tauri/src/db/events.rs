@@ -7,6 +7,9 @@ use super::recurrence::{Recurrence, add_days, day_number};
 use super::workspaces::{WORKSPACE_COLORS, workspace_exists};
 use super::{Error, Result};
 
+/// The earliest a reminder can come: four weeks before the start.
+pub const MAX_REMINDER_MINUTES: u32 = 4 * 7 * 24 * 60;
+
 /// A calendar event, from its start date to its end date. Dates and times are
 /// local wall-clock text (see the `0008_events` migration), so they read the
 /// same in every time zone.
@@ -33,6 +36,9 @@ pub struct Event {
     pub color: Option<String>,
     /// How it repeats; `None` for an event that takes place once.
     pub recurrence: Option<Recurrence>,
+    /// Minutes before the start the app reminds of it (from 09:00 on the
+    /// first day for a whole-day event); `None` for no reminder.
+    pub reminder: Option<u32>,
 }
 
 /// Which occurrences of a repeating event a change or a deletion is for.
@@ -71,6 +77,8 @@ pub struct EventFields {
     pub color: Option<String>,
     #[serde(default)]
     pub recurrence: Option<Recurrence>,
+    #[serde(default)]
+    pub reminder: Option<u32>,
 }
 
 /// `EventFields` once checked: every value is in its stored form.
@@ -83,6 +91,7 @@ struct Normalized {
     notes: String,
     color: Option<String>,
     recurrence: Option<Recurrence>,
+    reminder: Option<u32>,
 }
 
 impl Normalized {
@@ -98,8 +107,8 @@ fn month_of(date: &str) -> u32 {
     date[5..7].parse().unwrap_or(1)
 }
 
-const COLUMNS: &str =
-    "id, workspace_id, title, start_date, end_date, start_time, end_time, notes, color, recurrence";
+const COLUMNS: &str = "id, workspace_id, title, start_date, end_date, start_time, end_time, notes, color, recurrence, \
+     reminder";
 
 fn from_row(row: &Row) -> rusqlite::Result<Event> {
     Ok(Event {
@@ -116,6 +125,7 @@ fn from_row(row: &Row) -> rusqlite::Result<Event> {
             .get::<_, Option<String>>(9)?
             .as_deref()
             .and_then(Recurrence::from_rrule),
+        reminder: row.get(10)?,
     })
 }
 
@@ -199,6 +209,9 @@ fn normalize(fields: &EventFields) -> Result<Normalized> {
     {
         return Err(Error::InvalidColor);
     }
+    if fields.reminder.is_some_and(|m| m > MAX_REMINDER_MINUTES) {
+        return Err(Error::InvalidReminder);
+    }
     let recurrence = fields
         .recurrence
         .as_ref()
@@ -213,6 +226,7 @@ fn normalize(fields: &EventFields) -> Result<Normalized> {
         end_time,
         notes: fields.notes.trim_end().to_string(),
         color,
+        reminder: fields.reminder,
     })
 }
 
@@ -292,24 +306,7 @@ pub fn create_event(conn: &Connection, workspace_id: i64, fields: &EventFields) 
     if !workspace_exists(conn, workspace_id)? {
         return Err(Error::WorkspaceNotFound);
     }
-    conn.execute(
-        "INSERT INTO events
-             (workspace_id, title, start_date, end_date, start_time, end_time, notes, color,
-              recurrence)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-        params![
-            workspace_id,
-            f.title,
-            f.start_date,
-            f.end_date,
-            f.start_time,
-            f.end_time,
-            f.notes,
-            f.color,
-            f.rrule()
-        ],
-    )?;
-    get_event(conn, conn.last_insert_rowid())
+    insert(conn, workspace_id, &f)
 }
 
 /// Changes an event. For a repeating one, `target` says which occurrences:
@@ -393,8 +390,8 @@ fn insert(conn: &Connection, workspace_id: i64, f: &Normalized) -> Result<Event>
     conn.execute(
         "INSERT INTO events
              (workspace_id, title, start_date, end_date, start_time, end_time, notes, color,
-              recurrence)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+              recurrence, reminder)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             workspace_id,
             f.title,
@@ -404,7 +401,8 @@ fn insert(conn: &Connection, workspace_id: i64, f: &Normalized) -> Result<Event>
             f.end_time,
             f.notes,
             f.color,
-            f.rrule()
+            f.rrule(),
+            f.reminder
         ],
     )?;
     get_event(conn, conn.last_insert_rowid())
@@ -431,7 +429,7 @@ fn update_series(conn: &Connection, series: &Event, f: &Normalized, shift: i64) 
     conn.execute(
         "UPDATE events
          SET title = ?2, start_date = ?3, end_date = ?4, start_time = ?5, end_time = ?6,
-             notes = ?7, color = ?8, recurrence = ?9,
+             notes = ?7, color = ?8, recurrence = ?9, reminder = ?10,
              updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER)
          WHERE id = ?1",
         params![
@@ -445,7 +443,8 @@ fn update_series(conn: &Connection, series: &Event, f: &Normalized, shift: i64) 
             f.color,
             recurrence
                 .as_ref()
-                .map(|rule| rule.to_rrule_in(month_of(&start)))
+                .map(|rule| rule.to_rrule_in(month_of(&start))),
+            f.reminder
         ],
     )?;
     if recurrence.is_none() {
@@ -882,5 +881,53 @@ mod tests {
             get_event(&conn, event.id),
             Err(Error::EventNotFound)
         ));
+    }
+
+    #[test]
+    fn keeps_reminders_and_their_occurrences() {
+        let mut conn = open_in_memory().unwrap();
+        let mut call = fields("Ligação", "2026-12-10", Some("14:00"), None);
+        call.reminder = Some(10);
+        let event = create_event(&conn, 1, &call).unwrap();
+        assert_eq!(event.reminder, Some(10));
+        call.reminder = None;
+        assert_eq!(
+            update_event(&mut conn, event.id, &call, None)
+                .unwrap()
+                .reminder,
+            None
+        );
+
+        // Each occurrence of a repeating event has the series' reminder, and
+        // one taken out of the series keeps it.
+        let mut class = weekly("Aula", "2026-12-03", None);
+        class.reminder = Some(30);
+        let series = create_event(&conn, 1, &class).unwrap();
+        let listed = list_events(&conn, 1, "2026-12-01", "2026-12-17").unwrap();
+        assert!(
+            listed
+                .iter()
+                .filter(|e| e.id == series.id)
+                .all(|e| e.reminder == Some(30))
+        );
+        let moved = update_event(
+            &mut conn,
+            series.id,
+            &EventFields {
+                start_date: "2026-12-10".into(),
+                ..class.clone()
+            },
+            at("2026-12-10", Scope::Single),
+        )
+        .unwrap();
+        assert_eq!(moved.reminder, Some(30));
+
+        call.reminder = Some(MAX_REMINDER_MINUTES + 1);
+        assert!(matches!(
+            create_event(&conn, 1, &call),
+            Err(Error::InvalidReminder)
+        ));
+        call.reminder = Some(MAX_REMINDER_MINUTES);
+        assert!(create_event(&conn, 1, &call).is_ok());
     }
 }

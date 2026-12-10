@@ -479,6 +479,7 @@ export const ptBR = {
   scopeAllDescription: "A série inteira, desde o primeiro.",
   back: "Voltar",
   errorInvalidRecurrence: "A repetição escolhida é inválida.",
+  errorInvalidReminder: "O lembrete escolhido é inválido.",
   eventColorDefault: "Cor de destaque",
   eventNotesLabel: "Anotações",
   eventNotesPlaceholder: "Local, detalhes, links…",
