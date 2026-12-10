@@ -1057,6 +1057,7 @@ function App() {
                 workspaceId={workspaceId}
                 workspaceName={workspaceLabel(currentWorkspace)}
                 pages={pages}
+                labels={labels}
                 recent={recentPages()}
                 revision={externalRevision}
                 searchShortcut={SEARCH_SHORTCUT_LABEL}

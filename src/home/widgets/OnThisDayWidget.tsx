@@ -61,7 +61,7 @@ export function OnThisDayWidget({ widget, context }: WidgetProps) {
             {groups.map((group) => (
               <section key={group.day} className="on-this-day-group">
                 <h3 className="widget-subtitle">{howLongAgo(group.day, today)}</h3>
-                <PageRows items={group.items} onOpen={context.onOpenPage} />
+                <PageRows items={group.items} labels={context.labels} onOpen={context.onOpenPage} />
               </section>
             ))}
           </div>

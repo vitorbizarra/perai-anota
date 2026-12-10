@@ -943,8 +943,8 @@ body.is-resizing-sidebar {
   text-overflow: ellipsis;
 }
 
-/* The page's labels as small dots after its title. */
-.tree-label-dots {
+/* A page's labels as small dots after its title, in lists of pages. */
+.label-dots {
   display: inline-flex;
   align-items: center;
   flex: none;
@@ -953,12 +953,12 @@ body.is-resizing-sidebar {
   padding-left: 4px;
 }
 
-.tree-label-dots .label-dot {
+.label-dots .label-dot {
   width: 7px;
   height: 7px;
 }
 
-.tree-label-more {
+.label-dots-more {
   color: var(--text-muted);
   font-size: 11px;
   line-height: 1;

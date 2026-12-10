@@ -11,7 +11,7 @@ import {
 
 import type { Label } from "../api/labels";
 import type { PageSummary } from "../api/pages";
-import { labelStyle, type LabelEditActions } from "../editor/PageLabels";
+import { LabelDots, type LabelEditActions } from "../editor/PageLabels";
 import { t } from "../i18n";
 import { PageGlyph } from "./PageGlyph";
 import { PageHoverCard, useHoverCard } from "./PageHoverCard";
@@ -85,8 +85,6 @@ export interface SidebarProps {
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 export const SEARCH_SHORTCUT_LABEL = IS_MAC ? "⌘K" : "Ctrl+K";
 export const SIDEBAR_SHORTCUT_LABEL = IS_MAC ? "⌘\\" : "Ctrl+\\";
-/** Label dots shown after a page's title; the rest are counted as "+N". */
-const MAX_SIDEBAR_DOTS = 3;
 
 /** Where the dragged page would land; `id: null` means the end of the root level. */
 interface DropHint {
@@ -463,7 +461,6 @@ function TreeItem(props: TreeItemProps) {
   const { page, labels, depth, childrenMap, isExpanded, isSelected, isRenaming } = props;
   const hasChildren = (childrenMap.get(page.id)?.length ?? 0) > 0;
   const label = page.title || t("untitledPage");
-  const labelNames = labels.map((l) => l.name).join(", ");
   // Pages with labels show them in a card on hover, instead of the plain tooltip.
   const hoverCard = useHoverCard();
   const rowClass = [
@@ -528,16 +525,7 @@ function TreeItem(props: TreeItemProps) {
           >
             <PageGlyph icon={page.icon} />
             <span className="tree-label-text">{label}</span>
-            {labels.length > 0 && (
-              <span className="tree-label-dots" aria-label={labelNames}>
-                {labels.slice(0, MAX_SIDEBAR_DOTS).map((l) => (
-                  <span key={l.id} className="label-dot" style={labelStyle(l.color)} />
-                ))}
-                {labels.length > MAX_SIDEBAR_DOTS && (
-                  <span className="tree-label-more">+{labels.length - MAX_SIDEBAR_DOTS}</span>
-                )}
-              </span>
-            )}
+            <LabelDots labels={labels} />
           </button>
         )}
         {hoverCard.anchor && !isRenaming && labels.length > 0 && (

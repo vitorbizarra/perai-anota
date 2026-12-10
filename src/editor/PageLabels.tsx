@@ -47,6 +47,22 @@ export function labelStyle(color: string): CSSProperties {
   return { "--label-color": WORKSPACE_COLORS[color] ?? WORKSPACE_COLORS.gray } as CSSProperties;
 }
 
+/** Labels shown after the most dots this shows; the rest are counted as "+N". */
+const MAX_DOTS = 3;
+
+/** A page's labels as small colored dots, for lists of pages. */
+export function LabelDots({ labels }: { labels: readonly Label[] }) {
+  if (labels.length === 0) return null;
+  return (
+    <span className="label-dots" aria-label={labels.map((l) => l.name).join(", ")}>
+      {labels.slice(0, MAX_DOTS).map((label) => (
+        <span key={label.id} className="label-dot" style={labelStyle(label.color)} />
+      ))}
+      {labels.length > MAX_DOTS && <span className="label-dots-more">+{labels.length - MAX_DOTS}</span>}
+    </span>
+  );
+}
+
 /** Lowercase, without accents, so "acao" finds "Ação". */
 function fold(text: string): string {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
