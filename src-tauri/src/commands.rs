@@ -13,6 +13,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::db::backup;
 use crate::db::events::{self, Event, EventFields, Scope, Target};
 use crate::db::home::{self, ActivityDay, OpenTask, PastWriting};
+use crate::db::labels::{self, Label};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
@@ -242,6 +243,47 @@ pub async fn set_page_cover(
     position: f64,
 ) -> Result<(), String> {
     pages::set_page_cover(&*db.lock()?, id, cover.as_deref(), position).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn set_page_labels(
+    db: State<'_, Db>,
+    id: i64,
+    label_ids: Vec<i64>,
+) -> Result<(), String> {
+    labels::set_page_labels(&mut *db.lock()?, id, &label_ids).map_err(to_message)
+}
+
+// --- Labels ------------------------------------------------------------------
+
+#[tauri::command]
+pub async fn list_labels(db: State<'_, Db>, workspace_id: i64) -> Result<Vec<Label>, String> {
+    labels::list_labels(&*db.lock()?, workspace_id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn create_label(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    name: String,
+    color: String,
+) -> Result<Label, String> {
+    labels::create_label(&*db.lock()?, workspace_id, &name, &color).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn update_label(
+    db: State<'_, Db>,
+    id: i64,
+    name: String,
+    color: String,
+) -> Result<(), String> {
+    labels::update_label(&*db.lock()?, id, &name, &color).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn delete_label(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    labels::delete_label(&*db.lock()?, id).map_err(to_message)
 }
 
 #[tauri::command]
