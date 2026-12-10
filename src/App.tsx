@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
@@ -41,7 +41,7 @@ import { recentVisits, recordVisit } from "./recentPages";
 import { extractPlainText } from "./editor/plainText";
 import type { PageTemplate } from "./templates/pageTemplates";
 import { PageEditor } from "./editor/PageEditor";
-import type { LabelActions } from "./editor/PageLabels";
+import type { LabelActions, LabelEditActions } from "./editor/PageLabels";
 import { HomeScreen } from "./home/HomeScreen";
 import { CalendarView } from "./calendar/CalendarView";
 import { PageMenu } from "./editor/PageMenu";
@@ -623,31 +623,9 @@ function App() {
   // picker edits too.
   const labelsRef = useRef(labels);
   labelsRef.current = labels;
-  const labelActions = useCallback(
-    (pageId: number): LabelActions => ({
-      onChange: (labelIds) => {
-        // Kept in the workspace's order, as the database lists them.
-        const order = new Map(labelsRef.current.map((label, index) => [label.id, index]));
-        const position = (id: number) => order.get(id) ?? Number.MAX_SAFE_INTEGER;
-        const sorted = [...labelIds].sort((a, b) => position(a) - position(b));
-        setPages((current) => current.map((p) => (p.id === pageId ? { ...p, labels: sorted } : p)));
-        setPageLabels(pageId, sorted).catch((err: unknown) => {
-          showError(err);
-          reloadPages();
-        });
-      },
-      onCreate: async (name, color) => {
-        if (workspaceId === null) return null;
-        try {
-          const label = await createLabel(workspaceId, name, color);
-          setLabels((current) => [...current, label]);
-          labelsRef.current = [...labelsRef.current, label];
-          return label;
-        } catch (err) {
-          showError(err);
-          return null;
-        }
-      },
+  /** Renames, recolors or deletes a workspace label, from a page or the sidebar. */
+  const labelEditing = useMemo<LabelEditActions>(
+    () => ({
       onUpdate: async (id, name, color) => {
         try {
           await updateLabel(id, name, color);
@@ -684,7 +662,36 @@ function App() {
         }
       },
     }),
-    [workspaceId, confirm, showError, reloadPages],
+    [confirm, showError],
+  );
+  const labelActions = useCallback(
+    (pageId: number): LabelActions => ({
+      onChange: (labelIds) => {
+        // Kept in the workspace's order, as the database lists them.
+        const order = new Map(labelsRef.current.map((label, index) => [label.id, index]));
+        const position = (id: number) => order.get(id) ?? Number.MAX_SAFE_INTEGER;
+        const sorted = [...labelIds].sort((a, b) => position(a) - position(b));
+        setPages((current) => current.map((p) => (p.id === pageId ? { ...p, labels: sorted } : p)));
+        setPageLabels(pageId, sorted).catch((err: unknown) => {
+          showError(err);
+          reloadPages();
+        });
+      },
+      onCreate: async (name, color) => {
+        if (workspaceId === null) return null;
+        try {
+          const label = await createLabel(workspaceId, name, color);
+          setLabels((current) => [...current, label]);
+          labelsRef.current = [...labelsRef.current, label];
+          return label;
+        } catch (err) {
+          showError(err);
+          return null;
+        }
+      },
+      ...labelEditing,
+    }),
+    [workspaceId, labelEditing, showError, reloadPages],
   );
 
   const handleToggleFavorite = useCallback(
@@ -841,6 +848,7 @@ function App() {
         <Sidebar
           pages={pages}
           labels={labels}
+          labelEditing={labelEditing}
           selectedId={selectedId}
           onSelect={setSelectedId}
           onCreate={handleCreatePage}

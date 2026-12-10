@@ -752,6 +752,43 @@ body.is-resizing-sidebar {
   overflow-y: auto;
 }
 
+.label-filter-menu.editing {
+  width: 260px;
+  max-height: none;
+  padding: 0;
+}
+
+.label-filter-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.label-filter-item > button[role="menuitemcheckbox"] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* `.menu button` is full width; the pencil is a small square on hover. */
+.menu .label-filter-edit {
+  flex: none;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--text-muted);
+  opacity: 0;
+}
+
+.label-filter-item:hover .label-filter-edit,
+.menu .label-filter-edit:focus-visible {
+  opacity: 1;
+}
+
+.menu .label-filter-edit:hover {
+  color: var(--text);
+}
+
 /* The labels being filtered by, above the tree. */
 .label-filter-active {
   display: flex;

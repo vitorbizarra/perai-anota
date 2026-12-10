@@ -1,29 +1,39 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { Label } from "../api/labels";
-import { labelStyle } from "../editor/PageLabels";
+import { LabelEditor, labelStyle, type LabelEditActions } from "../editor/PageLabels";
 import { format, t } from "../i18n";
-import { CheckIcon, CloseIcon, TagIcon } from "./icons";
+import { CheckIcon, CloseIcon, PencilIcon, TagIcon } from "./icons";
 
 interface LabelFilterButtonProps {
   labels: readonly Label[];
   /** Ids of the labels the tree is filtered by. */
   selected: readonly number[];
   onChange: (selected: number[]) => void;
+  /** Renames, recolors and deletes labels from the menu. */
+  editing: LabelEditActions;
 }
 
-/** Button in the pages heading that opens the list of labels to filter by. */
-export function LabelFilterButton({ labels, selected, onChange }: LabelFilterButtonProps) {
+/**
+ * Button in the pages heading that opens the list of labels to filter by,
+ * where each label can also be edited or deleted.
+ */
+export function LabelFilterButton({ labels, selected, onChange, editing }: LabelFilterButtonProps) {
   const [open, setOpen] = useState(false);
+  const [editingLabel, setEditingLabel] = useState<Label | null>(null);
   const rootRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    // A dialog the menu opened (the confirmation to delete) keeps it open.
+    const inDialog = (target: EventTarget | null) =>
+      target instanceof Element && target.closest(".modal-backdrop") !== null;
     const handlePointerDown = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (rootRef.current?.contains(event.target as Node) || inDialog(event.target)) return;
+      setOpen(false);
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape" && !document.querySelector(".modal-backdrop")) setOpen(false);
     };
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
@@ -41,7 +51,10 @@ export function LabelFilterButton({ labels, selected, onChange }: LabelFilterBut
       <button
         type="button"
         className={selected.length > 0 ? "icon-button active" : "icon-button"}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          setEditingLabel(null);
+          setOpen((current) => !current);
+        }}
         aria-label={t("filterByLabel")}
         title={t("filterByLabel")}
         aria-haspopup="menu"
@@ -49,27 +62,47 @@ export function LabelFilterButton({ labels, selected, onChange }: LabelFilterBut
       >
         <TagIcon />
       </button>
-      {open && (
+      {open && editingLabel && (
+        <div className="menu label-filter-menu editing">
+          <LabelEditor
+            key={editingLabel.id}
+            label={editingLabel}
+            actions={editing}
+            onDone={() => setEditingLabel(null)}
+          />
+        </div>
+      )}
+      {open && !editingLabel && (
         <div className="menu label-filter-menu" role="menu" aria-label={t("filterByLabel")}>
           <div className="menu-label">{t("filterByLabel")}</div>
           {labels.map((label) => {
             const checked = selected.includes(label.id);
             return (
-              <button
-                key={label.id}
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={checked}
-                onClick={() => toggle(label.id)}
-              >
-                <span className="label-dot" style={labelStyle(label.color)} />
-                <span className="menu-item-text">{label.name}</span>
-                {checked && (
-                  <span className="menu-item-check">
-                    <CheckIcon />
-                  </span>
-                )}
-              </button>
+              <div key={label.id} className="label-filter-item">
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={checked}
+                  onClick={() => toggle(label.id)}
+                >
+                  <span className="label-dot" style={labelStyle(label.color)} />
+                  <span className="menu-item-text">{label.name}</span>
+                  {checked && (
+                    <span className="menu-item-check">
+                      <CheckIcon />
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="label-filter-edit"
+                  onClick={() => setEditingLabel(label)}
+                  aria-label={t("editLabel")}
+                  title={t("editLabel")}
+                >
+                  <PencilIcon />
+                </button>
+              </div>
             );
           })}
         </div>

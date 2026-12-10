@@ -12,16 +12,20 @@ import {
   TrashIcon,
 } from "../sidebar/icons";
 
-/** What the page's label row can change; all of it lives in the app. */
-export interface LabelActions {
-  /** Replaces the page's labels. */
-  onChange: (labelIds: number[]) => void;
-  /** Creates a workspace label; resolves to null when it failed. */
-  onCreate: (name: string, color: string) => Promise<Label | null>;
+/** Changes to a workspace label, wherever it is edited from. */
+export interface LabelEditActions {
   /** Renames and recolors a label; resolves to whether it worked. */
   onUpdate: (id: number, name: string, color: string) => Promise<boolean>;
   /** Asks, then deletes a label everywhere; resolves to whether it was deleted. */
   onDelete: (label: Label) => Promise<boolean>;
+}
+
+/** What the page's label row can change; all of it lives in the app. */
+export interface LabelActions extends LabelEditActions {
+  /** Replaces the page's labels. */
+  onChange: (labelIds: number[]) => void;
+  /** Creates a workspace label; resolves to null when it failed. */
+  onCreate: (name: string, color: string) => Promise<Label | null>;
 }
 
 interface PageLabelsProps {
@@ -287,12 +291,12 @@ function LabelPicker({ all, selected, actions, onClose }: LabelPickerProps) {
 
 interface LabelEditorProps {
   label: Label;
-  actions: LabelActions;
+  actions: LabelEditActions;
   onDone: () => void;
 }
 
 /** Renames, recolors or deletes one label, inside the picker. */
-function LabelEditor({ label, actions, onDone }: LabelEditorProps) {
+export function LabelEditor({ label, actions, onDone }: LabelEditorProps) {
   const [name, setName] = useState(label.name);
   const [color, setColor] = useState(label.color);
   const [saving, setSaving] = useState(false);

@@ -11,7 +11,7 @@ import {
 
 import type { Label } from "../api/labels";
 import type { PageSummary } from "../api/pages";
-import { labelStyle } from "../editor/PageLabels";
+import { labelStyle, type LabelEditActions } from "../editor/PageLabels";
 import { t } from "../i18n";
 import { PageGlyph } from "./PageGlyph";
 import { PageHoverCard, useHoverCard } from "./PageHoverCard";
@@ -56,6 +56,8 @@ export interface SidebarProps {
   pages: readonly PageSummary[];
   /** The workspace's labels, shown as dots after the titles of their pages. */
   labels: readonly Label[];
+  /** Edits and deletes labels from the filter menu. */
+  labelEditing: LabelEditActions;
   selectedId: number | null;
   onSelect: (id: number) => void;
   onCreate: (parentId: ParentId) => void;
@@ -104,6 +106,7 @@ export function Sidebar(props: SidebarProps) {
   const {
     pages,
     labels,
+    labelEditing,
     selectedId,
     onSelect,
     onCreate,
@@ -351,6 +354,7 @@ export function Sidebar(props: SidebarProps) {
               labels={labels}
               selected={filterLabels.map((label) => label.id)}
               onChange={setLabelFilter}
+              editing={labelEditing}
             />
           )}
           <button
