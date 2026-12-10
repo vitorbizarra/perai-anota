@@ -53,6 +53,14 @@ export function PanelLeftIcon() {
   );
 }
 
+export function HashIcon() {
+  return (
+    <svg {...common}>
+      <path d="M6.5 2.5L5 13.5M11 2.5L9.5 13.5M2.5 6h11M2 10h11" />
+    </svg>
+  );
+}
+
 export function GearIcon() {
   return (
     <svg {...common} strokeWidth={1.3}>

@@ -27,8 +27,10 @@ import {
   GlobeIcon,
   HomeIcon,
   InfoIcon,
+  HashIcon,
   LockIcon,
   MapIcon,
+  PanelLeftIcon,
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
@@ -62,8 +64,11 @@ import { languageWeekStart } from "../calendar/calendarDates";
 import { setHolidayRegionShown, useHolidayRegions } from "../calendar/holidayPreferences";
 import { setWeekStart, useWeekStart, WEEK_STARTS, type WeekStart } from "../calendar/weekStartPreference";
 import {
+  DAY_PANELS,
   DEFAULT_DURATIONS,
   DEFAULT_STARTS,
+  OUTSIDE_DAYS,
+  WEEKEND_STYLES,
   setCalendarPreference,
   useCalendarPreferences,
 } from "../calendar/calendarPreferences";
@@ -676,6 +681,7 @@ function CalendarGroup() {
           />
         </div>
       </section>
+      <CalendarViewGroup />
       <NewEventsGroup />
       <HolidaysGroup />
     </>
@@ -718,6 +724,70 @@ function SelectRow<T extends string>({
         </span>
       }
     />
+  );
+}
+
+/** An on/off switch for the action of a settings row. */
+function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      className="switch"
+      aria-label={label}
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+    />
+  );
+}
+
+function CalendarViewGroup() {
+  const preferences = useCalendarPreferences();
+  return (
+    <section className="settings-group">
+      <h3>{t("calendarViewTitle")}</h3>
+      <div className="setting-rows">
+        <SettingRow
+          icon={<HashIcon />}
+          title={t("calendarWeekNumbersTitle")}
+          description={t("calendarWeekNumbersDescription")}
+          action={
+            <Switch
+              label={t("calendarWeekNumbersTitle")}
+              checked={preferences.weekNumbers}
+              onChange={(checked) => setCalendarPreference("weekNumbers", checked)}
+            />
+          }
+        />
+        <SelectRow
+          icon={<CalendarIcon />}
+          title={t("calendarWeekendsTitle")}
+          description={t("calendarWeekendsDescription")}
+          value={preferences.weekends}
+          options={WEEKEND_STYLES}
+          label={(option) => t(`calendarWeekends_${option}`)}
+          onChange={(value) => setCalendarPreference("weekends", value)}
+        />
+        <SelectRow
+          icon={<CalendarIcon />}
+          title={t("calendarOutsideDaysTitle")}
+          description={t("calendarOutsideDaysDescription")}
+          value={preferences.outsideDays}
+          options={OUTSIDE_DAYS}
+          label={(option) => t(`calendarOutsideDays_${option}`)}
+          onChange={(value) => setCalendarPreference("outsideDays", value)}
+        />
+        <SelectRow
+          icon={<PanelLeftIcon />}
+          title={t("calendarDayPanelTitle")}
+          description={t("calendarDayPanelDescription")}
+          value={preferences.dayPanel}
+          options={DAY_PANELS}
+          label={(option) => t(`calendarDayPanel_${option}`)}
+          onChange={(value) => setCalendarPreference("dayPanel", value)}
+        />
+      </div>
+    </section>
   );
 }
 

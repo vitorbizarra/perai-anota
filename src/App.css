@@ -5917,7 +5917,8 @@ kbd {
 .calendar-weekdays,
 .calendar-days {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* Set from the settings: week numbers, and the weekend narrower or hidden. */
+  grid-template-columns: var(--calendar-columns, repeat(7, minmax(0, 1fr)));
 }
 
 .calendar-weekdays {
@@ -5949,12 +5950,39 @@ kbd {
   transition: background 0.15s;
 }
 
-.calendar-day:nth-child(7n) {
+.calendar-day.last-column {
   border-right: 0;
 }
 
-.calendar-day:nth-last-child(-n + 7) {
+.calendar-day.last-row,
+.calendar-week-number.last-row {
   border-bottom: 0;
+}
+
+/* The week's number at the start of each row, when shown. */
+.calendar-week-head {
+  padding-inline: 0 !important;
+  text-align: center;
+}
+
+.calendar-week-number {
+  padding-top: 10px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* Days of the other months left empty. */
+.calendar-day.blank {
+  cursor: default;
+}
+
+.calendar-day.blank:hover {
+  background: var(--bg-sidebar);
 }
 
 .calendar-weekdays span.today {
@@ -6444,6 +6472,10 @@ kbd {
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
+}
+
+.calendar-body.no-panel {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (max-width: 1000px) {

@@ -24,6 +24,7 @@ import {
   UndoIcon,
 } from "../sidebar/icons";
 import type { Notice } from "../ui/Toast";
+import { isoWeekNumber, useCalendarPreferences } from "./calendarPreferences";
 import { useHolidayRegions } from "./holidayPreferences";
 import { recurrenceSummary } from "./RecurrenceField";
 import { holidaysBetween, type Holiday } from "./holidays";
@@ -115,6 +116,21 @@ function selectionTitle(days: readonly string[]): string {
   return format("calendarDaysSelected", { count: String(days.length) });
 }
 
+/** A row's week number (ISO 8601), counted from its Monday. */
+function WeekNumber({ days, lastRow }: { days: readonly Date[]; lastRow: boolean }) {
+  const monday = days.find((day) => day.getDay() === 1) ?? days[0];
+  const week = isoWeekNumber(monday);
+  return (
+    <div
+      role="rowheader"
+      className={lastRow ? "calendar-week-number last-row" : "calendar-week-number"}
+      title={format("calendarWeekNumber", { week: String(week) })}
+    >
+      {week}
+    </div>
+  );
+}
+
 /** The calendar page: a month of events, and the agenda of the chosen days. */
 export function CalendarView({ initialDay, workspaceId, workspaceName, revision, onError, onNotice }: CalendarViewProps) {
   const [selection, setSelection] = useState<DaySelection>(() => singleDay(initialDay ?? todayIso()));
@@ -131,6 +147,30 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
   const weekStart = useWeekStart();
 
   const days = useMemo(() => monthGrid(month.year, month.month), [month, weekStart]);
+  const preferences = useCalendarPreferences();
+  /** The weekday columns shown (0 to 6 in the grid's order), without the weekend when it is hidden. */
+  const columns = useMemo(
+    () =>
+      [0, 1, 2, 3, 4, 5, 6].filter((column) => {
+        const weekday = days[column].getDay();
+        return preferences.weekends !== "hidden" || (weekday !== 0 && weekday !== 6);
+      }),
+    [days, preferences.weekends],
+  );
+  /** The grid's columns: the week numbers, then each day, the weekend narrower when asked. */
+  const gridColumns = [
+    preferences.weekNumbers ? "36px" : "",
+    ...columns.map((column) => {
+      const weekday = days[column].getDay();
+      const narrow = preferences.weekends === "narrow" && (weekday === 0 || weekday === 6);
+      return narrow ? "minmax(0, 0.55fr)" : "minmax(0, 1fr)";
+    }),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  // The panel beside the month: always there, or opened by a click on a day until closed.
+  const [panelOpened, setPanelOpened] = useState(false);
+  const showPanel = preferences.dayPanel === "always" || panelOpened;
   const chosen = useMemo(() => sortedDays(selection), [selection]);
   // Load the days on screen and every chosen day, which may be in other months.
   const gridFirst = toIsoDate(days[0]);
@@ -220,6 +260,12 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
     }
     // Picking several days never jumps to another month under the pointer.
     setSelection((current) => clickDay(current, iso, { toggle, shift: event.shiftKey }));
+  };
+
+  /** A click on a day of the month, which also opens the panel when it opens on click. */
+  const handleGridDayClick = (iso: string, event: MouseEvent) => {
+    if (preferences.dayPanel === "onClick") setPanelOpened(true);
+    handleDayClick(iso, event);
   };
 
   /** Shift + click would otherwise select the text of the days in between. */
@@ -315,6 +361,8 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
   const todayIndex = days.findIndex((day) => toIsoDate(day) === today);
   /** The weekday column holding today, when today is on screen. */
   const todayColumn = todayIndex < 0 ? -1 : todayIndex % 7;
+  const weekdays = weekdayNames();
+  const lastWeekFirst = days.length - 7;
   const agendaCount = agenda.reduce((total, group) => total + group.events.length, 0);
 
   return (
@@ -366,313 +414,361 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
         </div>
       </header>
 
-      <div className="calendar-body">
+      <div className={showPanel ? "calendar-body" : "calendar-body no-panel"}>
         <div
           className="calendar-month"
           role="grid"
           aria-multiselectable="true"
           aria-label={formatMonthTitle(month.year, month.month)}
+          style={{ "--calendar-columns": gridColumns } as CSSProperties}
         >
           <div className="calendar-weekdays" role="row">
-            {weekdayNames().map((name, column) => (
-              <span
-                key={name}
-                role="columnheader"
-                className={column === todayColumn ? "today" : undefined}
-              >
-                {name}
+            {preferences.weekNumbers && (
+              <span role="columnheader" className="calendar-week-head" title={t("calendarWeekNumbersTitle")}>
+                {t("calendarWeekShort")}
+              </span>
+            )}
+            {columns.map((column) => (
+              <span key={column} role="columnheader" className={column === todayColumn ? "today" : undefined}>
+                {weekdays[column]}
               </span>
             ))}
           </div>
           <div className="calendar-days">
-            {days.map((day, index) => {
-              const iso = toIsoDate(day);
-              const weekStart = index % 7 === 0;
-              const isSelected = selection.days.has(iso);
-              const dayEvents = eventsByDay.get(iso) ?? [];
-              const dayHolidays = holidays.get(iso) ?? [];
-              // A holiday's line takes the place of one event, on every day of
-              // its week, so bars over several days stay in line.
-              const weekFirst = index - (index % 7);
-              const weekHasHoliday = days
-                .slice(weekFirst, weekFirst + 7)
-                .some((other) => holidays.has(toIsoDate(other)));
-              const maxChips = weekHasHoliday ? MAX_CHIPS - 1 : MAX_CHIPS;
-              const hidden = dayEvents.length - maxChips;
-              const className = [
-                "calendar-day",
-                day.getMonth() !== month.month && "outside",
-                (day.getDay() === 0 || day.getDay() === 6) && "weekend",
-                dayHolidays.some((holiday) => !holiday.optional) && "holiday",
-                iso === today && "today",
-                isSelected && "selected",
-                // Chosen neighbors join into one highlighted block.
-                isSelected && !weekStart && selection.days.has(addDays(iso, -1)) && "joins-before",
-                isSelected && index % 7 !== 6 && selection.days.has(addDays(iso, 1)) && "joins-after",
-                isSelected && index >= 7 && selection.days.has(addDays(iso, -7)) && "joins-above",
-                isSelected && index < days.length - 7 && selection.days.has(addDays(iso, 7)) && "joins-below",
-                several && iso === selection.anchor && "anchor",
-              ]
-                .filter(Boolean)
-                .join(" ");
-              return (
-                <div
-                  key={iso}
-                  role="gridcell"
-                  aria-selected={isSelected}
-                  className={className}
-                  onMouseDown={preventTextSelection}
-                  onClick={(e) => handleDayClick(iso, e)}
-                  onDoubleClick={() => setEditing({ kind: "create", dates: [iso] })}
-                >
-                  <div className="calendar-day-head">
-                    <button
-                      type="button"
-                      className="calendar-day-number"
-                      aria-label={formatDayTitle(iso)}
-                      aria-current={iso === today ? "date" : undefined}
-                      onClick={(e) => handleDayClick(iso, e)}
-                    >
-                      {day.getDate()}
-                    </button>
-                    <button
-                      type="button"
-                      className="calendar-day-add"
-                      aria-label={format("calendarAddEventOn", { day: formatDayTitle(iso) })}
-                      title={format("calendarAddEventOn", { day: formatDayTitle(iso) })}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditing({ kind: "create", dates: [iso] });
-                      }}
-                      onDoubleClick={(e) => e.stopPropagation()}
-                    >
-                      <PlusIcon />
-                    </button>
+            {Array.from({ length: days.length / 7 }, (_, row) => row * 7).flatMap((weekFirst) => [
+              preferences.weekNumbers && (
+                <WeekNumber
+                  key={`week:${weekFirst}`}
+                  days={days.slice(weekFirst, weekFirst + 7)}
+                  lastRow={weekFirst === lastWeekFirst}
+                />
+              ),
+              ...columns.map((column, position) => {
+                const index = weekFirst + column;
+                const day = days[index];
+                const iso = toIsoDate(day);
+                const weekStart = position === 0;
+                const lastColumn = position === columns.length - 1;
+                const lastRow = weekFirst === lastWeekFirst;
+                const outside = day.getMonth() !== month.month;
+                if (outside && preferences.outsideDays === "blank") {
+                  return (
+                    <div
+                      key={iso}
+                      role="gridcell"
+                      aria-hidden="true"
+                      className={["calendar-day outside blank", lastColumn && "last-column", lastRow && "last-row"]
+                        .filter(Boolean)
+                        .join(" ")}
+                    />
+                  );
+                }
+                /** The days shown before and after this one in its row, if any. */
+                const previousIso = position > 0 ? toIsoDate(days[weekFirst + columns[position - 1]]) : null;
+                const nextIso = lastColumn ? null : toIsoDate(days[weekFirst + columns[position + 1]]);
+                const weekday = day.getDay();
+                const isSelected = selection.days.has(iso);
+                const dayEvents = eventsByDay.get(iso) ?? [];
+                const dayHolidays = holidays.get(iso) ?? [];
+                // A holiday's line takes the place of one event, on every day of
+                // its week, so bars over several days stay in line.
+                const weekHasHoliday = columns.some((other) => holidays.has(toIsoDate(days[weekFirst + other])));
+                const maxChips = weekHasHoliday ? MAX_CHIPS - 1 : MAX_CHIPS;
+                const hidden = dayEvents.length - maxChips;
+                const className = [
+                  "calendar-day",
+                  outside && "outside",
+                  preferences.weekends !== "plain" && (weekday === 0 || weekday === 6) && "weekend",
+                  lastColumn && "last-column",
+                  lastRow && "last-row",
+                  dayHolidays.some((holiday) => !holiday.optional) && "holiday",
+                  iso === today && "today",
+                  isSelected && "selected",
+                  // Chosen neighbors join into one highlighted block.
+                  isSelected && previousIso !== null && selection.days.has(previousIso) && "joins-before",
+                  isSelected && nextIso !== null && selection.days.has(nextIso) && "joins-after",
+                  isSelected && index >= 7 && selection.days.has(addDays(iso, -7)) && "joins-above",
+                  isSelected && index < days.length - 7 && selection.days.has(addDays(iso, 7)) && "joins-below",
+                  several && iso === selection.anchor && "anchor",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                return (
+                  <div
+                    key={iso}
+                    role="gridcell"
+                    aria-selected={isSelected}
+                    className={className}
+                    onMouseDown={preventTextSelection}
+                    onClick={(e) => handleGridDayClick(iso, e)}
+                    onDoubleClick={() => setEditing({ kind: "create", dates: [iso] })}
+                  >
+                    <div className="calendar-day-head">
+                      <button
+                        type="button"
+                        className="calendar-day-number"
+                        aria-label={formatDayTitle(iso)}
+                        aria-current={iso === today ? "date" : undefined}
+                        onClick={(e) => handleGridDayClick(iso, e)}
+                      >
+                        {day.getDate()}
+                      </button>
+                      <button
+                        type="button"
+                        className="calendar-day-add"
+                        aria-label={format("calendarAddEventOn", { day: formatDayTitle(iso) })}
+                        title={format("calendarAddEventOn", { day: formatDayTitle(iso) })}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditing({ kind: "create", dates: [iso] });
+                        }}
+                        onDoubleClick={(e) => e.stopPropagation()}
+                      >
+                        <PlusIcon />
+                      </button>
+                    </div>
+                    {weekHasHoliday && dayHolidays.length === 0 && (
+                      <span className="calendar-holiday" aria-hidden="true">
+                        {" "}
+                      </span>
+                    )}
+                    {dayHolidays.length > 0 && (
+                      <span
+                        className={`calendar-holiday${dayHolidays.every((h) => h.optional) ? " optional" : ""}`}
+                        title={dayHolidays.map((holiday) => holidayLabel(holiday, severalRegions)).join("\n")}
+                      >
+                        {/* A holiday of both places, such as Christmas, shows once. */}
+                        {[...new Set(dayHolidays.map((holiday) => holiday.name))].join(" · ")}
+                      </span>
+                    )}
+                    {dayEvents.slice(0, hidden > 0 ? maxChips - 1 : maxChips).map((event) => {
+                      const title = event.title || t("untitledEvent");
+                      const multiDay = isMultiDay(event);
+                      const starts = iso === event.startDate;
+                      // A bar over several days names the event where it starts
+                      // and again at the start of each week.
+                      const labelled = !multiDay || starts || weekStart;
+                      const chipClass = [
+                        "calendar-chip",
+                        (multiDay || !event.startTime) && "all-day",
+                        multiDay && "span",
+                        multiDay && !starts && "continues-before",
+                        multiDay && iso !== event.endDate && "continues-after",
+                      ]
+                        .filter(Boolean)
+                        .join(" ");
+                      return (
+                        <button
+                          key={occurrenceKey(event)}
+                          type="button"
+                          className={chipClass}
+                          style={eventStyle(event)}
+                          title={`${formatEventWhen(event)} · ${title}`}
+                          aria-label={`${title}, ${formatEventWhen(event)}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!selection.days.has(iso)) setSelection(singleDay(iso));
+                            setEditing({ kind: "edit", event });
+                          }}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                        >
+                          {event.startTime && starts && (
+                            <span className="calendar-chip-time">{formatEventTime(event.startTime)}</span>
+                          )}
+                          <span className="calendar-chip-title">{labelled ? title : " "}</span>
+                        </button>
+                      );
+                    })}
+                    {hidden > 0 && (
+                      <button
+                        type="button"
+                        className="calendar-more"
+                        onMouseDown={preventTextSelection}
+                        onClick={(e) => {
+                          // The panel lists the events that do not fit, so it opens even when hidden.
+                          setPanelOpened(true);
+                          handleDayClick(iso, e);
+                        }}
+                      >
+                        {format("calendarMoreEvents", { count: String(hidden + 1) })}
+                      </button>
+                    )}
                   </div>
-                  {weekHasHoliday && dayHolidays.length === 0 && (
-                    <span className="calendar-holiday" aria-hidden="true">
-                      {" "}
-                    </span>
-                  )}
-                  {dayHolidays.length > 0 && (
-                    <span
-                      className={`calendar-holiday${dayHolidays.every((h) => h.optional) ? " optional" : ""}`}
-                      title={dayHolidays.map((holiday) => holidayLabel(holiday, severalRegions)).join("\n")}
-                    >
-                      {/* A holiday of both places, such as Christmas, shows once. */}
-                      {[...new Set(dayHolidays.map((holiday) => holiday.name))].join(" · ")}
-                    </span>
-                  )}
-                  {dayEvents.slice(0, hidden > 0 ? maxChips - 1 : maxChips).map((event) => {
-                    const title = event.title || t("untitledEvent");
-                    const multiDay = isMultiDay(event);
-                    const starts = iso === event.startDate;
-                    // A bar over several days names the event where it starts
-                    // and again at the start of each week.
-                    const labelled = !multiDay || starts || weekStart;
-                    const chipClass = [
-                      "calendar-chip",
-                      (multiDay || !event.startTime) && "all-day",
-                      multiDay && "span",
-                      multiDay && !starts && "continues-before",
-                      multiDay && iso !== event.endDate && "continues-after",
-                    ]
-                      .filter(Boolean)
-                      .join(" ");
+                );
+                }),
+            ])}
+          </div>
+        </div>
+
+        {showPanel && (
+          <aside className="calendar-agenda" aria-live="polite">
+            <div className="calendar-agenda-card">
+              <header className="calendar-agenda-header">
+                {several ? (
+                  <span className="calendar-date-tile">
+                    <span className="calendar-date-tile-top">{t("calendarDaysUnit")}</span>
+                    <span className="calendar-date-tile-day">{chosen.length}</span>
+                  </span>
+                ) : (
+                  <span className="calendar-date-tile">
+                    <span className="calendar-date-tile-top">{formatWeekdayShort(chosen[0])}</span>
+                    <span className="calendar-date-tile-day">{parseIsoDate(chosen[0]).getDate()}</span>
+                  </span>
+                )}
+                <div className="calendar-agenda-heading">
+                  <h2>{selectionTitle(chosen)}</h2>
+                  <span className="settings-description">
+                    {countLabel(agendaCount, "calendarEventsNone", "calendarEventsOne", "calendarEventsMany")}
+                  </span>
+                </div>
+                {several && (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => setSelection((current) => singleDay(current.anchor))}
+                    aria-label={t("calendarClearSelection")}
+                    title={`${t("calendarClearSelection")} (Esc)`}
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
+                {!several && preferences.dayPanel !== "always" && (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => setPanelOpened(false)}
+                    aria-label={t("calendarClosePanel")}
+                    title={t("calendarClosePanel")}
+                  >
+                    <CloseIcon />
+                  </button>
+                )}
+              </header>
+
+              {agenda.length > 0 ? (
+                agenda.map(({ day, events: dayEvents, holidays: dayHolidays }) => (
+                  <section key={day} className="calendar-agenda-group">
+                    {several && <h3 className="calendar-agenda-day">{formatDayTitle(day)}</h3>}
+                    {dayHolidays.map((holiday) => (
+                      <div
+                        key={`${holiday.region}:${holiday.name}`}
+                        className={`calendar-agenda-item calendar-agenda-holiday${holiday.optional ? " optional" : ""}`}
+                      >
+                        <span className="calendar-agenda-time">
+                          <strong>{t(holiday.optional ? "holidayOptionalShort" : "holiday")}</strong>
+                        </span>
+                        <span className="calendar-agenda-bar" aria-hidden="true" />
+                        <span className="calendar-agenda-text">
+                          <span className="calendar-agenda-title">{holiday.name}</span>
+                          {severalRegions && (
+                            <span className="settings-description">{t(`region_${holiday.region}`)}</span>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                    {dayEvents.map((event) => (
+                      <button
+                        key={occurrenceKey(event)}
+                        type="button"
+                        className="calendar-agenda-item"
+                        style={eventStyle(event)}
+                        onClick={() => setEditing({ kind: "edit", event })}
+                      >
+                        <span className="calendar-agenda-time">
+                          {isMultiDay(event) ? (
+                            <strong>
+                              {format("calendarDaysCount", { count: String(daysBetween(event.startDate, event.endDate) + 1) })}
+                            </strong>
+                          ) : event.startTime ? (
+                            <>
+                              <strong>{formatEventTime(event.startTime)}</strong>
+                              {event.endTime && <span>{formatEventTime(event.endTime)}</span>}
+                            </>
+                          ) : (
+                            <strong>{t("calendarAllDay")}</strong>
+                          )}
+                        </span>
+                        <span className="calendar-agenda-bar" aria-hidden="true" />
+                        <span className="calendar-agenda-text">
+                          <span className="calendar-agenda-title">{event.title || t("untitledEvent")}</span>
+                          {isMultiDay(event) && (
+                            <span className="settings-description">{formatEventWhen(event)}</span>
+                          )}
+                          {event.recurrence && (
+                            <span className="settings-description">{recurrenceSummary(event.recurrence)}</span>
+                          )}
+                          {event.notes && <span className="calendar-agenda-notes">{event.notes}</span>}
+                        </span>
+                      </button>
+                    ))}
+                  </section>
+                ))
+              ) : (
+                <div className="calendar-agenda-empty">
+                  <span className="icon-tile">
+                    <CalendarIcon />
+                  </span>
+                  <span className="settings-description">
+                    {t(several ? "calendarSelectionEmpty" : "calendarDayEmpty")}
+                  </span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="button calendar-agenda-add"
+                onClick={() => setEditing({ kind: "create", dates: chosen })}
+              >
+                <PlusIcon />
+                {t("calendarAddEvent")}
+              </button>
+            </div>
+
+            <section className="calendar-upcoming">
+              <h2 className="home-section-title">
+                <ClockIcon />
+                {t("calendarUpcoming")}
+              </h2>
+              {upcoming.length > 0 ? (
+                <div className="calendar-upcoming-list">
+                  {upcoming.map((event) => {
+                    // An event that began earlier is shown on today.
+                    const shownDay = event.startDate < today ? today : event.startDate;
                     return (
                       <button
                         key={occurrenceKey(event)}
                         type="button"
-                        className={chipClass}
+                        className="calendar-upcoming-item"
                         style={eventStyle(event)}
-                        title={`${formatEventWhen(event)} · ${title}`}
-                        aria-label={`${title}, ${formatEventWhen(event)}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!selection.days.has(iso)) setSelection(singleDay(iso));
-                          setEditing({ kind: "edit", event });
-                        }}
-                        onDoubleClick={(e) => e.stopPropagation()}
+                        onClick={() => selectOnly(shownDay)}
                       >
-                        {event.startTime && starts && (
-                          <span className="calendar-chip-time">{formatEventTime(event.startTime)}</span>
-                        )}
-                        <span className="calendar-chip-title">{labelled ? title : " "}</span>
+                        <span className="calendar-date-tile small">
+                          <span className="calendar-date-tile-top">{formatMonthShort(shownDay)}</span>
+                          <span className="calendar-date-tile-day">{parseIsoDate(shownDay).getDate()}</span>
+                        </span>
+                        <span className="calendar-agenda-text">
+                          <span className="calendar-agenda-title">{event.title || t("untitledEvent")}</span>
+                          <span className="settings-description">{formatEventWhen(event)}</span>
+                        </span>
                       </button>
                     );
                   })}
-                  {hidden > 0 && (
-                    <button
-                      type="button"
-                      className="calendar-more"
-                      onMouseDown={preventTextSelection}
-                      onClick={(e) => handleDayClick(iso, e)}
-                    >
-                      {format("calendarMoreEvents", { count: String(hidden + 1) })}
-                    </button>
-                  )}
                 </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <aside className="calendar-agenda" aria-live="polite">
-          <div className="calendar-agenda-card">
-            <header className="calendar-agenda-header">
-              {several ? (
-                <span className="calendar-date-tile">
-                  <span className="calendar-date-tile-top">{t("calendarDaysUnit")}</span>
-                  <span className="calendar-date-tile-day">{chosen.length}</span>
-                </span>
               ) : (
-                <span className="calendar-date-tile">
-                  <span className="calendar-date-tile-top">{formatWeekdayShort(chosen[0])}</span>
-                  <span className="calendar-date-tile-day">{parseIsoDate(chosen[0]).getDate()}</span>
-                </span>
+                <p className="home-empty settings-description">{t("calendarUpcomingEmpty")}</p>
               )}
-              <div className="calendar-agenda-heading">
-                <h2>{selectionTitle(chosen)}</h2>
-                <span className="settings-description">
-                  {countLabel(agendaCount, "calendarEventsNone", "calendarEventsOne", "calendarEventsMany")}
-                </span>
-              </div>
-              {several && (
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() => setSelection((current) => singleDay(current.anchor))}
-                  aria-label={t("calendarClearSelection")}
-                  title={`${t("calendarClearSelection")} (Esc)`}
-                >
-                  <CloseIcon />
-                </button>
-              )}
-            </header>
+            </section>
 
-            {agenda.length > 0 ? (
-              agenda.map(({ day, events: dayEvents, holidays: dayHolidays }) => (
-                <section key={day} className="calendar-agenda-group">
-                  {several && <h3 className="calendar-agenda-day">{formatDayTitle(day)}</h3>}
-                  {dayHolidays.map((holiday) => (
-                    <div
-                      key={`${holiday.region}:${holiday.name}`}
-                      className={`calendar-agenda-item calendar-agenda-holiday${holiday.optional ? " optional" : ""}`}
-                    >
-                      <span className="calendar-agenda-time">
-                        <strong>{t(holiday.optional ? "holidayOptionalShort" : "holiday")}</strong>
-                      </span>
-                      <span className="calendar-agenda-bar" aria-hidden="true" />
-                      <span className="calendar-agenda-text">
-                        <span className="calendar-agenda-title">{holiday.name}</span>
-                        {severalRegions && (
-                          <span className="settings-description">{t(`region_${holiday.region}`)}</span>
-                        )}
-                      </span>
-                    </div>
-                  ))}
-                  {dayEvents.map((event) => (
-                    <button
-                      key={occurrenceKey(event)}
-                      type="button"
-                      className="calendar-agenda-item"
-                      style={eventStyle(event)}
-                      onClick={() => setEditing({ kind: "edit", event })}
-                    >
-                      <span className="calendar-agenda-time">
-                        {isMultiDay(event) ? (
-                          <strong>
-                            {format("calendarDaysCount", { count: String(daysBetween(event.startDate, event.endDate) + 1) })}
-                          </strong>
-                        ) : event.startTime ? (
-                          <>
-                            <strong>{formatEventTime(event.startTime)}</strong>
-                            {event.endTime && <span>{formatEventTime(event.endTime)}</span>}
-                          </>
-                        ) : (
-                          <strong>{t("calendarAllDay")}</strong>
-                        )}
-                      </span>
-                      <span className="calendar-agenda-bar" aria-hidden="true" />
-                      <span className="calendar-agenda-text">
-                        <span className="calendar-agenda-title">{event.title || t("untitledEvent")}</span>
-                        {isMultiDay(event) && (
-                          <span className="settings-description">{formatEventWhen(event)}</span>
-                        )}
-                        {event.recurrence && (
-                          <span className="settings-description">{recurrenceSummary(event.recurrence)}</span>
-                        )}
-                        {event.notes && <span className="calendar-agenda-notes">{event.notes}</span>}
-                      </span>
-                    </button>
-                  ))}
-                </section>
-              ))
-            ) : (
-              <div className="calendar-agenda-empty">
-                <span className="icon-tile">
-                  <CalendarIcon />
-                </span>
-                <span className="settings-description">
-                  {t(several ? "calendarSelectionEmpty" : "calendarDayEmpty")}
-                </span>
-              </div>
-            )}
-
-            <button
-              type="button"
-              className="button calendar-agenda-add"
-              onClick={() => setEditing({ kind: "create", dates: chosen })}
-            >
-              <PlusIcon />
-              {t("calendarAddEvent")}
-            </button>
-          </div>
-
-          <section className="calendar-upcoming">
-            <h2 className="home-section-title">
-              <ClockIcon />
-              {t("calendarUpcoming")}
-            </h2>
-            {upcoming.length > 0 ? (
-              <div className="calendar-upcoming-list">
-                {upcoming.map((event) => {
-                  // An event that began earlier is shown on today.
-                  const shownDay = event.startDate < today ? today : event.startDate;
-                  return (
-                    <button
-                      key={occurrenceKey(event)}
-                      type="button"
-                      className="calendar-upcoming-item"
-                      style={eventStyle(event)}
-                      onClick={() => selectOnly(shownDay)}
-                    >
-                      <span className="calendar-date-tile small">
-                        <span className="calendar-date-tile-top">{formatMonthShort(shownDay)}</span>
-                        <span className="calendar-date-tile-day">{parseIsoDate(shownDay).getDate()}</span>
-                      </span>
-                      <span className="calendar-agenda-text">
-                        <span className="calendar-agenda-title">{event.title || t("untitledEvent")}</span>
-                        <span className="settings-description">{formatEventWhen(event)}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="home-empty settings-description">{t("calendarUpcomingEmpty")}</p>
-            )}
-          </section>
-
-          <div className="calendar-hints settings-description">
-            <span>
-              <kbd>{TOGGLE_KEY_LABEL}</kbd> {t("calendarHintToggle")}
-            </span>
-            <span>
-              <kbd>Shift</kbd> {t("calendarHintRange")}
-            </span>
-          </div>
-        </aside>
+            <div className="calendar-hints settings-description">
+              <span>
+                <kbd>{TOGGLE_KEY_LABEL}</kbd> {t("calendarHintToggle")}
+              </span>
+              <span>
+                <kbd>Shift</kbd> {t("calendarHintRange")}
+              </span>
+            </div>
+          </aside>
+        )}
       </div>
 
       {editing && (
