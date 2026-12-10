@@ -728,6 +728,74 @@ body.is-resizing-sidebar {
   color: var(--text-muted);
 }
 
+.sidebar-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Filter by label: the button in the pages heading and its menu. */
+.label-filter {
+  position: relative;
+  display: inline-flex;
+}
+
+.label-filter .icon-button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.label-filter-menu {
+  z-index: 40;
+  min-width: 200px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+/* The labels being filtered by, above the tree. */
+.label-filter-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: -4px 12px 8px;
+}
+
+.label-filter-active .label-badge {
+  font-size: 12px;
+}
+
+.label-filter-active .label-badge-name {
+  padding: 4px 9px;
+}
+
+.label-filter-clear {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.label-filter-clear:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.label-filter-empty {
+  margin: 4px 18px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* An ancestor shown only to place a matching page in the tree. */
+.tree-row.context .tree-label {
+  color: var(--text-muted);
+}
+
 .icon-button {
   display: inline-flex;
   align-items: center;
