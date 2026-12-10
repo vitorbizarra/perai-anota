@@ -1,3 +1,4 @@
+use super::events::MAX_REMINDER_MINUTES;
 use std::fmt;
 
 /// Errors returned by the database layer. The `Display` text is stable and
@@ -16,8 +17,12 @@ pub enum Error {
     InvalidColor,
     InvalidTheme,
     InvalidRecurrence,
+    InvalidLabel,
+    LabelExists,
+    LabelNotFound,
     EventNotFound,
     InvalidEventDate,
+    InvalidReminder,
     UnsupportedSchemaVersion(i64),
     MigrationIntegrity(i64),
     BackupTargetIsDatabase,
@@ -48,8 +53,17 @@ impl fmt::Display for Error {
             Error::InvalidColor => write!(f, "invalid color"),
             Error::InvalidTheme => write!(f, "invalid theme"),
             Error::InvalidRecurrence => write!(f, "invalid recurrence"),
+            Error::InvalidLabel => {
+                write!(f, "invalid label: expected a name of 1 to 40 characters")
+            }
+            Error::LabelExists => write!(f, "label already exists"),
+            Error::LabelNotFound => write!(f, "label not found"),
             Error::EventNotFound => write!(f, "event not found"),
             Error::InvalidEventDate => write!(f, "invalid event date or time"),
+            Error::InvalidReminder => write!(
+                f,
+                "invalid reminder: expected 0 to {MAX_REMINDER_MINUTES} minutes before the start"
+            ),
             Error::UnsupportedSchemaVersion(v) => {
                 write!(
                     f,

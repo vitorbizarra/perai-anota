@@ -307,6 +307,106 @@ mod tests {
     }
 
     #[test]
+    fn sets_lists_and_clears_page_labels() {
+        let mut s = server();
+        let (text, error) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Duna", "labels": ["Livros", "Ficção"] }),
+        );
+        assert!(!error, "{text}");
+        let id = created_id(&text);
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(page.contains("Labels: Livros, Ficção"), "{page}");
+        let (list, _) = tool(&mut s, "list_pages", json!({}));
+        assert!(
+            list.contains(&format!("Duna (id {id}) [Livros, Ficção]")),
+            "{list}"
+        );
+        assert!(list.ends_with("Labels: Livros, Ficção"), "{list}");
+
+        // Names match existing labels ignoring case; the content is kept.
+        tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "content": "Herbert" }),
+        );
+        let (text, error) = tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "labels": ["ficção", "Lido"] }),
+        );
+        assert!(!error, "{text}");
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(
+            page.contains("Labels: Ficção, Lido") && page.contains("Herbert"),
+            "{page}"
+        );
+
+        // An empty list removes them; the workspace keeps its labels.
+        tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "labels": [] }),
+        );
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(!page.contains("Labels:"), "{page}");
+        let (list, _) = tool(&mut s, "list_pages", json!({}));
+        assert!(list.ends_with("Labels: Livros, Ficção, Lido"), "{list}");
+
+        // Search and list by label.
+        let (other, _) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Fundação", "labels": ["Lido"] }),
+        );
+        let other = created_id(&other);
+        tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "labels": ["Ficção"] }),
+        );
+        let (found, error) = tool(&mut s, "search_pages", json!({ "labels": ["lido"] }));
+        assert!(!error, "{found}");
+        assert!(
+            found.contains(&format!("(id {other}")) && !found.contains("Duna"),
+            "{found}"
+        );
+        let (found, _) = tool(
+            &mut s,
+            "search_pages",
+            json!({ "query": "herbert", "labels": ["Ficção"] }),
+        );
+        assert!(found.contains("Duna"), "{found}");
+        let (found, _) = tool(
+            &mut s,
+            "search_pages",
+            json!({ "query": "herbert", "labels": ["Lido"] }),
+        );
+        assert!(
+            found.starts_with("No pages with the labels Lido"),
+            "{found}"
+        );
+        let (found, _) = tool(&mut s, "search_pages", json!({ "labels": ["Nenhuma"] }));
+        assert!(found.starts_with("No pages have"), "{found}");
+        tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "labels": [] }),
+        );
+
+        // A bad name is rejected before the page is created.
+        let (_, error) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Outra", "labels": ["  "] }),
+        );
+        assert!(error);
+        let (list, _) = tool(&mut s, "list_pages", json!({}));
+        assert!(!list.contains("Outra"), "{list}");
+    }
+
+    #[test]
     fn append_replaces_a_blank_page_and_create_nests_under_a_parent() {
         let mut s = server();
         let parent = created_id(&tool(&mut s, "create_page", json!({ "title": "Leituras" })).0);
@@ -509,6 +609,38 @@ mod tests {
         let (text, error) = tool(&mut s, "update_event", json!({ "event_id": 1 }));
         assert!(error);
         assert!(text.starts_with("Nothing to update"));
+    }
+
+    #[test]
+    fn sets_and_removes_event_reminders() {
+        let mut s = server();
+        let (text, error) = tool(
+            &mut s,
+            "create_event",
+            json!({ "title": "Call", "start_date": "2026-12-02", "start_time": "14:00", "reminder": 10 }),
+        );
+        assert!(!error, "{text}");
+        assert!(text.ends_with(", reminder 10 min before."), "{text}");
+        let (text, _) = tool(
+            &mut s,
+            "list_events",
+            json!({ "from": "2026-12-02", "to": "2026-12-02" }),
+        );
+        assert!(text.contains("reminder 10 min before)"), "{text}");
+        let (text, error) = tool(
+            &mut s,
+            "update_event",
+            json!({ "event_id": 1, "reminder": null }),
+        );
+        assert!(!error, "{text}");
+        assert!(!text.contains("reminder"), "{text}");
+        let (text, error) = tool(
+            &mut s,
+            "update_event",
+            json!({ "event_id": 1, "reminder": -5 }),
+        );
+        assert!(error);
+        assert!(text.starts_with("`reminder` must be"), "{text}");
     }
 
     #[test]

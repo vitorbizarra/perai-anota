@@ -1,6 +1,5 @@
 import { addDays, daysBetween, formatShortDay } from "../../calendar/calendarDates";
-import { useHolidayRegions } from "../../calendar/holidayPreferences";
-import { holidaysBetween } from "../../calendar/holidays";
+import { useDimOptionalHolidays, useHolidayRegions, useShownHolidays } from "../../calendar/holidayPreferences";
 import { format, t } from "../../i18n";
 import { WIDGET_INFO } from "../widgetCatalog";
 import type { WidgetProps } from "../widgetTypes";
@@ -21,7 +20,8 @@ export function HolidaysWidget({ widget, context }: WidgetProps) {
   const today = useToday();
   const regions = useHolidayRegions();
   const several = regions.length > 1;
-  const holidays = [...holidaysBetween(regions, today, addDays(today, 366)).entries()]
+  const dimOptional = useDimOptionalHolidays();
+  const holidays = [...useShownHolidays(today, addDays(today, 366)).entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .flatMap(([, list]) => list)
     .slice(0, SHOWN);
@@ -38,7 +38,7 @@ export function HolidaysWidget({ widget, context }: WidgetProps) {
               <li key={`${holiday.region}:${holiday.date}:${holiday.name}`}>
                 <button
                   type="button"
-                  className={holiday.optional ? "widget-row widget-holiday optional" : "widget-row widget-holiday"}
+                  className={dimOptional && holiday.optional ? "widget-row widget-holiday optional" : "widget-row widget-holiday"}
                   onClick={() => context.onOpenCalendar(holiday.date)}
                   title={notes.length ? `${holiday.name} (${notes.join(", ")})` : holiday.name}
                 >

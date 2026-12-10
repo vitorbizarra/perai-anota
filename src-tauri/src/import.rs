@@ -8,7 +8,7 @@ use std::path::Path;
 
 use rusqlite::Connection;
 
-use crate::db::pages;
+use crate::db::{labels, pages};
 use crate::markdown::{markdown_to_blocks, plain_text};
 
 /// A page read from disk, not yet stored.
@@ -16,6 +16,8 @@ use crate::markdown::{markdown_to_blocks, plain_text};
 pub struct ImportedPage {
     pub title: String,
     pub icon: Option<String>,
+    /// Label names from the file's front matter (`labels:` or `tags:`).
+    pub labels: Vec<String>,
     pub markdown: String,
     pub children: Vec<ImportedPage>,
 }
@@ -36,16 +38,108 @@ fn is_emoji(token: &str) -> bool {
         && !token.is_ascii()
 }
 
-/// Splits a page file into title, icon and body. The export starts every file
-/// with `# <icon> <title>`; without such a heading the file name is the title.
+/// A YAML scalar without its quotes. In double quotes (as the export writes
+/// names that need them) `\"` and `\\` become `"` and `\`; in single quotes
+/// `''` becomes `'`.
+fn unquote(value: &str) -> String {
+    let value = value.trim();
+    if value.len() >= 2 && value.starts_with('"') && value.ends_with('"') {
+        let mut out = String::new();
+        let mut chars = value[1..value.len() - 1].chars();
+        while let Some(c) = chars.next() {
+            if c == '\\'
+                && let Some(next) = chars.next()
+            {
+                out.push(next);
+            } else {
+                out.push(c);
+            }
+        }
+        return out;
+    }
+    if value.len() >= 2 && value.starts_with('\'') && value.ends_with('\'') {
+        return value[1..value.len() - 1].replace("''", "'");
+    }
+    value.to_string()
+}
+
+/// Label names in a front matter block: the `labels:` or `tags:` key, as a
+/// list of `- name` lines, a `[a, b]` list or a single value. Other keys are
+/// ignored. Obsidian-style `#tag` names lose the `#`.
+fn front_matter_labels(block: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut in_list = false;
+    for line in block.lines() {
+        let trimmed = line.trim();
+        if in_list {
+            if let Some(item) = trimmed.strip_prefix("- ") {
+                names.push(unquote(item));
+                continue;
+            }
+            if trimmed.is_empty() {
+                continue;
+            }
+            in_list = false;
+        }
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        let key = key.trim();
+        if line.starts_with([' ', '\t']) || !(key == "labels" || key == "tags") {
+            continue;
+        }
+        let value = value.trim();
+        if value.is_empty() {
+            in_list = true;
+        } else if let Some(list) = value.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
+            names.extend(list.split(',').map(unquote));
+        } else {
+            names.push(unquote(value));
+        }
+    }
+    let mut unique: Vec<String> = Vec::new();
+    for name in names {
+        let name = name.trim().trim_start_matches('#').trim().to_string();
+        if !name.is_empty() && !unique.iter().any(|u| u.eq_ignore_ascii_case(&name)) {
+            unique.push(name);
+        }
+    }
+    unique
+}
+
+/// Takes a leading `---` front matter block off a file: its labels and the
+/// rest of the file. Without one, no labels and the whole file.
+fn split_front_matter(markdown: &str) -> (Vec<String>, &str) {
+    let Some(rest) = markdown
+        .strip_prefix("---\n")
+        .or_else(|| markdown.strip_prefix("---\r\n"))
+    else {
+        return (Vec::new(), markdown);
+    };
+    let mut offset = 0;
+    for line in rest.split_inclusive('\n') {
+        if line.trim_end() == "---" {
+            let block = &rest[..offset];
+            return (front_matter_labels(block), &rest[offset + line.len()..]);
+        }
+        offset += line.len();
+    }
+    (Vec::new(), markdown)
+}
+
+/// Splits a page file into title, icon, labels and body. The export starts
+/// every file with front matter holding the labels (when the page has any),
+/// then `# <icon> <title>`; without such a heading the file name is the title.
 pub fn parse_page(markdown: &str, file_title: &str) -> ImportedPage {
     let markdown = markdown.strip_prefix('\u{feff}').unwrap_or(markdown);
+    let (labels, markdown) = split_front_matter(markdown);
     let trimmed = markdown.trim_start_matches(['\n', '\r']);
     let (first_line, rest) = trimmed.split_once('\n').unwrap_or((trimmed, ""));
     let Some(heading) = first_line.trim_end().strip_prefix("# ") else {
         return ImportedPage {
             title: file_title.to_string(),
-            markdown: markdown.to_string(),
+            labels,
+            markdown: trimmed.to_string(),
             ..Default::default()
         };
     };
@@ -59,6 +153,7 @@ pub fn parse_page(markdown: &str, file_title: &str) -> ImportedPage {
     ImportedPage {
         title: if title.is_empty() { file_title } else { title }.to_string(),
         icon,
+        labels,
         markdown: rest.trim_start_matches(['\n', '\r']).to_string(),
         children: Vec::new(),
     }
@@ -167,6 +262,17 @@ pub fn store(
         if let Ok(Some(icon)) = pages::normalize_icon(page.icon.as_deref()) {
             pages::set_page_icon(conn, created.id, Some(icon))?;
         }
+        // Labels are found by name in the workspace, or created; a name the
+        // app would refuse (too long) is dropped.
+        let label_ids: Vec<i64> = page
+            .labels
+            .iter()
+            .filter_map(|name| labels::find_or_create_label(conn, workspace_id, name).ok())
+            .map(|label| label.id)
+            .collect();
+        if !label_ids.is_empty() {
+            labels::set_page_labels(conn, created.id, &label_ids)?;
+        }
         let blocks = markdown_to_blocks(&page.markdown);
         if !blocks.is_empty() {
             let content = serde_json::to_string(&blocks).unwrap_or_else(|_| "[]".into());
@@ -187,6 +293,58 @@ pub fn store(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parse_reads_labels_from_front_matter() {
+        let page = parse_page(
+            "---\nlabels:\n  - Tech\n  - \"Ficção: clássicos\"\n---\n\n# 📚 Livros\n\nTexto\n",
+            "arquivo",
+        );
+        assert_eq!(page.labels, vec!["Tech", "Ficção: clássicos"]);
+        assert_eq!(
+            (page.title.as_str(), page.icon.as_deref()),
+            ("Livros", Some("📚"))
+        );
+        assert_eq!(page.markdown, "Texto\n");
+
+        // Obsidian-style tags, inline, with other keys around.
+        let page = parse_page(
+            "---\r\ntitle: x\r\ntags: [rust, \"#notas\", Rust]\r\naliases:\r\n  - y\r\n---\r\nCorpo\r\n",
+            "Arquivo",
+        );
+        assert_eq!(page.labels, vec!["rust", "notas"]);
+        assert_eq!(page.title, "Arquivo");
+        assert_eq!(page.markdown, "Corpo\r\n");
+
+        // Quotes and escapes, as the export writes them.
+        let quoted = parse_page(
+            "---\nlabels:\n  - \"Diz \\\"oi\\\"\"\n  - 'it''s'\n  - \"true\"\n---\n",
+            "a",
+        );
+        assert_eq!(quoted.labels, vec!["Diz \"oi\"", "it's", "true"]);
+
+        // A single value, and a file whose "---" is only a divider.
+        assert_eq!(
+            parse_page("---\ntags: diário\n---\nOi", "a").labels,
+            vec!["diário"]
+        );
+        let divider = parse_page("---\nSó um divisor", "a");
+        assert!(divider.labels.is_empty());
+        assert_eq!(divider.markdown, "---\nSó um divisor");
+    }
+
+    #[test]
+    fn store_gives_imported_pages_their_labels() {
+        let mut conn = crate::db::open_in_memory().unwrap();
+        let existing = labels::create_label(&conn, 1, "Tech", "red").unwrap();
+        let pages = vec![parse_page("---\nlabels: [tech, Novo]\n---\n# A\n", "a")];
+        let ids = store(&mut conn, 1, None, &pages).unwrap();
+        let page = pages::get_page(&conn, ids[0]).unwrap();
+        let all = labels::list_labels(&conn, 1).unwrap();
+        assert_eq!(all.len(), 2);
+        assert_eq!(page.labels, vec![existing.id, all[1].id]);
+        assert_eq!(all[1].name, "Novo");
+    }
 
     #[test]
     fn parse_takes_icon_and_title_from_the_export_heading() {
@@ -258,6 +416,7 @@ mod tests {
                 title: "Filha".into(),
                 ..Default::default()
             }],
+            ..Default::default()
         }];
         let ids = store(&mut conn, workspace, None, &pages).unwrap();
         assert_eq!(ids.len(), 1);

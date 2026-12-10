@@ -1,3 +1,4 @@
+import type { Label } from "../api/labels";
 import type { PageSummary } from "../api/pages";
 import type { PageTemplate } from "../templates/pageTemplates";
 import type { Widget } from "./layout";
@@ -14,6 +15,8 @@ export interface HomeContext {
   workspaceName: string;
   /** The workspace's active pages. */
   pages: readonly PageSummary[];
+  /** The workspace's labels. */
+  labels: readonly Label[];
   /** Pages opened recently, most recent first. */
   recent: readonly RecentPage[];
   /** Changes when another process (e.g. an assistant over MCP) edits the data. */

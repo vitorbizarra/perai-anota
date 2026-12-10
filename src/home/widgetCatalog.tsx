@@ -22,6 +22,7 @@ import {
   PlusIcon,
   StarIcon,
   SunIcon,
+  TagIcon,
   TasksIcon,
 } from "../sidebar/icons";
 import type { WidgetKind } from "./layout";
@@ -55,4 +56,5 @@ export const WIDGET_INFO: Record<WidgetKind, WidgetInfo> = {
   pet: { icon: <PearIcon />, title: "widgetPet", description: "widgetPetDescription" },
   mood: { icon: <SmileIcon />, title: "widgetMood", description: "widgetMoodDescription" },
   habits: { icon: <FlameIcon />, title: "widgetHabits", description: "widgetHabitsDescription" },
+  labelPages: { icon: <TagIcon />, title: "widgetLabelPages", description: "widgetLabelPagesDescription" },
 };

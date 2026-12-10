@@ -2,10 +2,11 @@
 // (localStorage) like the other view preferences. Components re-render when
 // it changes.
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
-import { getLanguage } from "../i18n";
-import { HOLIDAY_REGIONS, type HolidayRegion } from "./holidays";
+import { getLanguage, useLanguage } from "../i18n";
+import { useCalendarPreferences } from "./calendarPreferences";
+import { HOLIDAY_REGIONS, holidaysBetween, type Holiday, type HolidayRegion } from "./holidays";
 
 /** A JSON list of places; an empty list when the user turned them all off. */
 const STORAGE_KEY = "perai-anota.holidayRegions";
@@ -58,4 +59,34 @@ export function setHolidayRegionShown(region: HolidayRegion, shown: boolean): vo
   regions = HOLIDAY_REGIONS.filter((r) => (r === region ? shown : regions.includes(r)));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(regions));
   for (const listener of listeners) listener();
+}
+
+/**
+ * The holidays to show from `from` to `to` (YYYY-MM-DD), by day, named in the
+ * app's language: without the optional days off when the settings hide them,
+ * and none in the Agenda and Month widgets (`widget`) when turned off there.
+ */
+export function useShownHolidays(from: string, to: string, widget = false): Map<string, Holiday[]> {
+  const regions = useHolidayRegions();
+  const { optionalHolidays, widgetHolidays } = useCalendarPreferences();
+  // The names change with the language.
+  const language = useLanguage();
+  const shown = widget ? widgetHolidays : true;
+  return useMemo(() => {
+    if (!shown) return new Map();
+    const byDay = holidaysBetween(regions, from, to);
+    if (optionalHolidays === "hide") {
+      for (const [day, list] of byDay) {
+        const kept = list.filter((holiday) => !holiday.optional);
+        if (kept.length > 0) byDay.set(day, kept);
+        else byDay.delete(day);
+      }
+    }
+    return byDay;
+  }, [regions, from, to, optionalHolidays, shown, language]);
+}
+
+/** Whether optional days off look muted, apart from the holidays (else they look the same). */
+export function useDimOptionalHolidays(): boolean {
+  return useCalendarPreferences().optionalHolidays === "dim";
 }

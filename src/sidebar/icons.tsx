@@ -53,6 +53,23 @@ export function PanelLeftIcon() {
   );
 }
 
+export function BellIcon() {
+  return (
+    <svg {...common}>
+      <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3z" />
+      <path d="M6.5 14a1.5 1.5 0 0 0 3 0" />
+    </svg>
+  );
+}
+
+export function HashIcon() {
+  return (
+    <svg {...common}>
+      <path d="M6.5 2.5L5 13.5M11 2.5L9.5 13.5M2.5 6h11M2 10h11" />
+    </svg>
+  );
+}
+
 export function GearIcon() {
   return (
     <svg {...common} strokeWidth={1.3}>
@@ -700,6 +717,15 @@ export function FlameIcon() {
     <svg {...common}>
       <path d="M8 14.2c2.6 0 4.3-1.7 4.3-4.1 0-2.6-2-4-2.7-6.6-.9 1-1.2 2.1-1.2 3C7.2 5.2 6.3 3.6 6.5 1.8 4.6 3.4 3.7 6 3.7 10.1c0 2.4 1.7 4.1 4.3 4.1Z" />
       <path d="M8 14.2c-1.1 0-1.9-.8-1.9-1.9 0-1.2.9-1.7 1.3-2.9.6.6 2.4 1.5 2.4 2.9 0 1.1-.8 1.9-1.8 1.9Z" />
+    </svg>
+  );
+}
+
+export function TagIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 2.5h5.2l6 6a1.2 1.2 0 0 1 0 1.7l-3.5 3.5a1.2 1.2 0 0 1-1.7 0l-6-6z" />
+      <circle cx="5.4" cy="5.4" r="0.9" fill="currentColor" stroke="none" />
     </svg>
   );
 }

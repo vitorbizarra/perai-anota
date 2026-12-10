@@ -14,6 +14,7 @@ import {
   type MessageKey,
 } from "../i18n";
 import {
+  BellIcon,
   CheckIcon,
   CalendarIcon,
   ChevronIcon,
@@ -27,8 +28,10 @@ import {
   GlobeIcon,
   HomeIcon,
   InfoIcon,
+  HashIcon,
   LockIcon,
   MapIcon,
+  PanelLeftIcon,
   MonitorIcon,
   MoonIcon,
   PaletteIcon,
@@ -58,9 +61,23 @@ import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import { resolveTheme, type ThemePreference } from "../theme";
 import { SettingRow } from "../ui/SettingRow";
 import { ChoiceRow } from "./ChoiceRow";
-import { languageWeekStart } from "../calendar/calendarDates";
+import { formatEventTime, languageWeekStart } from "../calendar/calendarDates";
 import { setHolidayRegionShown, useHolidayRegions } from "../calendar/holidayPreferences";
 import { setWeekStart, useWeekStart, WEEK_STARTS, type WeekStart } from "../calendar/weekStartPreference";
+import {
+  DAY_PANELS,
+  DEFAULT_DURATIONS,
+  DEFAULT_STARTS,
+  OPTIONAL_HOLIDAYS,
+  OUTSIDE_DAYS,
+  reminderLabel,
+  reminderMinutes,
+  REMINDERS,
+  WEEKEND_STYLES,
+  setCalendarPreference,
+  useCalendarPreferences,
+} from "../calendar/calendarPreferences";
+import { WORKSPACE_COLORS } from "../api/workspaces";
 import { HOLIDAY_REGIONS, holidaysOfYear, type HolidayRegion } from "../calendar/holidays";
 import { customPreviewStyle, MODE_OPTIONS, PALETTE_OPTIONS, themeName, ThemeSwatch } from "./themeOptions";
 import { LayoutSection, TextSection } from "./TextLayoutSections";
@@ -669,13 +686,203 @@ function CalendarGroup() {
           />
         </div>
       </section>
+      <CalendarViewGroup />
+      <NewEventsGroup />
       <HolidaysGroup />
     </>
   );
 }
 
+/** A settings row whose action is a select among `options`. */
+function SelectRow<T extends string>({
+  icon,
+  title,
+  description,
+  value,
+  options,
+  label,
+  onChange,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  value: T;
+  options: readonly T[];
+  label: (option: T) => string;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <SettingRow
+      icon={icon}
+      title={title}
+      description={description}
+      action={
+        <span className="select">
+          <select aria-label={title} value={value} onChange={(event) => onChange(event.target.value as T)}>
+            {options.map((option) => (
+              <option key={option} value={option}>
+                {label(option)}
+              </option>
+            ))}
+          </select>
+          <ChevronIcon expanded />
+        </span>
+      }
+    />
+  );
+}
+
+/** An on/off switch for the action of a settings row. */
+function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      className="switch"
+      aria-label={label}
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+    />
+  );
+}
+
+function CalendarViewGroup() {
+  const preferences = useCalendarPreferences();
+  return (
+    <section className="settings-group">
+      <h3>{t("calendarViewTitle")}</h3>
+      <div className="setting-rows">
+        <SettingRow
+          icon={<HashIcon />}
+          title={t("calendarWeekNumbersTitle")}
+          description={t("calendarWeekNumbersDescription")}
+          action={
+            <Switch
+              label={t("calendarWeekNumbersTitle")}
+              checked={preferences.weekNumbers}
+              onChange={(checked) => setCalendarPreference("weekNumbers", checked)}
+            />
+          }
+        />
+        <SelectRow
+          icon={<CalendarIcon />}
+          title={t("calendarWeekendsTitle")}
+          description={t("calendarWeekendsDescription")}
+          value={preferences.weekends}
+          options={WEEKEND_STYLES}
+          label={(option) => t(`calendarWeekends_${option}`)}
+          onChange={(value) => setCalendarPreference("weekends", value)}
+        />
+        <SelectRow
+          icon={<CalendarIcon />}
+          title={t("calendarOutsideDaysTitle")}
+          description={t("calendarOutsideDaysDescription")}
+          value={preferences.outsideDays}
+          options={OUTSIDE_DAYS}
+          label={(option) => t(`calendarOutsideDays_${option}`)}
+          onChange={(value) => setCalendarPreference("outsideDays", value)}
+        />
+        <SelectRow
+          icon={<PanelLeftIcon />}
+          title={t("calendarDayPanelTitle")}
+          description={t("calendarDayPanelDescription")}
+          value={preferences.dayPanel}
+          options={DAY_PANELS}
+          label={(option) => t(`calendarDayPanel_${option}`)}
+          onChange={(value) => setCalendarPreference("dayPanel", value)}
+        />
+      </div>
+    </section>
+  );
+}
+
+function NewEventsGroup() {
+  const preferences = useCalendarPreferences();
+  const color = preferences.defaultColor;
+  return (
+    <section className="settings-group">
+      <h3>{t("calendarNewEventsTitle")}</h3>
+      <div className="setting-rows">
+        <SelectRow
+          icon={<ClockIcon />}
+          title={t("calendarDefaultDurationTitle")}
+          description={t("calendarDefaultDurationDescription")}
+          value={preferences.defaultDuration}
+          options={DEFAULT_DURATIONS}
+          label={(option) => t(`calendarDuration_${option}`)}
+          onChange={(value) => setCalendarPreference("defaultDuration", value)}
+        />
+        <SelectRow
+          icon={<CalendarIcon />}
+          title={t("calendarDefaultStartTitle")}
+          description={t("calendarDefaultStartDescription")}
+          value={preferences.defaultStart}
+          options={DEFAULT_STARTS}
+          label={(option) =>
+            option === "morning" ? format("calendarStart_morning", { time: formatEventTime("09:00") }) : t("calendarStart_nextHour")
+          }
+          onChange={(value) => setCalendarPreference("defaultStart", value)}
+        />
+        <SelectRow
+          icon={<BellIcon />}
+          title={t("calendarDefaultReminderTitle")}
+          description={t("calendarDefaultReminderDescription")}
+          value={preferences.defaultReminder}
+          options={REMINDERS}
+          label={(option) => reminderLabel(reminderMinutes(option))}
+          onChange={(value) => setCalendarPreference("defaultReminder", value)}
+        />
+        <div className="setting-row setting-row-stacked">
+          <span className="icon-tile">
+            <PaletteIcon />
+          </span>
+          <div className="setting-row-text">
+            <div className="setting-row-title" id="calendar-default-color">
+              {t("calendarDefaultColorTitle")}
+            </div>
+            <div className="settings-description">{t("calendarDefaultColorDescription")}</div>
+            <div className="color-swatches" role="radiogroup" aria-labelledby="calendar-default-color">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={color === null}
+                aria-label={t("eventColorDefault")}
+                title={t("eventColorDefault")}
+                className="color-swatch"
+                style={{ background: "var(--accent)", color: "var(--accent-contrast)" }}
+                onClick={() => setCalendarPreference("defaultColor", null)}
+              >
+                {color === null && <CheckIcon />}
+              </button>
+              {Object.entries(WORKSPACE_COLORS).map(([key, value]) => {
+                const name = t(`color_${key}` as MessageKey);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="radio"
+                    aria-checked={key === color}
+                    aria-label={name}
+                    title={name}
+                    className="color-swatch"
+                    style={{ background: value }}
+                    onClick={() => setCalendarPreference("defaultColor", key)}
+                  >
+                    {key === color && <CheckIcon />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function HolidaysGroup() {
   const regions = useHolidayRegions();
+  const preferences = useCalendarPreferences();
   return (
     <section className="settings-group">
       <h3>{t("holidaysTitle")}</h3>
@@ -695,6 +902,29 @@ function HolidaysGroup() {
             />
           );
         })}
+      </div>
+      <div className="setting-rows">
+        <SelectRow
+          icon={<CalendarIcon />}
+          title={t("calendarOptionalHolidaysTitle")}
+          description={t("calendarOptionalHolidaysDescription")}
+          value={preferences.optionalHolidays}
+          options={OPTIONAL_HOLIDAYS}
+          label={(option) => t(`calendarOptionalHolidays_${option}`)}
+          onChange={(value) => setCalendarPreference("optionalHolidays", value)}
+        />
+        <SettingRow
+          icon={<HomeIcon />}
+          title={t("calendarWidgetHolidaysTitle")}
+          description={t("calendarWidgetHolidaysDescription")}
+          action={
+            <Switch
+              label={t("calendarWidgetHolidaysTitle")}
+              checked={preferences.widgetHolidays}
+              onChange={(checked) => setCalendarPreference("widgetHolidays", checked)}
+            />
+          }
+        />
       </div>
     </section>
   );

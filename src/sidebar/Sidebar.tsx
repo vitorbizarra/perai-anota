@@ -9,9 +9,13 @@ import {
   type ReactNode,
 } from "react";
 
+import type { Label } from "../api/labels";
 import type { PageSummary } from "../api/pages";
+import { LabelDots, type LabelEditActions } from "../editor/PageLabels";
 import { t } from "../i18n";
 import { PageGlyph } from "./PageGlyph";
+import { PageHoverCard, useHoverCard } from "./PageHoverCard";
+import { ActiveLabelFilter, LabelFilterButton } from "./LabelFilter";
 import { ContextMenu } from "../ui/ContextMenu";
 import {
   CalendarIcon,
@@ -50,6 +54,10 @@ function loadExpanded(): Set<number> {
 
 export interface SidebarProps {
   pages: readonly PageSummary[];
+  /** The workspace's labels, shown as dots after the titles of their pages. */
+  labels: readonly Label[];
+  /** Edits and deletes labels from the filter menu. */
+  labelEditing: LabelEditActions;
   selectedId: number | null;
   onSelect: (id: number) => void;
   onCreate: (parentId: ParentId) => void;
@@ -95,6 +103,8 @@ function zoneFromPointer(event: DragEvent<HTMLElement>): DropZone {
 export function Sidebar(props: SidebarProps) {
   const {
     pages,
+    labels,
+    labelEditing,
     selectedId,
     onSelect,
     onCreate,
@@ -114,6 +124,36 @@ export function Sidebar(props: SidebarProps) {
   const homeSelected = selectedId === null && !calendarOpen;
   const children = useMemo(() => buildChildrenMap(pages), [pages]);
   const pagesById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
+  const labelsById = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
+  // Filtering by labels shows the pages with any of them, under their
+  // ancestors (dimmed) so they keep their place in the tree.
+  const [labelFilter, setLabelFilter] = useState<number[]>([]);
+  const filterLabels = useMemo(
+    () => labels.filter((label) => labelFilter.includes(label.id)),
+    [labels, labelFilter],
+  );
+  const filtering = filterLabels.length > 0;
+  const { treeChildren, matches } = useMemo(() => {
+    const matches = new Set<number>();
+    if (!filtering) return { treeChildren: children, matches };
+    const wanted = new Set(filterLabels.map((label) => label.id));
+    const visible = new Set<number>();
+    for (const page of pages) {
+      if (!page.labels.some((id) => wanted.has(id))) continue;
+      matches.add(page.id);
+      let current: number | null = page.id;
+      while (current !== null && !visible.has(current)) {
+        visible.add(current);
+        current = pagesById.get(current)?.parentId ?? null;
+      }
+    }
+    const treeChildren: ChildrenMap = new Map();
+    for (const [parentId, siblings] of children) {
+      const shown = siblings.filter((page) => visible.has(page.id));
+      if (shown.length > 0) treeChildren.set(parentId, shown);
+    }
+    return { treeChildren, matches };
+  }, [filtering, filterLabels, pages, pagesById, children]);
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [dropHint, setDropHint] = useState<DropHint | null>(null);
   const [expanded, setExpanded] = useState(loadExpanded);
@@ -230,13 +270,17 @@ export function Sidebar(props: SidebarProps) {
   };
 
   const renderLevel = (parentId: ParentId, depth: number) =>
-    (children.get(parentId) ?? []).map((page) => (
+    (treeChildren.get(parentId) ?? []).map((page) => (
       <TreeItem
         key={page.id}
         page={page}
+        labels={page.labels.flatMap((id) => labelsById.get(id) ?? [])}
         depth={depth}
-        childrenMap={children}
-        isExpanded={expanded.has(page.id)}
+        childrenMap={treeChildren}
+        // While filtering, every branch with a match is open and pages stay put.
+        isExpanded={filtering || expanded.has(page.id)}
+        isFiltering={filtering}
+        isContext={filtering && !matches.has(page.id)}
         isSelected={page.id === selectedId}
         isRenaming={page.id === renamingId}
         onToggle={() => setExpandedFor(page.id, !expanded.has(page.id))}
@@ -302,16 +346,36 @@ export function Sidebar(props: SidebarProps) {
       </button>
       <div className="sidebar-header" data-tour="pages">
         <span className="sidebar-heading">{t("pagesHeading")}</span>
-        <button
-          type="button"
-          className="icon-button"
-          onClick={() => onCreate(null)}
-          aria-label={t("newPage")}
-          title={t("newPage")}
-        >
-          <PlusIcon />
-        </button>
+        <span className="sidebar-header-actions">
+          {labels.length > 0 && (
+            <LabelFilterButton
+              labels={labels}
+              selected={filterLabels.map((label) => label.id)}
+              onChange={setLabelFilter}
+              editing={labelEditing}
+            />
+          )}
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => onCreate(null)}
+            aria-label={t("newPage")}
+            title={t("newPage")}
+          >
+            <PlusIcon />
+          </button>
+        </span>
       </div>
+      {filtering && (
+        <ActiveLabelFilter
+          labels={filterLabels}
+          onRemove={(id) => setLabelFilter((current) => current.filter((other) => other !== id))}
+          onClear={() => setLabelFilter([])}
+        />
+      )}
+      {filtering && matches.size === 0 && (
+        <p className="label-filter-empty">{t("labelFilterEmpty")}</p>
+      )}
       <ul
         className={dropHint?.id === null ? "page-tree drop-root" : "page-tree"}
         role="tree"
@@ -363,6 +427,12 @@ export function Sidebar(props: SidebarProps) {
 
 interface TreeItemProps {
   page: PageSummary;
+  /** The tree is filtered by labels: branches cannot fold and pages cannot be dragged. */
+  isFiltering: boolean;
+  /** Shown only as the ancestor of a page that matches the filter. */
+  isContext: boolean;
+  /** The page's labels. */
+  labels: Label[];
   depth: number;
   childrenMap: ChildrenMap;
   isExpanded: boolean;
@@ -388,12 +458,15 @@ interface TreeItemProps {
 }
 
 function TreeItem(props: TreeItemProps) {
-  const { page, depth, childrenMap, isExpanded, isSelected, isRenaming } = props;
+  const { page, labels, depth, childrenMap, isExpanded, isSelected, isRenaming } = props;
   const hasChildren = (childrenMap.get(page.id)?.length ?? 0) > 0;
   const label = page.title || t("untitledPage");
+  // Pages with labels show them in a card on hover, instead of the plain tooltip.
+  const hoverCard = useHoverCard();
   const rowClass = [
     "tree-row",
     isSelected && "selected",
+    props.isContext && "context",
     props.isMenuOpen && "menu-open",
     props.isDragging && "dragging",
     props.dropZone && `drop-${props.dropZone}`,
@@ -407,8 +480,11 @@ function TreeItem(props: TreeItemProps) {
         className={rowClass}
         data-page-id={page.id}
         style={{ paddingLeft: 4 + depth * 16 }}
-        draggable={!isRenaming}
-        onDragStart={props.onDragStart}
+        draggable={!isRenaming && !props.isFiltering}
+        onDragStart={(event) => {
+          hoverCard.hide();
+          props.onDragStart(event);
+        }}
         onDragOver={props.onDragOver}
         onDrop={props.onDrop}
         onDragEnd={props.onDragEnd}
@@ -421,7 +497,7 @@ function TreeItem(props: TreeItemProps) {
         <button
           type="button"
           className="tree-toggle"
-          style={{ visibility: hasChildren ? "visible" : "hidden" }}
+          style={{ visibility: hasChildren && !props.isFiltering ? "visible" : "hidden" }}
           onClick={props.onToggle}
           aria-label={isExpanded ? t("collapse") : t("expand")}
         >
@@ -440,11 +516,20 @@ function TreeItem(props: TreeItemProps) {
             className="tree-label"
             onClick={props.onSelect}
             onDoubleClick={props.onStartRename}
-            title={label}
+            onMouseEnter={(event) => {
+              if (labels.length > 0) hoverCard.show(event.currentTarget);
+            }}
+            onMouseLeave={hoverCard.hide}
+            onMouseDown={hoverCard.hide}
+            title={labels.length > 0 ? undefined : label}
           >
             <PageGlyph icon={page.icon} />
             <span className="tree-label-text">{label}</span>
+            <LabelDots labels={labels} />
           </button>
+        )}
+        {hoverCard.anchor && !isRenaming && labels.length > 0 && (
+          <PageHoverCard anchor={hoverCard.anchor} title={label} icon={page.icon} labels={labels} />
         )}
 
         {!isRenaming && (

@@ -65,6 +65,7 @@ pub fn run_mcp(args: &[String]) -> i32 {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::PendingUpdate::default())
         .manage(window_guard::CloseAck::default())
@@ -114,6 +115,11 @@ pub fn run() {
             commands::set_page_full_width,
             commands::set_page_favorite,
             commands::set_page_cover,
+            commands::set_page_labels,
+            commands::list_labels,
+            commands::create_label,
+            commands::update_label,
+            commands::delete_label,
             commands::move_page,
             commands::move_page_to,
             commands::delete_page,

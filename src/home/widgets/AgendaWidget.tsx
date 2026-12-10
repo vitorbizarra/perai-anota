@@ -3,6 +3,8 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { listEvents, occurrenceKey, type CalendarEvent } from "../../api/events";
 import { WORKSPACE_COLORS } from "../../api/workspaces";
 import { addDays, formatEventWhen, formatShortDay } from "../../calendar/calendarDates";
+import { useDimOptionalHolidays, useShownHolidays } from "../../calendar/holidayPreferences";
+import type { Holiday } from "../../calendar/holidays";
 import { useDateFormats } from "../../dateFormats";
 import { t } from "../../i18n";
 import { ArrowRightIcon } from "../../sidebar/icons";
@@ -36,7 +38,37 @@ function EventRow(props: { event: CalendarEvent; when: string; onOpen: () => voi
   );
 }
 
-/** Today's events, then the next ones. */
+/** A holiday among the events, with a red bar (muted for an optional day off when dimmed). */
+function HolidayRow(props: { holiday: Holiday; when: string; dim: boolean; onOpen: () => void }) {
+  const { holiday } = props;
+  return (
+    <li>
+      <button
+        type="button"
+        className={props.dim ? "widget-row widget-event widget-agenda-holiday optional" : "widget-row widget-event widget-agenda-holiday"}
+        title={holiday.optional ? `${holiday.name} (${t("holidayOptional")})` : holiday.name}
+        onClick={props.onOpen}
+      >
+        <span className="widget-event-bar" aria-hidden="true" />
+        <span className="widget-row-title">{holiday.name}</span>
+        <span className="widget-row-meta">{props.when}</span>
+      </button>
+    </li>
+  );
+}
+
+/** One holiday per name and day: Christmas of both places shows once. */
+function uniqueHolidays(list: readonly Holiday[]): Holiday[] {
+  const seen = new Set<string>();
+  return list.filter((holiday) => {
+    const key = `${holiday.date}:${holiday.name}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Today's events and holidays, then the next ones. */
 export function AgendaWidget({ widget, context }: WidgetProps) {
   const { workspaceId, revision, onError, onOpenCalendar } = context;
   const today = useToday();
@@ -55,9 +87,20 @@ export function AgendaWidget({ widget, context }: WidgetProps) {
     };
   }, [workspaceId, today, revision, onError]);
 
+  const holidays = useShownHolidays(today, addDays(today, AHEAD_DAYS), true);
+  const dimOptional = useDimOptionalHolidays();
   const info = WIDGET_INFO[widget.kind];
   const todays = (events ?? []).filter((event) => event.startDate <= today).sort(byTime);
-  const upcoming = (events ?? []).filter((event) => event.startDate > today).slice(0, UPCOMING_COUNT);
+  const todaysHolidays = uniqueHolidays(holidays.get(today) ?? []);
+  // The next events and holidays together, by day, holidays first on their day.
+  const upcoming = [
+    ...uniqueHolidays([...holidays.entries()].filter(([day]) => day > today).flatMap(([, list]) => list)).map(
+      (holiday) => ({ day: holiday.date, holiday }),
+    ),
+    ...(events ?? []).filter((event) => event.startDate > today).map((event) => ({ day: event.startDate, event })),
+  ]
+    .sort((a, b) => a.day.localeCompare(b.day) || ("holiday" in a ? -1 : 0) - ("holiday" in b ? -1 : 0))
+    .slice(0, UPCOMING_COUNT);
   return (
     <>
       <WidgetHeader
@@ -78,8 +121,17 @@ export function AgendaWidget({ widget, context }: WidgetProps) {
       {events && (
         <div className="widget-scroll">
           <h3 className="widget-subtitle">{t("calendarToday")}</h3>
-          {todays.length > 0 ? (
+          {todays.length > 0 || todaysHolidays.length > 0 ? (
             <ul className="widget-list">
+              {todaysHolidays.map((holiday) => (
+                <HolidayRow
+                  key={`${holiday.region}:${holiday.name}`}
+                  holiday={holiday}
+                  when={t(holiday.optional ? "holidayOptionalShort" : "holiday")}
+                  dim={dimOptional && holiday.optional}
+                  onOpen={() => onOpenCalendar(today)}
+                />
+              ))}
               {todays.map((event) => (
                 <EventRow
                   key={occurrenceKey(event)}
@@ -96,14 +148,24 @@ export function AgendaWidget({ widget, context }: WidgetProps) {
             <>
               <h3 className="widget-subtitle">{t("widgetAgendaUpcoming")}</h3>
               <ul className="widget-list">
-                {upcoming.map((event) => (
-                  <EventRow
-                    key={occurrenceKey(event)}
-                    event={event}
-                    when={formatShortDay(event.startDate)}
-                    onOpen={() => onOpenCalendar(event.startDate)}
-                  />
-                ))}
+                {upcoming.map((item) =>
+                  "holiday" in item ? (
+                    <HolidayRow
+                      key={`${item.holiday.region}:${item.day}:${item.holiday.name}`}
+                      holiday={item.holiday}
+                      when={formatShortDay(item.day)}
+                      dim={dimOptional && item.holiday.optional}
+                      onOpen={() => onOpenCalendar(item.day)}
+                    />
+                  ) : (
+                    <EventRow
+                      key={occurrenceKey(item.event)}
+                      event={item.event}
+                      when={formatShortDay(item.day)}
+                      onOpen={() => onOpenCalendar(item.day)}
+                    />
+                  ),
+                )}
               </ul>
             </>
           )}

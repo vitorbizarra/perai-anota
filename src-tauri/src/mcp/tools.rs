@@ -7,7 +7,8 @@ use std::collections::HashMap;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use crate::db::events::{self, Event, EventFields, Scope, Target};
+use crate::db::events::{self, Event, EventFields, MAX_REMINDER_MINUTES, Scope, Target};
+use crate::db::labels;
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::recurrence::{Frequency, Recurrence};
 use crate::db::search::{self, MATCH_END, MATCH_START};
@@ -36,6 +37,13 @@ pub fn definitions() -> Value {
     let page_id_arg =
         json!({ "type": "integer", "description": "Page id, from search_pages or list_pages." });
     let event_id_arg = json!({ "type": "integer", "description": "Event id, from list_events." });
+    let labels_arg = |note: &str| {
+        json!({
+            "type": "array",
+            "items": { "type": "string" },
+            "description": format!("Label names, shown as colored badges under the title. Labels belong to the workspace; a name it does not have yet becomes a new label.{note}")
+        })
+    };
     let event_fields = |start_note: &str| {
         json!({
             "title": { "type": "string" },
@@ -45,6 +53,7 @@ pub fn definitions() -> Value {
             "end_time": { "type": "string", "description": "End time on the end date, HH:MM (24 hours). Needs start_time." },
             "notes": { "type": "string", "description": "Details, place, links: plain text." },
             "color": { "type": "string", "enum": WORKSPACE_COLORS, "description": "Event color; leave out (or empty) for the app's accent color." },
+            "reminder": { "type": ["integer", "null"], "minimum": 0, "maximum": MAX_REMINDER_MINUTES, "description": "Minutes before the start the app shows a notification (0 = when it starts); for an all-day event, counted from 09:00 on its first day. null removes it." },
             "recurrence": {
                 "type": ["object", "null"],
                 "description": "Makes the event repeat from its start date on; null stops it repeating.",
@@ -86,28 +95,28 @@ pub fn definitions() -> Value {
         {
             "name": "list_pages",
             "title": "List pages",
-            "description": "Shows the page tree of a workspace: titles, ids and nesting.",
+            "description": "Shows the page tree of a workspace: titles, ids, nesting and labels, and the workspace's labels.",
             "inputSchema": { "type": "object", "properties": { "workspace": workspace_arg } },
             "annotations": { "readOnlyHint": true }
         },
         {
             "name": "search_pages",
             "title": "Search pages",
-            "description": "Full-text search over page titles and text. Searches all workspaces unless one is given. Use it to find a page (e.g. \"books\") before reading or updating it.",
+            "description": "Full-text search over page titles and text, optionally only among pages with some labels. Searches all workspaces unless one is given. Use it to find a page (e.g. \"books\") before reading or updating it, or to list the pages with a label.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "query": { "type": "string", "description": "Words to look for; every word must match (prefixes count)." },
+                    "query": { "type": "string", "description": "Words to look for; every word must match (prefixes count). May be left out when labels are given." },
+                    "labels": { "type": "array", "items": { "type": "string" }, "description": "Label names: only pages with at least one of them. Without query, lists every page with them." },
                     "workspace": workspace_arg
-                },
-                "required": ["query"]
+                }
             },
             "annotations": { "readOnlyHint": true }
         },
         {
             "name": "read_page",
             "title": "Read page",
-            "description": "Returns a page's title, location and content as Markdown.",
+            "description": "Returns a page's title, location, labels and content as Markdown.",
             "inputSchema": { "type": "object", "properties": { "page_id": page_id_arg }, "required": ["page_id"] },
             "annotations": { "readOnlyHint": true }
         },
@@ -122,6 +131,7 @@ pub fn definitions() -> Value {
                     "icon": { "type": "string", "description": "Page icon: a single emoji, e.g. \"📚\"." },
                     "content": { "type": "string", "description": "Page body in Markdown." },
                     "parent_page_id": { "type": "integer", "description": "Create the page inside this page (its workspace is used)." },
+                    "labels": labels_arg(""),
                     "workspace": workspace_arg
                 },
                 "required": ["title"]
@@ -145,14 +155,15 @@ pub fn definitions() -> Value {
         {
             "name": "update_page",
             "title": "Update page",
-            "description": "Renames a page, changes its icon and/or replaces its whole content with new Markdown. To edit part of a page (e.g. a list), read_page first and send the complete updated Markdown. Markdown has no columns: replacing the content of a page that uses columns puts their blocks one after another.",
+            "description": "Renames a page, changes its icon or labels and/or replaces its whole content with new Markdown. To edit part of a page (e.g. a list), read_page first and send the complete updated Markdown. Markdown has no columns: replacing the content of a page that uses columns puts their blocks one after another.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "page_id": page_id_arg,
                     "title": { "type": "string", "description": "New title." },
                     "icon": { "type": "string", "description": "New icon: a single emoji, or an empty string to remove it." },
-                    "content": { "type": "string", "description": "New full content in Markdown; replaces the current content." }
+                    "content": { "type": "string", "description": "New full content in Markdown; replaces the current content." },
+                    "labels": labels_arg(" Replaces the page's labels; an empty list removes them all.")
                 },
                 "required": ["page_id"]
             },
@@ -235,6 +246,9 @@ fn db_error(error: crate::db::Error) -> String {
         crate::db::Error::EventNotFound => "Event not found. Use list_events to find its id.".into(),
         crate::db::Error::InvalidEventDate => "Invalid date or time: dates are YYYY-MM-DD and times HH:MM (24 hours); the end cannot be before the start, and end_time needs start_time.".into(),
         crate::db::Error::InvalidRecurrence => "Invalid recurrence: interval 1–999, weekdays 0–6, count 1–9999, until (YYYY-MM-DD) not before the start, and not both until and count.".into(),
+        crate::db::Error::InvalidLabel => {
+            "Invalid label: each name needs 1 to 40 characters.".into()
+        }
         crate::db::Error::InvalidColor => {
             format!("Invalid color: use one of {}.", WORKSPACE_COLORS.join(", "))
         }
@@ -271,6 +285,31 @@ fn required_id(args: &Value, key: &str) -> Result<i64, String> {
 fn arg_clearable(args: &Value, key: &str) -> Option<Option<String>> {
     let value = arg_str(args, key)?.trim();
     Some((!value.is_empty()).then(|| value.to_string()))
+}
+
+/// The `reminder` argument: `Some(None)` for null (no reminder), `None` when absent.
+fn arg_reminder(args: &Value) -> Result<Option<Option<u32>>, String> {
+    match args.get("reminder") {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(value) => value
+            .as_u64()
+            .and_then(|m| u32::try_from(m).ok())
+            .filter(|&m| m <= MAX_REMINDER_MINUTES)
+            .map(|m| Some(Some(m)))
+            .ok_or_else(|| {
+                format!("`reminder` must be a number of minutes from 0 to {MAX_REMINDER_MINUTES}, or null.")
+            }),
+    }
+}
+
+/// A reminder for messages, e.g. ", reminder 10 min before".
+fn reminder_label(reminder: Option<u32>) -> String {
+    match reminder {
+        None => String::new(),
+        Some(0) => ", reminder when it starts".to_string(),
+        Some(minutes) => format!(", reminder {minutes} min before"),
+    }
 }
 
 fn workspace_label(workspace: &Workspace) -> &str {
@@ -356,6 +395,35 @@ fn is_blank(blocks: &[Value]) -> bool {
     })
 }
 
+/// The `labels` argument: absent is `None` (keep the labels), a list of names
+/// `Some(names)`. Checked up front, so a bad name changes nothing.
+fn arg_labels(args: &Value) -> Result<Option<Vec<&str>>, String> {
+    let items = match args.get("labels") {
+        None | Some(Value::Null) => return Ok(None),
+        Some(Value::Array(items)) => items,
+        Some(_) => return Err("`labels` must be a list of names.".into()),
+    };
+    items
+        .iter()
+        .map(|item| match item.as_str().map(str::trim) {
+            Some(name) if !name.is_empty() && name.chars().count() <= 40 => Ok(name),
+            Some(_) => Err(db_error(crate::db::Error::InvalidLabel)),
+            None => Err("`labels` must be a list of names.".to_string()),
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+}
+
+/// Gives a page the labels with these names, creating the missing ones.
+fn set_labels_by_name(conn: &mut Connection, page: &Page, names: &[&str]) -> Result<(), String> {
+    let ids = names
+        .iter()
+        .map(|name| labels::find_or_create_label(conn, page.workspace_id, name).map(|l| l.id))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_error)?;
+    labels::set_page_labels(conn, page.id, &ids).map_err(db_error)
+}
+
 fn save_blocks(
     conn: &mut Connection,
     id: i64,
@@ -393,9 +461,15 @@ fn list_pages(conn: &mut Connection, args: &Value) -> ToolResult {
     for page in &all {
         children.entry(page.parent_id).or_default().push(page);
     }
+    let workspace_labels = labels::list_labels(conn, workspace.id).map_err(db_error)?;
+    let label_names: HashMap<i64, &str> = workspace_labels
+        .iter()
+        .map(|label| (label.id, label.name.as_str()))
+        .collect();
     let mut lines = vec![format!("Pages in “{}”:", workspace_label(&workspace))];
     fn visit(
         children: &HashMap<Option<i64>, Vec<&PageSummary>>,
+        label_names: &HashMap<i64, &str>,
         parent: Option<i64>,
         depth: usize,
         lines: &mut Vec<String>,
@@ -408,23 +482,39 @@ fn list_pages(conn: &mut Connection, args: &Value) -> ToolResult {
                 .filter(|i| !media::is_image_url(i))
                 .map(|i| format!("{i} "))
                 .unwrap_or_default();
+            let names: Vec<&str> = page
+                .labels
+                .iter()
+                .filter_map(|id| label_names.get(id).copied())
+                .collect();
+            let labels = if names.is_empty() {
+                String::new()
+            } else {
+                format!(" [{}]", names.join(", "))
+            };
             lines.push(format!(
-                "{}- {icon}{} (id {})",
+                "{}- {icon}{} (id {}){labels}",
                 "  ".repeat(depth),
                 page_title(&page.title),
                 page.id
             ));
-            visit(children, Some(page.id), depth + 1, lines);
+            visit(children, label_names, Some(page.id), depth + 1, lines);
         }
     }
-    visit(&children, None, 0, &mut lines);
+    visit(&children, &label_names, None, 0, &mut lines);
+    if !workspace_labels.is_empty() {
+        let names: Vec<&str> = workspace_labels.iter().map(|l| l.name.as_str()).collect();
+        lines.push(String::new());
+        lines.push(format!("Labels: {}", names.join(", ")));
+    }
     Ok(lines.join("\n"))
 }
 
 fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
     let query = arg_str(args, "query").map(str::trim).unwrap_or("");
-    if query.is_empty() {
-        return Err("Missing `query`.".into());
+    let label_names = arg_labels(args)?.unwrap_or_default();
+    if query.is_empty() && label_names.is_empty() {
+        return Err("Missing `query` (or `labels`).".into());
     }
     let scope = match args.get("workspace") {
         None | Some(Value::Null) => workspaces::list_workspaces(conn).map_err(db_error)?,
@@ -432,7 +522,36 @@ fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
     };
     let mut lines = Vec::new();
     for workspace in &scope {
-        for result in search::search_pages(conn, workspace.id, query).map_err(db_error)? {
+        // Labels belong to a workspace: match the names in each one.
+        let label_ids: Vec<i64> = labels::list_labels(conn, workspace.id)
+            .map_err(db_error)?
+            .into_iter()
+            .filter(|label| {
+                label_names
+                    .iter()
+                    .any(|name| name.to_lowercase() == label.name.to_lowercase())
+            })
+            .map(|label| label.id)
+            .collect();
+        if !label_names.is_empty() && label_ids.is_empty() {
+            continue;
+        }
+        if query.is_empty() {
+            for page in pages::list_pages(conn, workspace.id).map_err(db_error)? {
+                if page.labels.iter().any(|id| label_ids.contains(id)) {
+                    lines.push(format!(
+                        "- {} (id {}, workspace “{}”)",
+                        page_title(&page.title),
+                        page.id,
+                        workspace_label(workspace)
+                    ));
+                }
+            }
+            continue;
+        }
+        let results = search::search_labeled_pages(conn, workspace.id, query, &label_ids)
+            .map_err(db_error)?;
+        for result in results {
             let snippet = result
                 .snippet
                 .replace(MATCH_START, "**")
@@ -447,7 +566,12 @@ fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
         }
     }
     if lines.is_empty() {
-        return Ok(format!("No pages match “{query}”."));
+        let labels = label_names.join(", ");
+        return Ok(match (query.is_empty(), labels.is_empty()) {
+            (true, _) => format!("No pages have the labels {labels}."),
+            (false, true) => format!("No pages match “{query}”."),
+            (false, false) => format!("No pages with the labels {labels} match “{query}”."),
+        });
     }
     Ok(lines.join("\n"))
 }
@@ -471,6 +595,11 @@ fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
         Some(icon) if media::is_image_url(icon) => header.push("Icon: (uploaded image)".into()),
         Some(icon) => header.push(format!("Icon: {icon}")),
         None => {}
+    }
+    let page_labels = labels::page_labels(conn, page.id).map_err(db_error)?;
+    if !page_labels.is_empty() {
+        let names: Vec<&str> = page_labels.iter().map(|l| l.name.as_str()).collect();
+        header.push(format!("Labels: {}", names.join(", ")));
     }
     if !subpages.is_empty() {
         header.push(format!("Subpages: {}", subpages.join(", ")));
@@ -498,6 +627,7 @@ fn create_page(conn: &mut Connection, args: &Value) -> ToolResult {
         return Err("Missing `title`.".into());
     }
     let icon = pages::normalize_icon(arg_str(args, "icon")).map_err(db_error)?;
+    let label_names = arg_labels(args)?;
     let parent_id = arg_id(args, "parent_page_id")?;
     let workspace = match parent_id {
         Some(parent) => workspace_by_id(conn, active_page(conn, parent)?.workspace_id)?,
@@ -506,6 +636,9 @@ fn create_page(conn: &mut Connection, args: &Value) -> ToolResult {
     let page = pages::create_page(conn, workspace.id, parent_id, title).map_err(db_error)?;
     if icon.is_some() {
         pages::set_page_icon(conn, page.id, icon).map_err(db_error)?;
+    }
+    if let Some(names) = label_names.filter(|names| !names.is_empty()) {
+        set_labels_by_name(conn, &page, &names)?;
     }
     if let Some(markdown) = arg_str(args, "content").filter(|m| !m.trim().is_empty()) {
         save_blocks(conn, page.id, title, &markdown_to_blocks(markdown))?;
@@ -548,8 +681,9 @@ fn update_page(conn: &mut Connection, args: &Value) -> ToolResult {
         Some(icon) => Some(pages::normalize_icon(Some(icon)).map_err(db_error)?),
         None => None,
     };
-    if title.is_none() && content.is_none() && icon.is_none() {
-        return Err("Nothing to update: give `title`, `icon` and/or `content`.".into());
+    let label_names = arg_labels(args)?;
+    if title.is_none() && content.is_none() && icon.is_none() && label_names.is_none() {
+        return Err("Nothing to update: give `title`, `icon`, `labels` and/or `content`.".into());
     }
     match (title, content) {
         (None, None) => {}
@@ -561,6 +695,9 @@ fn update_page(conn: &mut Connection, args: &Value) -> ToolResult {
     }
     if let Some(icon) = icon {
         pages::set_page_icon(conn, page.id, icon).map_err(db_error)?;
+    }
+    if let Some(names) = label_names {
+        set_labels_by_name(conn, &page, &names)?;
     }
     let title = title.unwrap_or(&page.title);
     Ok(format!("Updated “{}” (id {}).", page_title(title), page.id))
@@ -655,6 +792,7 @@ fn event_entry(event: &Event, workspace: &Workspace) -> String {
     if let Some(rule) = &event.recurrence {
         line.push_str(&format!(", {}", recurrence_label(rule)));
     }
+    line.push_str(&reminder_label(event.reminder));
     line.push(')');
     if !event.notes.is_empty() {
         line.push_str(&format!("\n  Notes: {}", event.notes.replace('\n', "\n  ")));
@@ -816,14 +954,16 @@ fn create_event(conn: &mut Connection, args: &Value) -> ToolResult {
         notes: arg_str(args, "notes").unwrap_or("").to_string(),
         color: arg_clearable(args, "color").flatten(),
         recurrence: arg_recurrence(args)?.flatten(),
+        reminder: arg_reminder(args)?.flatten(),
     };
     let event = events::create_event(conn, workspace.id, &fields).map_err(db_error)?;
     Ok(format!(
-        "Created event “{}” (id {}) in workspace “{}”: {}.",
+        "Created event “{}” (id {}) in workspace “{}”: {}{}.",
         event_title(&event.title),
         event.id,
         workspace_label(&workspace),
-        event_when(&event)
+        event_when(&event),
+        reminder_label(event.reminder)
     ))
 }
 
@@ -841,6 +981,7 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         event.start_date = target.date.to_string();
     }
     let recurrence = arg_recurrence(args)?;
+    let reminder = arg_reminder(args)?;
     let keys = [
         "title",
         "start_date",
@@ -850,9 +991,12 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         "notes",
         "color",
     ];
-    if recurrence.is_none() && keys.iter().all(|key| arg_str(args, key).is_none()) {
+    if recurrence.is_none()
+        && reminder.is_none()
+        && keys.iter().all(|key| arg_str(args, key).is_none())
+    {
         return Err(format!(
-            "Nothing to update: give any of {}.",
+            "Nothing to update: give any of {}, recurrence, reminder.",
             keys.join(", ")
         ));
     }
@@ -889,6 +1033,7 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         notes: arg_str(args, "notes").map_or_else(|| event.notes.clone(), str::to_string),
         color: arg_clearable(args, "color").unwrap_or_else(|| event.color.clone()),
         recurrence: recurrence.unwrap_or_else(|| event.recurrence.clone()),
+        reminder: reminder.unwrap_or(event.reminder),
     };
     let updated = events::update_event(conn, event.id, &fields, target).map_err(db_error)?;
     if updated.id != event.id {
@@ -905,10 +1050,11 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
         ));
     }
     Ok(format!(
-        "Updated event “{}” (id {}): {}.",
+        "Updated event “{}” (id {}): {}{}.",
         event_title(&updated.title),
         updated.id,
-        event_when(&updated)
+        event_when(&updated),
+        reminder_label(updated.reminder)
     ))
 }
 

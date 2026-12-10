@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import { MATCH_END, MATCH_START, searchPages, type SearchResult } from "../api/pages";
+import type { Label } from "../api/labels";
+import {
+  MATCH_END,
+  MATCH_START,
+  searchPages,
+  type PageSummary,
+  type SearchResult,
+} from "../api/pages";
+import { labelStyle } from "../editor/PageLabels";
 import { t } from "../i18n";
 import { SearchIcon } from "../sidebar/icons";
 import { PageGlyph } from "../sidebar/PageGlyph";
@@ -16,28 +24,50 @@ function snippetRepeatsTitle(result: SearchResult): boolean {
 
 interface SearchDialogProps {
   workspaceId: number;
+  /** The workspace's pages, to show their labels and list them by label. */
+  pages: readonly PageSummary[];
+  /** The workspace's labels, offered as filters under the search field. */
+  labels: readonly Label[];
   onSelect: (id: number) => void;
   onClose: () => void;
   onError: (error: unknown) => void;
 }
 
-export function SearchDialog({ workspaceId, onSelect, onClose, onError }: SearchDialogProps) {
+export function SearchDialog(props: SearchDialogProps) {
+  const { workspaceId, pages, labels, onSelect, onClose, onError } = props;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [searched, setSearched] = useState(false);
+  /** Ids of the labels chosen as filters: pages with any of them. */
+  const [labelFilter, setLabelFilter] = useState<number[]>([]);
   const listRef = useRef<HTMLUListElement>(null);
+  const pagesById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
+  const labelsById = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
 
-  // Debounced search; responses for outdated queries are ignored.
+  const toggleLabel = (id: number) => {
+    setLabelFilter((current) =>
+      current.includes(id) ? current.filter((other) => other !== id) : [...current, id],
+    );
+    setActiveIndex(0);
+  };
+
+  // Debounced search; responses for outdated queries are ignored. With labels
+  // chosen and nothing typed, every page with them is listed.
   useEffect(() => {
     if (!query.trim()) {
-      setResults([]);
-      setSearched(false);
+      setSearched(labelFilter.length > 0);
+      setResults(
+        pages
+          .filter((page) => page.labels.some((id) => labelFilter.includes(id)))
+          .map((page) => ({ id: page.id, title: page.title, icon: page.icon, snippet: page.title })),
+      );
+      setActiveIndex(0);
       return;
     }
     let cancelled = false;
     const timer = setTimeout(() => {
-      searchPages(workspaceId, query)
+      searchPages(workspaceId, query, labelFilter)
         .then((found) => {
           if (cancelled) return;
           setResults(found);
@@ -52,7 +82,7 @@ export function SearchDialog({ workspaceId, onSelect, onClose, onError }: Search
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, workspaceId, onError]);
+  }, [query, workspaceId, labelFilter, pages, onError]);
 
   useEffect(() => {
     listRef.current
@@ -109,6 +139,26 @@ export function SearchDialog({ workspaceId, onSelect, onClose, onError }: Search
           />
           <kbd>Esc</kbd>
         </div>
+        {labels.length > 0 && (
+          <div className="search-labels" role="group" aria-label={t("filterByLabel")}>
+            {labels.map((label) => {
+              const on = labelFilter.includes(label.id);
+              return (
+                <button
+                  key={label.id}
+                  type="button"
+                  className={on ? "search-label on" : "search-label"}
+                  style={labelStyle(label.color)}
+                  aria-pressed={on}
+                  onClick={() => toggleLabel(label.id)}
+                >
+                  <span className="label-dot" style={labelStyle(label.color)} />
+                  {label.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {results.length > 0 ? (
           <ul className="search-results" role="listbox" ref={listRef}>
             {results.map((result, index) => (
@@ -125,7 +175,19 @@ export function SearchDialog({ workspaceId, onSelect, onClose, onError }: Search
                   <PageGlyph icon={result.icon} />
                 </span>
                 <div className="search-result-text">
-                  <div className="search-result-title">{result.title || t("untitledPage")}</div>
+                  <div className="search-result-title">
+                    <span>{result.title || t("untitledPage")}</span>
+                    {(pagesById.get(result.id)?.labels ?? []).map((id) => {
+                      const label = labelsById.get(id);
+                      return (
+                        label && (
+                          <span key={id} className="label-badge" style={labelStyle(label.color)}>
+                            <span className="label-badge-name">{label.name}</span>
+                          </span>
+                        )
+                      );
+                    })}
+                  </div>
                   {!snippetRepeatsTitle(result) && (
                     <div className="search-result-snippet">
                       <Highlighted text={result.snippet} />
@@ -141,10 +203,14 @@ export function SearchDialog({ workspaceId, onSelect, onClose, onError }: Search
               <SearchIcon />
             </span>
             <div className="setting-row-title">
-              {searched ? t("searchNoResults") : t("searchTitle")}
+              {searched
+                ? t(query.trim() ? "searchNoResults" : "searchNoLabeledPages")
+                : t("searchTitle")}
             </div>
             <p className="settings-description">
-              {searched ? t("searchNoResultsHint") : t("searchHint")}
+              {searched
+                ? t(query.trim() ? "searchNoResultsHint" : "searchNoLabeledPagesHint")
+                : t(labels.length > 0 ? "searchHintWithLabels" : "searchHint")}
             </p>
           </div>
         )}

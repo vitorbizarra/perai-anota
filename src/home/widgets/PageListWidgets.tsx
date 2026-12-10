@@ -15,6 +15,7 @@ export function RecentWidget({ widget, context }: WidgetProps) {
       {context.recent.length > 0 ? (
         <PageRows
           items={context.recent.map(({ page, at }) => ({ page, meta: formatRecentTime(new Date(at)) }))}
+          labels={context.labels}
           onOpen={context.onOpenPage}
         />
       ) : (
@@ -35,7 +36,11 @@ export function FavoritesWidget({ widget, context }: WidgetProps) {
     <>
       <WidgetHeader icon={info.icon} title={t(info.title)} />
       {favorites.length > 0 ? (
-        <PageRows items={favorites.map((page) => ({ page }))} onOpen={context.onOpenPage} />
+        <PageRows
+          items={favorites.map((page) => ({ page }))}
+          labels={context.labels}
+          onOpen={context.onOpenPage}
+        />
       ) : (
         <WidgetEmpty>{t("widgetFavoritesEmpty")}</WidgetEmpty>
       )}

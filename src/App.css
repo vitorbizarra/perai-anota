@@ -715,6 +715,7 @@ body.is-resizing-sidebar {
 }
 
 .sidebar-header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -725,6 +726,126 @@ body.is-resizing-sidebar {
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.sidebar-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Filter by label: the button in the pages heading and its menu. The menu
+   and the label editor span the sidebar's width (the sidebar clips anything
+   wider), under the heading. */
+.label-filter {
+  display: inline-flex;
+}
+
+.menu.label-filter-menu,
+.label-filter-popover {
+  top: calc(100% - 6px);
+  left: 8px;
+  right: 8px;
+}
+
+.label-filter .icon-button.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.menu.label-filter-menu {
+  z-index: 40;
+  min-width: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.label-filter-popover {
+  position: absolute;
+  z-index: 40;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+}
+
+.label-filter-popover .label-editor-actions {
+  flex-wrap: wrap;
+}
+
+.label-filter-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.label-filter-item > button[role="menuitemcheckbox"] {
+  flex: 1;
+  min-width: 0;
+}
+
+/* `.menu button` is full width; the pencil is a small square on hover. */
+.menu .label-filter-edit {
+  flex: none;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--text-muted);
+  opacity: 0;
+}
+
+.label-filter-item:hover .label-filter-edit,
+.menu .label-filter-edit:focus-visible {
+  opacity: 1;
+}
+
+.menu .label-filter-edit:hover {
+  color: var(--text);
+}
+
+/* The labels being filtered by, above the tree. */
+.label-filter-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: -4px 12px 8px;
+}
+
+.label-filter-active .label-badge {
+  font-size: 12px;
+}
+
+.label-filter-active .label-badge-name {
+  padding: 4px 9px;
+}
+
+.label-filter-clear {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.label-filter-clear:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.label-filter-empty {
+  margin: 4px 18px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* An ancestor shown only to place a matching page in the tree. */
+.tree-row.context .tree-label {
   color: var(--text-muted);
 }
 
@@ -820,6 +941,88 @@ body.is-resizing-sidebar {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A page's labels as small dots after its title, in lists of pages. */
+.label-dots {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+  margin-left: auto;
+  padding-left: 4px;
+}
+
+.label-dots .label-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.label-dots-more {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* A page's title and labels, shown beside its row on hover. */
+.page-hover-card {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: max-content;
+  min-width: 180px;
+  max-width: 280px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  pointer-events: none;
+  animation: page-hover-card-in 0.12s ease-out;
+}
+
+@keyframes page-hover-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+
+.page-hover-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.page-hover-card-title .page-glyph {
+  margin-top: 1px;
+}
+
+.page-hover-card-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.page-hover-card .label-badge {
+  font-size: 12px;
+}
+
+.page-hover-card .label-badge-name {
+  padding: 4px 9px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-hover-card {
+    animation: none;
+  }
 }
 
 .page-glyph {
@@ -1375,6 +1578,254 @@ body.is-selecting-blocks {
 
 .add-icon:hover {
   background: var(--bg-hover);
+}
+
+/* Labels: colored badges under the title, tinted from --label-color. */
+.page-labels {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  margin: -6px 0 18px;
+  padding: 0 54px;
+}
+
+.label-badge {
+  --label-color: #7a7a78;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border: 1px solid color-mix(in srgb, var(--label-color) 32%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--label-color) 14%, transparent);
+  color: color-mix(in srgb, var(--label-color) 72%, var(--text));
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.label-badge-name {
+  overflow: hidden;
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+button.label-badge-name {
+  cursor: pointer;
+}
+
+/* The ✕ shows on hover and takes the place of the right padding. */
+.label-badge-remove {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0 4px 0 -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.label-badge-remove svg {
+  width: 10px;
+  height: 10px;
+}
+
+.label-badge:hover .label-badge-remove,
+.label-badge-remove:focus-visible {
+  display: inline-flex;
+}
+
+.label-badge-remove:hover {
+  background: color-mix(in srgb, var(--label-color) 22%, transparent);
+}
+
+.label-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.page-editor:hover .label-add,
+.label-add:focus-visible {
+  opacity: 1;
+}
+
+.label-add:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.label-dot {
+  --label-color: #7a7a78;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--label-color);
+}
+
+.label-picker {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 48px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  /* Never wider than the editor area, so the page never scrolls sideways. */
+  width: min(300px, calc(100% - 64px));
+  max-height: 340px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+}
+
+.label-picker-search {
+  padding: 10px 10px 6px;
+}
+
+.label-picker-search .input {
+  padding: 6px 10px;
+}
+
+.label-picker-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 6px 6px;
+}
+
+.label-picker-empty {
+  margin: 8px 6px 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.label-option {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+
+.label-option.active {
+  background: var(--bg-hover);
+}
+
+.label-option-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.label-option-main > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.label-option-name {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.label-option-check {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+.label-option-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.label-option.active .label-option-edit,
+.label-option-edit:focus-visible {
+  opacity: 1;
+}
+
+.label-option-edit:hover {
+  background: var(--bg-selected);
+  color: var(--text);
+}
+
+.label-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 12px 12px;
+  overflow-y: auto;
+}
+
+.label-editor-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -4px;
+}
+
+.label-editor-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.label-editor .color-swatches {
+  gap: 8px;
+}
+
+.label-editor .color-swatch {
+  width: 24px;
+  height: 24px;
+}
+
+.label-editor-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .emoji-picker {
@@ -2942,6 +3393,23 @@ body.is-selecting-blocks {
   background: var(--event-color);
 }
 
+/* A holiday among the events: red, or muted for a dimmed optional day off. */
+.widget-agenda-holiday {
+  --event-color: var(--danger);
+}
+
+.widget-agenda-holiday .widget-row-title {
+  color: var(--danger);
+}
+
+.widget-agenda-holiday.optional {
+  --event-color: var(--text-muted);
+}
+
+.widget-agenda-holiday.optional .widget-row-title {
+  color: var(--text-muted);
+}
+
 /* Month calendar */
 .widget-month {
   display: flex;
@@ -2998,6 +3466,10 @@ body.is-selecting-blocks {
 
 .widget-month-day.holiday {
   color: var(--danger);
+}
+
+.widget-month-day.holiday.optional {
+  color: var(--text-muted);
 }
 
 .widget-month-day.today {
@@ -3949,6 +4421,28 @@ body.is-selecting-blocks {
   line-height: 1;
 }
 
+.sk-label-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #27ae60;
+}
+
+.sk-label-dot.c1 {
+  background: #2f80ed;
+}
+
+.sk-label-dot.c2 {
+  background: #9b51e0;
+}
+
+.widget-header-icon .label-dot {
+  width: 10px;
+  height: 10px;
+}
+
 .sk-check {
   flex: none;
   width: 9px;
@@ -4794,6 +5288,61 @@ kbd {
   flex: none;
 }
 
+/* A row whose choices sit under its text (Settings › Calendar › Color). */
+.setting-row-stacked {
+  align-items: flex-start;
+}
+
+.setting-row-stacked .color-swatches {
+  margin-top: 12px;
+  gap: 8px;
+}
+
+.setting-row-stacked .color-swatch {
+  width: 24px;
+  height: 24px;
+}
+
+/* An on/off switch for a settings row. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 45%, var(--bg));
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  transition: transform 0.15s;
+}
+
+.switch[aria-checked="true"] {
+  background: var(--accent);
+}
+
+.switch[aria-checked="true"]::after {
+  transform: translateX(16px);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Every text button has the same height, type and icon size, whatever it
    holds (an icon, a <kbd>), so buttons side by side always line up. */
 .button {
@@ -5143,10 +5692,67 @@ kbd {
 }
 
 .search-result-title {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   font-weight: 500;
+}
+
+.search-result-title > span:first-child {
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.search-result-title .label-badge {
+  flex: none;
+  font-size: 11px;
+}
+
+.search-result-title .label-badge-name {
+  padding: 3px 7px;
+}
+
+/* Labels to filter the search by, under the field. */
+.search-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.search-label {
+  --label-color: #7a7a78;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.search-label .label-dot {
+  width: 8px;
+  height: 8px;
+}
+
+.search-label:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.search-label.on {
+  border-color: color-mix(in srgb, var(--label-color) 40%, transparent);
+  background: color-mix(in srgb, var(--label-color) 16%, transparent);
+  color: color-mix(in srgb, var(--label-color) 72%, var(--text));
 }
 
 .search-result-snippet {
@@ -5332,7 +5938,8 @@ kbd {
 .calendar-weekdays,
 .calendar-days {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* Set from the settings: week numbers, and the weekend narrower or hidden. */
+  grid-template-columns: var(--calendar-columns, repeat(7, minmax(0, 1fr)));
 }
 
 .calendar-weekdays {
@@ -5364,12 +5971,39 @@ kbd {
   transition: background 0.15s;
 }
 
-.calendar-day:nth-child(7n) {
+.calendar-day.last-column {
   border-right: 0;
 }
 
-.calendar-day:nth-last-child(-n + 7) {
+.calendar-day.last-row,
+.calendar-week-number.last-row {
   border-bottom: 0;
+}
+
+/* The week's number at the start of each row, when shown. */
+.calendar-week-head {
+  padding-inline: 0 !important;
+  text-align: center;
+}
+
+.calendar-week-number {
+  padding-top: 10px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* Days of the other months left empty. */
+.calendar-day.blank {
+  cursor: default;
+}
+
+.calendar-day.blank:hover {
+  background: var(--bg-sidebar);
 }
 
 .calendar-weekdays span.today {
@@ -5859,6 +6493,10 @@ kbd {
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
+}
+
+.calendar-body.no-panel {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @media (max-width: 1000px) {
@@ -6459,6 +7097,10 @@ kbd {
   margin-bottom: 8px;
 }
 
+:root[data-density="compact"] .page-editor .page-labels {
+  margin: 0 0 12px;
+}
+
 :root[data-density="compact"] .page-editor .page-icon {
   font-size: 48px;
 }
@@ -6907,8 +7549,14 @@ kbd {
   }
 
   .page-header,
-  .page-title {
+  .page-title,
+  .page-labels {
     padding: 0;
+  }
+
+  .label-add,
+  .label-badge-remove {
+    display: none !important;
   }
 
   .page-icon {
@@ -7061,4 +7709,20 @@ kbd {
 .segmented.recurrence-on {
   flex-wrap: wrap;
   max-width: 100%;
+}
+
+/* The reminder's choices in the event dialog, as wide as the longest. */
+.event-form .select {
+  align-self: flex-start;
+}
+
+.calendar-agenda-reminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.calendar-agenda-reminder svg {
+  width: 12px;
+  height: 12px;
 }

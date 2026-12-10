@@ -9,6 +9,8 @@ export interface PageSummary {
   position: number;
   /** Listed in the start screen's favorites. */
   favorite: boolean;
+  /** Ids of the page's labels (see `api/labels`), in the workspace's order. */
+  labels: number[];
 }
 
 /** Mirrors `db::pages::Page` in Rust. `content` is the BlockNote document as JSON. */
@@ -108,6 +110,11 @@ export function deletePage(id: number): Promise<void> {
   return invoke("delete_page", { id });
 }
 
-export function searchPages(workspaceId: number, query: string): Promise<SearchResult[]> {
-  return invoke("search_pages", { workspaceId, query });
+/** Full-text search; with `labelIds`, only among pages carrying any of them. */
+export function searchPages(
+  workspaceId: number,
+  query: string,
+  labelIds: number[] = [],
+): Promise<SearchResult[]> {
+  return invoke("search_pages", { workspaceId, query, labelIds });
 }

@@ -115,6 +115,17 @@ const SKETCHES: Record<WidgetKind, () => ReactNode> = {
       ))}
     </span>
   ),
+  labelPages: () => (
+    <span className="sk-rows">
+      {[60, 46, 54].map((w, i) => (
+        <span key={i} className="sk-row">
+          <span className="sk-square" />
+          <Bar w={w} />
+          <span className={`sk-label-dot c${i}`} />
+        </span>
+      ))}
+    </span>
+  ),
   agenda: () => (
     <span className="sk-rows">
       {[0, 1, 2].map((i) => (
