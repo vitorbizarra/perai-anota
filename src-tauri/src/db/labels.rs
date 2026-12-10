@@ -108,7 +108,8 @@ pub fn create_label(
     })
 }
 
-/// Renames a label and changes its color.
+/// Renames a label and changes its color. An edited label is the user's own,
+/// so it stays even when a move brought it and no page carries it any more.
 pub fn update_label(conn: &Connection, id: i64, name: &str, color: &str) -> Result<()> {
     let name = normalize_name(name)?;
     check_color(color)?;
@@ -117,7 +118,7 @@ pub fn update_label(conn: &Connection, id: i64, name: &str, color: &str) -> Resu
         return Err(Error::LabelExists);
     }
     conn.execute(
-        "UPDATE labels SET name = ?2, color = ?3 WHERE id = ?1",
+        "UPDATE labels SET name = ?2, color = ?3, carried = 0 WHERE id = ?1",
         params![id, name, color],
     )?;
     Ok(())
@@ -217,12 +218,14 @@ pub fn label_ids_by_page(conn: &Connection, workspace_id: i64) -> Result<HashMap
 
 /// After pages moved to `workspace_id`, swaps the labels they carry from their
 /// old workspace for the target's labels of the same name, creating the
-/// missing ones with the same color.
+/// missing ones with the same color (marked as carried). Carried labels the
+/// pages leave behind unused, in the old workspace, are deleted.
 pub(crate) fn carry_labels_to_workspace(
     conn: &Connection,
     page_ids: &[i64],
     workspace_id: i64,
 ) -> Result<()> {
+    let mut left: Vec<i64> = Vec::new();
     for &page_id in page_ids {
         let foreign: Vec<Label> = page_labels(conn, page_id)?
             .into_iter()
@@ -231,8 +234,13 @@ pub(crate) fn carry_labels_to_workspace(
         for label in foreign {
             let target = match label_named(conn, workspace_id, &label.name)? {
                 Some(id) => id,
-                None => create_label(conn, workspace_id, &label.name, &label.color)?.id,
+                None => {
+                    let created = create_label(conn, workspace_id, &label.name, &label.color)?;
+                    conn.execute("UPDATE labels SET carried = 1 WHERE id = ?1", [created.id])?;
+                    created.id
+                }
             };
+            left.push(label.id);
             conn.execute(
                 "DELETE FROM page_labels WHERE page_id = ?1 AND label_id = ?2",
                 params![page_id, label.id],
@@ -242,6 +250,14 @@ pub(crate) fn carry_labels_to_workspace(
                 params![page_id, target],
             )?;
         }
+    }
+    for label_id in left {
+        conn.execute(
+            "DELETE FROM labels
+             WHERE id = ?1 AND carried = 1
+               AND NOT EXISTS (SELECT 1 FROM page_labels WHERE label_id = ?1)",
+            [label_id],
+        )?;
     }
     Ok(())
 }
@@ -395,6 +411,48 @@ mod tests {
         );
         // The old workspace keeps its labels.
         assert_eq!(list_labels(&conn, 1).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn moving_pages_back_removes_the_labels_the_move_created() {
+        let mut conn = open_in_memory().unwrap();
+        let work = create_workspace(&conn, "Trabalho").unwrap();
+        let tech = create_label(&conn, 1, "Tech", "green").unwrap();
+        let page = create_page(&mut conn, 1, None, "Artigo").unwrap();
+        set_page_labels(&mut conn, page.id, &[tech.id]).unwrap();
+
+        move_page_to(&mut conn, page.id, work.id, None).unwrap();
+        assert_eq!(list_labels(&conn, work.id).unwrap().len(), 1);
+        move_page_to(&mut conn, page.id, 1, None).unwrap();
+
+        // The label the move created is gone; the page has the original back.
+        assert!(list_labels(&conn, work.id).unwrap().is_empty());
+        assert_eq!(get_page(&conn, page.id).unwrap().labels, vec![tech.id]);
+        // The user's own label stays in its workspace even when unused.
+        move_page_to(&mut conn, page.id, work.id, None).unwrap();
+        assert_eq!(list_labels(&conn, 1).unwrap(), vec![tech.clone()]);
+    }
+
+    #[test]
+    fn carried_labels_stay_while_used_or_once_edited() {
+        let mut conn = open_in_memory().unwrap();
+        let work = create_workspace(&conn, "Trabalho").unwrap();
+        let tech = create_label(&conn, 1, "Tech", "green").unwrap();
+        let page = create_page(&mut conn, 1, None, "Artigo").unwrap();
+        set_page_labels(&mut conn, page.id, &[tech.id]).unwrap();
+        move_page_to(&mut conn, page.id, work.id, None).unwrap();
+        let carried = list_labels(&conn, work.id).unwrap()[0].clone();
+
+        // Another page there uses it: it stays when the first page leaves.
+        let other = create_page(&mut conn, work.id, None, "Outro").unwrap();
+        set_page_labels(&mut conn, other.id, &[carried.id]).unwrap();
+        move_page_to(&mut conn, page.id, 1, None).unwrap();
+        assert_eq!(list_labels(&conn, work.id).unwrap().len(), 1);
+
+        // Once edited it is the user's own and stays even unused.
+        update_label(&conn, carried.id, "Tecnologia", "blue").unwrap();
+        move_page_to(&mut conn, other.id, 1, None).unwrap();
+        assert_eq!(list_labels(&conn, work.id).unwrap().len(), 1);
     }
 
     #[test]

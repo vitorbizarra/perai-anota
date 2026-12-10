@@ -472,6 +472,8 @@ function App() {
       // The page left this workspace: drop it from the tree and offer to follow it.
       if (selectedId !== null && moved.has(selectedId)) setSelectedId(null);
       setPages((current) => current.filter((p) => !moved.has(p.id)));
+      // Labels a move brought here go away once their last page leaves.
+      reloadLabels();
       const target = workspaces.find((w) => w.id === targetWorkspaceId);
       setNotice({
         kind: "info",
