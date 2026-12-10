@@ -50,8 +50,25 @@ pub fn search_pages(
     workspace_id: i64,
     query: &str,
 ) -> Result<Vec<SearchResult>> {
+    search_labeled_pages(conn, workspace_id, query, &[])
+}
+
+/// Like `search_pages`, but only among pages carrying at least one of
+/// `label_ids` (all pages when it is empty).
+pub fn search_labeled_pages(
+    conn: &Connection,
+    workspace_id: i64,
+    query: &str,
+    label_ids: &[i64],
+) -> Result<Vec<SearchResult>> {
     let Some(fts_query) = to_fts_query(query) else {
         return Ok(Vec::new());
+    };
+    // A JSON array, read with json_each; empty means no label filter.
+    let labels = if label_ids.is_empty() {
+        String::new()
+    } else {
+        serde_json::to_string(label_ids).unwrap_or_default()
     };
     let mut stmt = conn.prepare(
         "SELECT pages.id, pages.title, pages.icon,
@@ -59,6 +76,9 @@ pub fn search_pages(
          FROM pages_fts
          JOIN pages ON pages.id = pages_fts.rowid
          WHERE pages_fts MATCH ?1 AND pages.workspace_id = ?6 AND pages.archived = 0 AND pages.deleted_at IS NULL
+           AND (?7 = '' OR pages.id IN (
+               SELECT page_id FROM page_labels WHERE label_id IN (SELECT value FROM json_each(?7))
+           ))
          ORDER BY bm25(pages_fts, 5.0, 1.0)
          LIMIT ?5",
     )?;
@@ -70,7 +90,8 @@ pub fn search_pages(
                 MATCH_END,
                 SNIPPET_TOKENS,
                 MAX_RESULTS,
-                workspace_id
+                workspace_id,
+                labels
             ],
             |row| {
                 Ok(SearchResult {
@@ -230,5 +251,30 @@ mod tests {
 
         crate::db::pages::delete_page(&mut conn, page.id).unwrap();
         assert!(search_pages(&conn, 1, "novo").unwrap().is_empty());
+    }
+
+    #[test]
+    fn search_can_be_limited_to_labels() {
+        let mut conn = open_in_memory().unwrap();
+        let tech = crate::db::labels::create_label(&conn, 1, "Tech", "green").unwrap();
+        let home = crate::db::labels::create_label(&conn, 1, "Casa", "blue").unwrap();
+        let a = create_page(&mut conn, 1, None, "Notas de Rust").unwrap();
+        let b = create_page(&mut conn, 1, None, "Notas da reforma").unwrap();
+        let c = create_page(&mut conn, 1, None, "Notas soltas").unwrap();
+        crate::db::labels::set_page_labels(&mut conn, a.id, &[tech.id]).unwrap();
+        crate::db::labels::set_page_labels(&mut conn, b.id, &[home.id]).unwrap();
+
+        assert_eq!(
+            search_labeled_pages(&conn, 1, "notas", &[]).unwrap().len(),
+            3
+        );
+        let only_tech = search_labeled_pages(&conn, 1, "notas", &[tech.id]).unwrap();
+        assert_eq!(
+            only_tech.iter().map(|r| r.id).collect::<Vec<_>>(),
+            vec![a.id]
+        );
+        let either = search_labeled_pages(&conn, 1, "notas", &[tech.id, home.id]).unwrap();
+        assert_eq!(either.len(), 2);
+        assert!(either.iter().all(|r| r.id != c.id));
     }
 }

@@ -313,8 +313,10 @@ pub async fn search_pages(
     db: State<'_, Db>,
     workspace_id: i64,
     query: String,
+    label_ids: Option<Vec<i64>>,
 ) -> Result<Vec<SearchResult>, String> {
-    search::search_pages(&*db.lock()?, workspace_id, &query).map_err(to_message)
+    let label_ids = label_ids.unwrap_or_default();
+    search::search_labeled_pages(&*db.lock()?, workspace_id, &query, &label_ids).map_err(to_message)
 }
 
 // --- Export and backup -------------------------------------------------------
