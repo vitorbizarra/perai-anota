@@ -7715,3 +7715,14 @@ kbd {
 .event-form .select {
   align-self: flex-start;
 }
+
+.calendar-agenda-reminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.calendar-agenda-reminder svg {
+  width: 12px;
+  height: 12px;
+}

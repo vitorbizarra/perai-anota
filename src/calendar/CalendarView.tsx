@@ -15,6 +15,7 @@ import { useDateFormats } from "../dateFormats";
 import { useWeekStart } from "./weekStartPreference";
 import { format, t, type MessageKey } from "../i18n";
 import {
+  BellIcon,
   CalendarIcon,
   ChevronIcon,
   ChevronLeftIcon,
@@ -24,7 +25,7 @@ import {
   UndoIcon,
 } from "../sidebar/icons";
 import type { Notice } from "../ui/Toast";
-import { isoWeekNumber, useCalendarPreferences } from "./calendarPreferences";
+import { isoWeekNumber, reminderLabel, useCalendarPreferences } from "./calendarPreferences";
 import { useDimOptionalHolidays, useHolidayRegions, useShownHolidays } from "./holidayPreferences";
 import { recurrenceSummary } from "./RecurrenceField";
 import type { Holiday } from "./holidays";
@@ -693,6 +694,12 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
                           )}
                           {event.recurrence && (
                             <span className="settings-description">{recurrenceSummary(event.recurrence)}</span>
+                          )}
+                          {event.reminder !== null && (
+                            <span className="settings-description calendar-agenda-reminder">
+                              <BellIcon />
+                              {reminderLabel(event.reminder, Boolean(event.startTime))}
+                            </span>
                           )}
                           {event.notes && <span className="calendar-agenda-notes">{event.notes}</span>}
                         </span>
