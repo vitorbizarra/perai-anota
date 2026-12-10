@@ -715,6 +715,7 @@ body.is-resizing-sidebar {
 }
 
 .sidebar-header {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -734,10 +735,18 @@ body.is-resizing-sidebar {
   gap: 2px;
 }
 
-/* Filter by label: the button in the pages heading and its menu. */
+/* Filter by label: the button in the pages heading and its menu. The menu
+   and the label editor span the sidebar's width (the sidebar clips anything
+   wider), under the heading. */
 .label-filter {
-  position: relative;
   display: inline-flex;
+}
+
+.menu.label-filter-menu,
+.label-filter-popover {
+  top: calc(100% - 6px);
+  left: 8px;
+  right: 8px;
 }
 
 .label-filter .icon-button.active {
@@ -745,17 +754,24 @@ body.is-resizing-sidebar {
   color: var(--accent);
 }
 
-.label-filter-menu {
+.menu.label-filter-menu {
   z-index: 40;
-  min-width: 200px;
+  min-width: 0;
   max-height: 320px;
   overflow-y: auto;
 }
 
-.label-filter-menu.editing {
-  width: 260px;
-  max-height: none;
-  padding: 0;
+.label-filter-popover {
+  position: absolute;
+  z-index: 40;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+}
+
+.label-filter-popover .label-editor-actions {
+  flex-wrap: wrap;
 }
 
 .label-filter-item {

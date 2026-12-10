@@ -63,7 +63,7 @@ export function LabelFilterButton({ labels, selected, onChange, editing }: Label
         <TagIcon />
       </button>
       {open && editingLabel && (
-        <div className="menu label-filter-menu editing">
+        <div className="label-filter-popover">
           <LabelEditor
             key={editingLabel.id}
             label={editingLabel}
