@@ -53,6 +53,8 @@ live in a single SQLite file that you can back up or move whenever you want.
 
 - **Nested pages** in a tree you can drag around, with linked subpages (`/page`), an emoji or
   image icon, a cover and a full-width layout.
+- **Labels**: colored badges under a page's title, also shown as dots in the sidebar. Filter the
+  sidebar, the search or a start screen widget by label.
 - **Workspaces** keep separate sets of pages and events (work, personal…), each with its own
   emoji, image or colored initials. Star your favorites to keep them at the top.
 - **Search** every page with <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).
@@ -117,7 +119,8 @@ live in a single SQLite file that you can back up or move whenever you want.
 - **Local-first**: one SQLite file on your computer, and the app never goes online unless you let
   it check for updates.
 - **Export** a page or a whole workspace as Markdown, a page as PDF, or copy a page as Markdown;
-  **import** Markdown files or exported folders back as pages.
+  **import** Markdown files or exported folders back as pages. Labels travel as front matter
+  (`labels:`, and `tags:` from other apps on import).
 - **Back up** the whole database, with its files, in one click.
 
 ### Download
@@ -166,7 +169,8 @@ perai-anota --mcp --db PATH  # uses another database file
 | Pages | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `update_page`, `move_page_to_trash` |
 | Calendar | `list_events`, `create_event`, `update_event`, `delete_event` |
 
-Pages are exchanged as Markdown. The assistant can never delete pages permanently (events have
+Pages are exchanged as Markdown, and the assistant can read and set their labels and search by
+label. The assistant can never delete pages permanently (events have
 no trash), and the app refreshes itself when pages or events change. Apps that only connect to
 remote MCP servers by URL (ChatGPT on the web, the Gemini app) cannot use it, since the server
 never leaves your computer.
@@ -300,6 +304,9 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 
 - **Páginas aninhadas** numa árvore que você arrasta como quiser, com subpáginas com link
   (`/página`), ícone de emoji ou imagem, capa e largura total.
+- **Etiquetas**: badges coloridos embaixo do título da página, que também aparecem como
+  bolinhas na barra lateral. Filtre a barra lateral, a busca ou um widget da tela inicial por
+  etiqueta.
 - **Workspaces** separam conjuntos de páginas e eventos (trabalho, pessoal…), cada um com seu
   emoji, imagem ou iniciais coloridas. Marque os favoritos com a estrela para deixá-los no topo.
 - **Busca** em todas as páginas com <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> no macOS).
@@ -366,6 +373,7 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
   você permita que ele procure atualizações.
 - **Exporte** uma página ou um workspace inteiro em Markdown, uma página em PDF, ou copie uma
   página como Markdown; **importe** arquivos Markdown ou pastas exportadas de volta como páginas.
+  As etiquetas vão no front matter (`labels:`, e na importação também `tags:` de outros apps).
 - **Backup** do banco inteiro, com os arquivos, em um clique.
 
 ### Download
@@ -415,7 +423,8 @@ perai-anota --mcp --db CAMINHO   # usa outro arquivo de banco
 | Páginas | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `update_page`, `move_page_to_trash` |
 | Calendário | `list_events`, `create_event`, `update_event`, `delete_event` |
 
-As páginas trafegam em Markdown. O assistente nunca consegue excluir páginas permanentemente
+As páginas trafegam em Markdown, e o assistente lê e define as etiquetas e busca por elas. O
+assistente nunca consegue excluir páginas permanentemente
 (eventos não têm lixeira), e o app se atualiza sozinho quando páginas ou eventos mudam. Apps que
 só se conectam a servidores MCP remotos por URL (o ChatGPT na web, o app do Gemini) não conseguem
 usá-lo, já que o servidor nunca sai do seu computador.
