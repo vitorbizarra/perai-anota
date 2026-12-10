@@ -838,6 +838,7 @@ function App() {
       {!sidebarCollapsed && (
         <Sidebar
           pages={pages}
+          labels={labels}
           selectedId={selectedId}
           onSelect={setSelectedId}
           onCreate={handleCreatePage}

@@ -822,6 +822,27 @@ body.is-resizing-sidebar {
   text-overflow: ellipsis;
 }
 
+/* The page's labels as small dots after its title. */
+.tree-label-dots {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+  margin-left: auto;
+  padding-left: 4px;
+}
+
+.tree-label-dots .label-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.tree-label-more {
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1;
+}
+
 .page-glyph {
   display: inline-flex;
   align-items: center;

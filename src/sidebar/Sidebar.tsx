@@ -9,7 +9,9 @@ import {
   type ReactNode,
 } from "react";
 
+import type { Label } from "../api/labels";
 import type { PageSummary } from "../api/pages";
+import { labelStyle } from "../editor/PageLabels";
 import { t } from "../i18n";
 import { PageGlyph } from "./PageGlyph";
 import { ContextMenu } from "../ui/ContextMenu";
@@ -50,6 +52,8 @@ function loadExpanded(): Set<number> {
 
 export interface SidebarProps {
   pages: readonly PageSummary[];
+  /** The workspace's labels, shown as dots after the titles of their pages. */
+  labels: readonly Label[];
   selectedId: number | null;
   onSelect: (id: number) => void;
   onCreate: (parentId: ParentId) => void;
@@ -77,6 +81,8 @@ export interface SidebarProps {
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 export const SEARCH_SHORTCUT_LABEL = IS_MAC ? "⌘K" : "Ctrl+K";
 export const SIDEBAR_SHORTCUT_LABEL = IS_MAC ? "⌘\\" : "Ctrl+\\";
+/** Label dots shown after a page's title; the rest are counted as "+N". */
+const MAX_SIDEBAR_DOTS = 3;
 
 /** Where the dragged page would land; `id: null` means the end of the root level. */
 interface DropHint {
@@ -95,6 +101,7 @@ function zoneFromPointer(event: DragEvent<HTMLElement>): DropZone {
 export function Sidebar(props: SidebarProps) {
   const {
     pages,
+    labels,
     selectedId,
     onSelect,
     onCreate,
@@ -114,6 +121,7 @@ export function Sidebar(props: SidebarProps) {
   const homeSelected = selectedId === null && !calendarOpen;
   const children = useMemo(() => buildChildrenMap(pages), [pages]);
   const pagesById = useMemo(() => new Map(pages.map((p) => [p.id, p])), [pages]);
+  const labelsById = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels]);
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [dropHint, setDropHint] = useState<DropHint | null>(null);
   const [expanded, setExpanded] = useState(loadExpanded);
@@ -234,6 +242,7 @@ export function Sidebar(props: SidebarProps) {
       <TreeItem
         key={page.id}
         page={page}
+        labels={page.labels.flatMap((id) => labelsById.get(id) ?? [])}
         depth={depth}
         childrenMap={children}
         isExpanded={expanded.has(page.id)}
@@ -363,6 +372,8 @@ export function Sidebar(props: SidebarProps) {
 
 interface TreeItemProps {
   page: PageSummary;
+  /** The page's labels. */
+  labels: Label[];
   depth: number;
   childrenMap: ChildrenMap;
   isExpanded: boolean;
@@ -388,9 +399,10 @@ interface TreeItemProps {
 }
 
 function TreeItem(props: TreeItemProps) {
-  const { page, depth, childrenMap, isExpanded, isSelected, isRenaming } = props;
+  const { page, labels, depth, childrenMap, isExpanded, isSelected, isRenaming } = props;
   const hasChildren = (childrenMap.get(page.id)?.length ?? 0) > 0;
   const label = page.title || t("untitledPage");
+  const labelNames = labels.map((l) => l.name).join(", ");
   const rowClass = [
     "tree-row",
     isSelected && "selected",
@@ -440,10 +452,20 @@ function TreeItem(props: TreeItemProps) {
             className="tree-label"
             onClick={props.onSelect}
             onDoubleClick={props.onStartRename}
-            title={label}
+            title={labelNames ? `${label} · ${labelNames}` : label}
           >
             <PageGlyph icon={page.icon} />
             <span className="tree-label-text">{label}</span>
+            {labels.length > 0 && (
+              <span className="tree-label-dots" aria-label={labelNames}>
+                {labels.slice(0, MAX_SIDEBAR_DOTS).map((l) => (
+                  <span key={l.id} className="label-dot" style={labelStyle(l.color)} />
+                ))}
+                {labels.length > MAX_SIDEBAR_DOTS && (
+                  <span className="tree-label-more">+{labels.length - MAX_SIDEBAR_DOTS}</span>
+                )}
+              </span>
+            )}
           </button>
         )}
 
