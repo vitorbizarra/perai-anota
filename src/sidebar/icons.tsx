@@ -703,3 +703,12 @@ export function FlameIcon() {
     </svg>
   );
 }
+
+export function TagIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 2.5h5.2l6 6a1.2 1.2 0 0 1 0 1.7l-3.5 3.5a1.2 1.2 0 0 1-1.7 0l-6-6z" />
+      <circle cx="5.4" cy="5.4" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}

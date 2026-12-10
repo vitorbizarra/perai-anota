@@ -25,9 +25,10 @@ import "@blocknote/core/fonts/inter.css";
 import "@blocknote/mantine/style.css";
 
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
+import type { Label } from "../api/labels";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
-import { ImageIcon, PageIcon, RedoIcon, SmileIcon, UndoIcon } from "../sidebar/icons";
+import { ImageIcon, PageIcon, RedoIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
@@ -35,6 +36,7 @@ import { editorSchema, syntaxHighlighter } from "./schema";
 import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
 import { PageCover, randomCover } from "./PageCover";
+import { PageLabels, type LabelActions } from "./PageLabels";
 import { withCurrentLinkTitles } from "./pageLinks";
 
 interface PageEditorProps {
@@ -55,6 +57,12 @@ interface PageEditorProps {
   onOpenPage: (id: number) => void;
   /** Sets or removes (null) the cover, owned by the parent like the icon. */
   onCoverChange: (id: number, cover: string | null, position: number) => void;
+  /** The workspace's labels. */
+  labels: Label[];
+  /** Ids of the labels the page carries, owned by the parent like the title. */
+  pageLabels: number[];
+  /** Changes the page's labels; leave out on a read-only page. */
+  labelActions?: LabelActions;
   /**
    * Shows the page without letting it change, such as a page in the trash: no
    * editing, menus, icon or cover actions, and nothing is ever saved.
@@ -89,7 +97,11 @@ function parseContent(content: string): PartialBlock[] | undefined {
 export function PageEditor(props: PageEditorProps) {
   const { page, title, onTitleChange, icon, onIconChange, theme, historySlot } = props;
   const { onCreateSubpage, onOpenPage, onCoverChange, readOnly = false } = props;
+  const { labels, pageLabels } = props;
+  const labelActions = readOnly ? undefined : props.labelActions;
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [labelPickerOpen, setLabelPickerOpen] = useState(false);
+  const hasLabels = labels.some((label) => pageLabels.includes(label.id));
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   // Stored files this page used while open, so the ones removed from it can be
   // cleaned up when the user leaves.
@@ -294,7 +306,7 @@ export function PageEditor(props: PageEditorProps) {
               <IconContent icon={icon} />
             </button>
           ) : null}
-          {!readOnly && (!icon || !page.cover) && (
+          {!readOnly && (!icon || !page.cover || (!hasLabels && labelActions)) && (
             <div className="page-header-actions">
               {!icon && (
                 <button type="button" className="add-icon" onClick={() => setPickerOpen(true)}>
@@ -310,6 +322,12 @@ export function PageEditor(props: PageEditorProps) {
                 >
                   <ImageIcon />
                   {t("addCover")}
+                </button>
+              )}
+              {!hasLabels && labelActions && (
+                <button type="button" className="add-icon" onClick={() => setLabelPickerOpen(true)}>
+                  <TagIcon />
+                  {t("addLabel")}
                 </button>
               )}
             </div>
@@ -330,6 +348,13 @@ export function PageEditor(props: PageEditorProps) {
           onKeyDown={handleTitleKeyDown}
           readOnly={readOnly}
           aria-label={t("titlePlaceholder")}
+        />
+        <PageLabels
+          all={labels}
+          selected={pageLabels}
+          actions={labelActions}
+          pickerOpen={labelPickerOpen}
+          onPickerOpenChange={setLabelPickerOpen}
         />
         <BlockNoteView
           editor={editor}

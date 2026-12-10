@@ -16,6 +16,14 @@ import {
   type Page,
   type PageSummary,
 } from "./api/pages";
+import {
+  createLabel,
+  deleteLabel,
+  listLabels,
+  setPageLabels,
+  updateLabel,
+  type Label,
+} from "./api/labels";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { formatRecentTime, formatShortDate, formatTrashDate } from "./dateFormats";
 import { importMarkdownFiles, importMarkdownFolder, type ImportResult } from "./api/imports";
@@ -33,6 +41,7 @@ import { recentVisits, recordVisit } from "./recentPages";
 import { extractPlainText } from "./editor/plainText";
 import type { PageTemplate } from "./templates/pageTemplates";
 import { PageEditor } from "./editor/PageEditor";
+import type { LabelActions } from "./editor/PageLabels";
 import { HomeScreen } from "./home/HomeScreen";
 import { CalendarView } from "./calendar/CalendarView";
 import { PageMenu } from "./editor/PageMenu";
@@ -78,6 +87,8 @@ function App() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState<number | null>(null);
   const [pages, setPages] = useState<PageSummary[]>([]);
+  /** The current workspace's labels. */
+  const [labels, setLabels] = useState<Label[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
   const [openPage, setOpenPage] = useState<Page | null>(null);
@@ -142,6 +153,13 @@ function App() {
 
   useEffect(reloadPages, [reloadPages]);
 
+  const reloadLabels = useCallback(() => {
+    if (workspaceId === null) return;
+    listLabels(workspaceId).then(setLabels).catch(showError);
+  }, [workspaceId, showError]);
+
+  useEffect(reloadLabels, [reloadLabels]);
+
   // Links to other pages show their current title and open them when clicked.
   useEffect(() => setLinkedPages(pages), [pages]);
   useEffect(() => setOpenPageHandler(setSelectedId), []);
@@ -165,6 +183,7 @@ function App() {
           if (!changed) return;
           setExternalRevision((revision) => revision + 1);
           reloadPages();
+          reloadLabels();
           listWorkspaces().then(setWorkspaces).catch(showError);
           const current = openPageRef.current;
           if (!current || autosaver.hasPending(current.id)) return;
@@ -187,7 +206,7 @@ function App() {
         });
     }, EXTERNAL_CHANGES_POLL_MS);
     return () => clearInterval(timer);
-  }, [reloadPages, showError]);
+  }, [reloadPages, reloadLabels, showError]);
 
   useEffect(
     () =>
@@ -271,7 +290,7 @@ function App() {
     if (workspaceId === null) return null;
     try {
       const { id, title, icon, position } = await createPage(workspaceId, parentId, "");
-      setPages((current) => [...current, { id, parentId, title, icon, position, favorite: false }]);
+      setPages((current) => [...current, { id, parentId, title, icon, position, favorite: false, labels: [] }]);
       return id;
     } catch (err) {
       showError(err);
@@ -299,7 +318,7 @@ function App() {
       await setPageIcon(page.id, template.icon);
       setPages((current) => [
         ...current,
-        { id: page.id, parentId: null, title, icon: template.icon, position: page.position, favorite: false },
+        { id: page.id, parentId: null, title, icon: template.icon, position: page.position, favorite: false, labels: [] },
       ]);
       setSelectedId(page.id);
     } catch (err) {
@@ -596,6 +615,74 @@ function App() {
       }
     },
     [showError],
+  );
+
+  // Labels: the open page's own, and the workspace's set, which the label
+  // picker edits too.
+  const labelsRef = useRef(labels);
+  labelsRef.current = labels;
+  const labelActions = useCallback(
+    (pageId: number): LabelActions => ({
+      onChange: (labelIds) => {
+        // Kept in the workspace's order, as the database lists them.
+        const order = new Map(labelsRef.current.map((label, index) => [label.id, index]));
+        const position = (id: number) => order.get(id) ?? Number.MAX_SAFE_INTEGER;
+        const sorted = [...labelIds].sort((a, b) => position(a) - position(b));
+        setPages((current) => current.map((p) => (p.id === pageId ? { ...p, labels: sorted } : p)));
+        setPageLabels(pageId, sorted).catch((err: unknown) => {
+          showError(err);
+          reloadPages();
+        });
+      },
+      onCreate: async (name, color) => {
+        if (workspaceId === null) return null;
+        try {
+          const label = await createLabel(workspaceId, name, color);
+          setLabels((current) => [...current, label]);
+          labelsRef.current = [...labelsRef.current, label];
+          return label;
+        } catch (err) {
+          showError(err);
+          return null;
+        }
+      },
+      onUpdate: async (id, name, color) => {
+        try {
+          await updateLabel(id, name, color);
+          setLabels((current) => current.map((l) => (l.id === id ? { ...l, name, color } : l)));
+          return true;
+        } catch (err) {
+          showError(err);
+          return false;
+        }
+      },
+      onDelete: async (label) => {
+        const confirmed = await confirm({
+          title: t("confirmDeleteLabelTitle"),
+          description: format("confirmDeleteLabel", { name: label.name }),
+          confirmLabel: t("delete"),
+          confirmIcon: <TrashIcon />,
+          tone: "danger",
+        });
+        if (!confirmed) return false;
+        try {
+          await deleteLabel(label.id);
+          setLabels((current) => current.filter((l) => l.id !== label.id));
+          setPages((current) =>
+            current.map((p) =>
+              p.labels.includes(label.id)
+                ? { ...p, labels: p.labels.filter((id) => id !== label.id) }
+                : p,
+            ),
+          );
+          return true;
+        } catch (err) {
+          showError(err);
+          return false;
+        }
+      },
+    }),
+    [workspaceId, confirm, showError, reloadPages],
   );
 
   const handleToggleFavorite = useCallback(
@@ -919,6 +1006,8 @@ function App() {
               onCreateSubpage={async () => null}
               onOpenPage={setSelectedId}
               onCoverChange={() => {}}
+              labels={labels}
+              pageLabels={trashedPage.labels}
               readOnly
             />
           </>
@@ -936,6 +1025,9 @@ function App() {
             onCreateSubpage={() => addPage(openPage.id)}
             onOpenPage={setSelectedId}
             onCoverChange={handleCoverChange}
+            labels={labels}
+            pageLabels={pages.find((p) => p.id === openPage.id)?.labels ?? openPage.labels}
+            labelActions={labelActions(openPage.id)}
           />
         ) : calendarOpen && workspaceId !== null ? (
           <CalendarView

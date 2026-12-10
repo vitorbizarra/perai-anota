@@ -9,6 +9,8 @@ export interface PageSummary {
   position: number;
   /** Listed in the start screen's favorites. */
   favorite: boolean;
+  /** Ids of the page's labels (see `api/labels`), in the workspace's order. */
+  labels: number[];
 }
 
 /** Mirrors `db::pages::Page` in Rust. `content` is the BlockNote document as JSON. */
