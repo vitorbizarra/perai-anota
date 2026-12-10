@@ -12,8 +12,7 @@ import {
   toIsoDate,
   weekdayNames,
 } from "../../calendar/calendarDates";
-import { useHolidayRegions } from "../../calendar/holidayPreferences";
-import { holidaysBetween } from "../../calendar/holidays";
+import { useDimOptionalHolidays, useShownHolidays } from "../../calendar/holidayPreferences";
 import { t } from "../../i18n";
 import { ChevronIcon, ChevronLeftIcon } from "../../sidebar/icons";
 import type { WidgetProps } from "../widgetTypes";
@@ -32,8 +31,8 @@ export function MonthWidget({ context }: WidgetProps) {
   const first = toIsoDate(days[0]);
   const last = toIsoDate(days[days.length - 1]);
   const [busyDays, setBusyDays] = useState<Set<string>>(new Set());
-  const regions = useHolidayRegions();
-  const holidays = useMemo(() => holidaysBetween(regions, first, last), [regions, first, last]);
+  const holidays = useShownHolidays(first, last, true);
+  const dimOptional = useDimOptionalHolidays();
 
   useEffect(() => {
     let cancelled = false;
@@ -93,11 +92,13 @@ export function MonthWidget({ context }: WidgetProps) {
         ))}
         {days.map((date) => {
           const iso = toIsoDate(date);
-          const holiday = holidays.get(iso)?.[0];
+          const dayHolidays = holidays.get(iso) ?? [];
+          // A holiday's name before an optional day's on the same day.
+          const holiday = dayHolidays.find((h) => !h.optional) ?? dayHolidays[0];
           const classes = ["widget-month-day"];
           if (date.getMonth() !== month.month) classes.push("outside");
           if (iso === today) classes.push("today");
-          if (holiday) classes.push("holiday");
+          if (holiday) classes.push(dimOptional && holiday.optional ? "holiday optional" : "holiday");
           const label = holiday ? `${formatDayTitle(iso)} · ${holiday.name}` : formatDayTitle(iso);
           return (
             <button

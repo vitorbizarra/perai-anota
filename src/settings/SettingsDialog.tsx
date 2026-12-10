@@ -67,6 +67,7 @@ import {
   DAY_PANELS,
   DEFAULT_DURATIONS,
   DEFAULT_STARTS,
+  OPTIONAL_HOLIDAYS,
   OUTSIDE_DAYS,
   WEEKEND_STYLES,
   setCalendarPreference,
@@ -866,6 +867,7 @@ function NewEventsGroup() {
 
 function HolidaysGroup() {
   const regions = useHolidayRegions();
+  const preferences = useCalendarPreferences();
   return (
     <section className="settings-group">
       <h3>{t("holidaysTitle")}</h3>
@@ -885,6 +887,29 @@ function HolidaysGroup() {
             />
           );
         })}
+      </div>
+      <div className="setting-rows">
+        <SelectRow
+          icon={<CalendarIcon />}
+          title={t("calendarOptionalHolidaysTitle")}
+          description={t("calendarOptionalHolidaysDescription")}
+          value={preferences.optionalHolidays}
+          options={OPTIONAL_HOLIDAYS}
+          label={(option) => t(`calendarOptionalHolidays_${option}`)}
+          onChange={(value) => setCalendarPreference("optionalHolidays", value)}
+        />
+        <SettingRow
+          icon={<HomeIcon />}
+          title={t("calendarWidgetHolidaysTitle")}
+          description={t("calendarWidgetHolidaysDescription")}
+          action={
+            <Switch
+              label={t("calendarWidgetHolidaysTitle")}
+              checked={preferences.widgetHolidays}
+              onChange={(checked) => setCalendarPreference("widgetHolidays", checked)}
+            />
+          }
+        />
       </div>
     </section>
   );

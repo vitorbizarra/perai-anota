@@ -13,7 +13,7 @@ import {
 import { WORKSPACE_COLORS } from "../api/workspaces";
 import { useDateFormats } from "../dateFormats";
 import { useWeekStart } from "./weekStartPreference";
-import { format, getLanguage, t, type MessageKey } from "../i18n";
+import { format, t, type MessageKey } from "../i18n";
 import {
   CalendarIcon,
   ChevronIcon,
@@ -25,9 +25,9 @@ import {
 } from "../sidebar/icons";
 import type { Notice } from "../ui/Toast";
 import { isoWeekNumber, useCalendarPreferences } from "./calendarPreferences";
-import { useHolidayRegions } from "./holidayPreferences";
+import { useDimOptionalHolidays, useHolidayRegions, useShownHolidays } from "./holidayPreferences";
 import { recurrenceSummary } from "./RecurrenceField";
-import { holidaysBetween, type Holiday } from "./holidays";
+import type { Holiday } from "./holidays";
 import {
   addDays,
   daysBetween,
@@ -181,13 +181,10 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
   const holidayRegions = useHolidayRegions();
   /** With holidays of several places, each says whose it is. */
   const severalRegions = holidayRegions.length > 1;
-  const language = getLanguage();
   /** Each loaded day with its holidays, named in the app's language. */
-  const holidays = useMemo(
-    () => holidaysBetween(holidayRegions, from, to),
-    // The names change with the language.
-    [holidayRegions, from, to, language],
-  );
+  const holidays = useShownHolidays(from, to);
+  /** Optional days off in muted text, apart from the holidays. */
+  const dimOptional = useDimOptionalHolidays();
 
   const reload = useCallback(() => {
     listEvents(workspaceId, from, to).then(setEvents).catch(onError);
@@ -481,7 +478,7 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
                   preferences.weekends !== "plain" && (weekday === 0 || weekday === 6) && "weekend",
                   lastColumn && "last-column",
                   lastRow && "last-row",
-                  dayHolidays.some((holiday) => !holiday.optional) && "holiday",
+                  dayHolidays.some((holiday) => !holiday.optional || !dimOptional) && "holiday",
                   iso === today && "today",
                   isSelected && "selected",
                   // Chosen neighbors join into one highlighted block.
@@ -534,7 +531,7 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
                     )}
                     {dayHolidays.length > 0 && (
                       <span
-                        className={`calendar-holiday${dayHolidays.every((h) => h.optional) ? " optional" : ""}`}
+                        className={`calendar-holiday${dimOptional && dayHolidays.every((h) => h.optional) ? " optional" : ""}`}
                         title={dayHolidays.map((holiday) => holidayLabel(holiday, severalRegions)).join("\n")}
                       >
                         {/* A holiday of both places, such as Christmas, shows once. */}
@@ -652,7 +649,7 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
                     {dayHolidays.map((holiday) => (
                       <div
                         key={`${holiday.region}:${holiday.name}`}
-                        className={`calendar-agenda-item calendar-agenda-holiday${holiday.optional ? " optional" : ""}`}
+                        className={`calendar-agenda-item calendar-agenda-holiday${dimOptional && holiday.optional ? " optional" : ""}`}
                       >
                         <span className="calendar-agenda-time">
                           <strong>{t(holiday.optional ? "holidayOptionalShort" : "holiday")}</strong>

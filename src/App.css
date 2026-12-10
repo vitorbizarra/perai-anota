@@ -3393,6 +3393,23 @@ button.label-badge-name {
   background: var(--event-color);
 }
 
+/* A holiday among the events: red, or muted for a dimmed optional day off. */
+.widget-agenda-holiday {
+  --event-color: var(--danger);
+}
+
+.widget-agenda-holiday .widget-row-title {
+  color: var(--danger);
+}
+
+.widget-agenda-holiday.optional {
+  --event-color: var(--text-muted);
+}
+
+.widget-agenda-holiday.optional .widget-row-title {
+  color: var(--text-muted);
+}
+
 /* Month calendar */
 .widget-month {
   display: flex;
@@ -3449,6 +3466,10 @@ button.label-badge-name {
 
 .widget-month-day.holiday {
   color: var(--danger);
+}
+
+.widget-month-day.holiday.optional {
+  color: var(--text-muted);
 }
 
 .widget-month-day.today {
