@@ -101,14 +101,14 @@ pub fn definitions() -> Value {
         {
             "name": "search_pages",
             "title": "Search pages",
-            "description": "Full-text search over page titles and text. Searches all workspaces unless one is given. Use it to find a page (e.g. \"books\") before reading or updating it.",
+            "description": "Full-text search over page titles and text, optionally only among pages with some labels. Searches all workspaces unless one is given. Use it to find a page (e.g. \"books\") before reading or updating it, or to list the pages with a label.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "query": { "type": "string", "description": "Words to look for; every word must match (prefixes count)." },
+                    "query": { "type": "string", "description": "Words to look for; every word must match (prefixes count). May be left out when labels are given." },
+                    "labels": { "type": "array", "items": { "type": "string" }, "description": "Label names: only pages with at least one of them. Without query, lists every page with them." },
                     "workspace": workspace_arg
-                },
-                "required": ["query"]
+                }
             },
             "annotations": { "readOnlyHint": true }
         },
@@ -486,8 +486,9 @@ fn list_pages(conn: &mut Connection, args: &Value) -> ToolResult {
 
 fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
     let query = arg_str(args, "query").map(str::trim).unwrap_or("");
-    if query.is_empty() {
-        return Err("Missing `query`.".into());
+    let label_names = arg_labels(args)?.unwrap_or_default();
+    if query.is_empty() && label_names.is_empty() {
+        return Err("Missing `query` (or `labels`).".into());
     }
     let scope = match args.get("workspace") {
         None | Some(Value::Null) => workspaces::list_workspaces(conn).map_err(db_error)?,
@@ -495,7 +496,36 @@ fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
     };
     let mut lines = Vec::new();
     for workspace in &scope {
-        for result in search::search_pages(conn, workspace.id, query).map_err(db_error)? {
+        // Labels belong to a workspace: match the names in each one.
+        let label_ids: Vec<i64> = labels::list_labels(conn, workspace.id)
+            .map_err(db_error)?
+            .into_iter()
+            .filter(|label| {
+                label_names
+                    .iter()
+                    .any(|name| name.to_lowercase() == label.name.to_lowercase())
+            })
+            .map(|label| label.id)
+            .collect();
+        if !label_names.is_empty() && label_ids.is_empty() {
+            continue;
+        }
+        if query.is_empty() {
+            for page in pages::list_pages(conn, workspace.id).map_err(db_error)? {
+                if page.labels.iter().any(|id| label_ids.contains(id)) {
+                    lines.push(format!(
+                        "- {} (id {}, workspace “{}”)",
+                        page_title(&page.title),
+                        page.id,
+                        workspace_label(workspace)
+                    ));
+                }
+            }
+            continue;
+        }
+        let results = search::search_labeled_pages(conn, workspace.id, query, &label_ids)
+            .map_err(db_error)?;
+        for result in results {
             let snippet = result
                 .snippet
                 .replace(MATCH_START, "**")
@@ -510,7 +540,12 @@ fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
         }
     }
     if lines.is_empty() {
-        return Ok(format!("No pages match “{query}”."));
+        let labels = label_names.join(", ");
+        return Ok(match (query.is_empty(), labels.is_empty()) {
+            (true, _) => format!("No pages have the labels {labels}."),
+            (false, true) => format!("No pages match “{query}”."),
+            (false, false) => format!("No pages with the labels {labels} match “{query}”."),
+        });
     }
     Ok(lines.join("\n"))
 }

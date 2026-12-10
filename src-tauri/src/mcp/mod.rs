@@ -354,6 +354,47 @@ mod tests {
         let (list, _) = tool(&mut s, "list_pages", json!({}));
         assert!(list.ends_with("Labels: Livros, Ficção, Lido"), "{list}");
 
+        // Search and list by label.
+        let (other, _) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Fundação", "labels": ["Lido"] }),
+        );
+        let other = created_id(&other);
+        tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "labels": ["Ficção"] }),
+        );
+        let (found, error) = tool(&mut s, "search_pages", json!({ "labels": ["lido"] }));
+        assert!(!error, "{found}");
+        assert!(
+            found.contains(&format!("(id {other}")) && !found.contains("Duna"),
+            "{found}"
+        );
+        let (found, _) = tool(
+            &mut s,
+            "search_pages",
+            json!({ "query": "herbert", "labels": ["Ficção"] }),
+        );
+        assert!(found.contains("Duna"), "{found}");
+        let (found, _) = tool(
+            &mut s,
+            "search_pages",
+            json!({ "query": "herbert", "labels": ["Lido"] }),
+        );
+        assert!(
+            found.starts_with("No pages with the labels Lido"),
+            "{found}"
+        );
+        let (found, _) = tool(&mut s, "search_pages", json!({ "labels": ["Nenhuma"] }));
+        assert!(found.starts_with("No pages have"), "{found}");
+        tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "labels": [] }),
+        );
+
         // A bad name is rejected before the page is created.
         let (_, error) = tool(
             &mut s,
