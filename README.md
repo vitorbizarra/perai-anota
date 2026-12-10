@@ -68,6 +68,10 @@ live in a single SQLite file that you can back up or move whenever you want.
 - **Agenda** of the chosen day beside the month, and the next upcoming events below it.
 - **Pick several days** with <kbd>Ctrl</kbd>+click and a range with <kbd>Shift</kbd>+click,
   then create one event over the range, or the same event on each day.
+- **Reminders**: a system notification some minutes before an event, while the app is open.
+- **Make it yours** in Settings › Calendar: week numbers, weekends shaded, narrow or hidden, the
+  day panel always shown, on click or hidden, optional days off dimmed or hidden, and the length,
+  time, color and reminder new events start with.
 
 <table>
   <tr>
@@ -320,6 +324,10 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Agenda** do dia escolhido ao lado do mês, e os próximos eventos logo abaixo.
 - **Escolha vários dias** com <kbd>Ctrl</kbd>+clique e um intervalo com <kbd>Shift</kbd>+clique,
   e crie um evento que cobre o intervalo, ou o mesmo evento em cada dia.
+- **Lembretes**: uma notificação do sistema alguns minutos antes do evento, com o app aberto.
+- **Do seu jeito** em Configurações › Calendário: números da semana, fins de semana destacados,
+  estreitos ou escondidos, o painel do dia sempre visível, ao clicar ou escondido, pontos
+  facultativos esmaecidos ou escondidos, e a duração, o horário, a cor e o lembrete dos eventos novos.
 
 <table>
   <tr>
