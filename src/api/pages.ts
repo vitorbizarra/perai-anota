@@ -110,6 +110,11 @@ export function deletePage(id: number): Promise<void> {
   return invoke("delete_page", { id });
 }
 
-export function searchPages(workspaceId: number, query: string): Promise<SearchResult[]> {
-  return invoke("search_pages", { workspaceId, query });
+/** Full-text search; with `labelIds`, only among pages carrying any of them. */
+export function searchPages(
+  workspaceId: number,
+  query: string,
+  labelIds: number[] = [],
+): Promise<SearchResult[]> {
+  return invoke("search_pages", { workspaceId, query, labelIds });
 }

@@ -5594,10 +5594,67 @@ kbd {
 }
 
 .search-result-title {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   font-weight: 500;
+}
+
+.search-result-title > span:first-child {
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.search-result-title .label-badge {
+  flex: none;
+  font-size: 11px;
+}
+
+.search-result-title .label-badge-name {
+  padding: 3px 7px;
+}
+
+/* Labels to filter the search by, under the field. */
+.search-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.search-label {
+  --label-color: #7a7a78;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.search-label .label-dot {
+  width: 8px;
+  height: 8px;
+}
+
+.search-label:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.search-label.on {
+  border-color: color-mix(in srgb, var(--label-color) 40%, transparent);
+  background: color-mix(in srgb, var(--label-color) 16%, transparent);
+  color: color-mix(in srgb, var(--label-color) 72%, var(--text));
 }
 
 .search-result-snippet {

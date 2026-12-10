@@ -1146,6 +1146,8 @@ function App() {
       {searchOpen && workspaceId !== null && (
         <SearchDialog
           workspaceId={workspaceId}
+          pages={pages}
+          labels={labels}
           onSelect={setSelectedId}
           onClose={closeSearch}
           onError={showError}
