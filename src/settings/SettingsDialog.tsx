@@ -14,6 +14,7 @@ import {
   type MessageKey,
 } from "../i18n";
 import {
+  BellIcon,
   CheckIcon,
   CalendarIcon,
   ChevronIcon,
@@ -60,7 +61,7 @@ import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import { resolveTheme, type ThemePreference } from "../theme";
 import { SettingRow } from "../ui/SettingRow";
 import { ChoiceRow } from "./ChoiceRow";
-import { languageWeekStart } from "../calendar/calendarDates";
+import { formatEventTime, languageWeekStart } from "../calendar/calendarDates";
 import { setHolidayRegionShown, useHolidayRegions } from "../calendar/holidayPreferences";
 import { setWeekStart, useWeekStart, WEEK_STARTS, type WeekStart } from "../calendar/weekStartPreference";
 import {
@@ -69,6 +70,9 @@ import {
   DEFAULT_STARTS,
   OPTIONAL_HOLIDAYS,
   OUTSIDE_DAYS,
+  reminderLabel,
+  reminderMinutes,
+  REMINDERS,
   WEEKEND_STYLES,
   setCalendarPreference,
   useCalendarPreferences,
@@ -814,8 +818,19 @@ function NewEventsGroup() {
           description={t("calendarDefaultStartDescription")}
           value={preferences.defaultStart}
           options={DEFAULT_STARTS}
-          label={(option) => t(`calendarStart_${option}`)}
+          label={(option) =>
+            option === "morning" ? format("calendarStart_morning", { time: formatEventTime("09:00") }) : t("calendarStart_nextHour")
+          }
           onChange={(value) => setCalendarPreference("defaultStart", value)}
+        />
+        <SelectRow
+          icon={<BellIcon />}
+          title={t("calendarDefaultReminderTitle")}
+          description={t("calendarDefaultReminderDescription")}
+          value={preferences.defaultReminder}
+          options={REMINDERS}
+          label={(option) => reminderLabel(reminderMinutes(option))}
+          onChange={(value) => setCalendarPreference("defaultReminder", value)}
         />
         <div className="setting-row setting-row-stacked">
           <span className="icon-tile">

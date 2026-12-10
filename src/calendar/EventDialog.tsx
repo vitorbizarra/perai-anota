@@ -6,6 +6,7 @@ import { format, t, type MessageKey } from "../i18n";
 import {
   CalendarIcon,
   CheckIcon,
+  ChevronIcon,
   ChevronLeftIcon,
   CloseIcon,
   PencilIcon,
@@ -13,11 +14,14 @@ import {
   TrashIcon,
 } from "../sidebar/icons";
 import { Dialog } from "../ui/Dialog";
-import { addDays, daysBetween, formatShortDay } from "./calendarDates";
+import { addDays, daysBetween, formatEventTime, formatShortDay } from "./calendarDates";
 import {
   endTimeAfter,
   getCalendarPreferences,
   minutesBetween,
+  reminderLabel,
+  reminderMinutes,
+  REMINDERS,
   suggestedStartTime,
 } from "./calendarPreferences";
 import { isContiguous } from "./daySelection";
@@ -62,12 +66,14 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
       start,
       end: endTimeAfter(start, minutes),
       color: preferences.defaultColor,
+      reminder: reminderMinutes(preferences.defaultReminder),
     };
   });
   const [timed, setTimed] = useState(event ? Boolean(event.startTime) : defaults.timed);
   const [startTime, setStartTime] = useState(event?.startTime ?? defaults.start);
   const [endTime, setEndTime] = useState(event ? (event.endTime ?? "") : defaults.end);
   const [color, setColor] = useState(event ? event.color : defaults.color);
+  const [reminder, setReminder] = useState<number | null>(event ? event.reminder : defaults.reminder);
   const [notes, setNotes] = useState(event?.notes ?? "");
   const [recurrence, setRecurrence] = useState<Recurrence | null>(event?.recurrence ?? null);
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -114,6 +120,7 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
       notes,
       color,
       recurrence: separateDays ? null : recurrence,
+      reminder,
     };
     if (repeating) {
       const ruleChanged = JSON.stringify(recurrence) !== JSON.stringify(event?.recurrence);
@@ -276,6 +283,35 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
             </div>
           </>
         )}
+
+        <div className="field">
+          <span className="field-label" id="event-reminder-label">
+            {t("eventReminderLabel")}
+          </span>
+          <span className="select">
+            <select
+              aria-labelledby="event-reminder-label"
+              value={reminder === null ? "none" : String(reminder)}
+              onChange={(e) => setReminder(e.target.value === "none" ? null : Number(e.target.value))}
+            >
+              {/* An event's own reminder, set over MCP, may not be one of the choices. */}
+              {reminder !== null && !REMINDERS.includes(String(reminder) as (typeof REMINDERS)[number]) && (
+                <option value={String(reminder)}>{reminderLabel(reminder, timed)}</option>
+              )}
+              {REMINDERS.map((option) => (
+                <option key={option} value={option}>
+                  {reminderLabel(reminderMinutes(option), timed)}
+                </option>
+              ))}
+            </select>
+            <ChevronIcon expanded />
+          </span>
+          {reminder !== null && !timed && (
+            <span className="settings-description">
+              {format("eventReminderAllDayHint", { time: formatEventTime("09:00") })}
+            </span>
+          )}
+        </div>
 
         <div className="field">
           <span className="field-label" id="event-color-label">

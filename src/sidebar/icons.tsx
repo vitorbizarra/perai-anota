@@ -53,6 +53,15 @@ export function PanelLeftIcon() {
   );
 }
 
+export function BellIcon() {
+  return (
+    <svg {...common}>
+      <path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1 1H3z" />
+      <path d="M6.5 14a1.5 1.5 0 0 0 3 0" />
+    </svg>
+  );
+}
+
 export function HashIcon() {
   return (
     <svg {...common}>

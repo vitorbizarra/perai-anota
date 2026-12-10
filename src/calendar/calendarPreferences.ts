@@ -6,9 +6,13 @@
 import { useSyncExternalStore } from "react";
 
 import { WORKSPACE_COLORS } from "../api/workspaces";
+import { format, t } from "../i18n";
+import { formatEventTime } from "./calendarDates";
 
 /** How long a new event lasts: all day, or minutes from its start. */
 export type DefaultDuration = "allDay" | "30" | "60" | "120";
+/** Minutes before the start a new event reminds of it, or none. */
+export type DefaultReminder = "none" | "0" | "5" | "10" | "15" | "30" | "60" | "1440";
 /** The start time offered for a new timed event. */
 export type DefaultStart = "nextHour" | "morning";
 /** Saturday and Sunday: like the other days, shaded, shaded and narrower, or left out. */
@@ -23,6 +27,7 @@ export type OptionalHolidays = "show" | "dim" | "hide";
 export interface CalendarPreferences {
   defaultDuration: DefaultDuration;
   defaultStart: DefaultStart;
+  defaultReminder: DefaultReminder;
   /** A `WORKSPACE_COLORS` key; null uses the accent color. */
   defaultColor: string | null;
   /** The week's number (ISO 8601) at the start of each row of the month. */
@@ -37,6 +42,8 @@ export interface CalendarPreferences {
 
 export const DEFAULT_DURATIONS: readonly DefaultDuration[] = ["allDay", "30", "60", "120"];
 export const DEFAULT_STARTS: readonly DefaultStart[] = ["nextHour", "morning"];
+/** The reminders offered, in the settings and in the event dialog. */
+export const REMINDERS: readonly DefaultReminder[] = ["none", "0", "5", "10", "15", "30", "60", "1440"];
 export const WEEKEND_STYLES: readonly WeekendStyle[] = ["plain", "shaded", "narrow", "hidden"];
 export const OUTSIDE_DAYS: readonly OutsideDays[] = ["dimmed", "blank"];
 export const DAY_PANELS: readonly DayPanel[] = ["always", "onClick", "hidden"];
@@ -45,6 +52,7 @@ export const OPTIONAL_HOLIDAYS: readonly OptionalHolidays[] = ["show", "dim", "h
 const DEFAULTS: CalendarPreferences = {
   defaultDuration: "60",
   defaultStart: "nextHour",
+  defaultReminder: "none",
   defaultColor: null,
   weekNumbers: false,
   weekends: "shaded",
@@ -73,6 +81,7 @@ function load(): CalendarPreferences {
   return {
     defaultDuration: pick(stored.defaultDuration, DEFAULT_DURATIONS, DEFAULTS.defaultDuration),
     defaultStart: pick(stored.defaultStart, DEFAULT_STARTS, DEFAULTS.defaultStart),
+    defaultReminder: pick(stored.defaultReminder, REMINDERS, DEFAULTS.defaultReminder),
     defaultColor: typeof color === "string" && color in WORKSPACE_COLORS ? color : null,
     weekNumbers: typeof stored.weekNumbers === "boolean" ? stored.weekNumbers : DEFAULTS.weekNumbers,
     weekends: pick(stored.weekends, WEEKEND_STYLES, DEFAULTS.weekends),
@@ -109,6 +118,29 @@ export function setCalendarPreference<K extends keyof CalendarPreferences>(
   preferences = { ...preferences, [key]: value };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
   for (const listener of listeners) listener();
+}
+
+/** A reminder choice as stored in an event: minutes before, or null for none. */
+export function reminderMinutes(choice: DefaultReminder): number | null {
+  return choice === "none" ? null : Number(choice);
+}
+
+/**
+ * A reminder in words: "No reminder", "When it starts", "10 minutes before",
+ * "1 day before". For a whole-day event, "When it starts" reads "At 9:00".
+ */
+export function reminderLabel(minutes: number | null, timed = true): string {
+  if (minutes === null) return t("reminderNone");
+  if (minutes === 0) return timed ? t("reminderAtStart") : format("reminderAtNine", { time: formatEventTime("09:00") });
+  if (minutes % 1440 === 0) {
+    const days = minutes / 1440;
+    return days === 1 ? t("reminderDayBefore") : format("reminderDaysBefore", { count: String(days) });
+  }
+  if (minutes % 60 === 0) {
+    const hours = minutes / 60;
+    return hours === 1 ? t("reminderHourBefore") : format("reminderHoursBefore", { count: String(hours) });
+  }
+  return format("reminderMinutesBefore", { count: String(minutes) });
 }
 
 /** HH:MM for minutes since midnight, kept within the day (00:00 to 23:59). */

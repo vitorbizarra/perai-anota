@@ -7710,3 +7710,8 @@ kbd {
   flex-wrap: wrap;
   max-width: 100%;
 }
+
+/* The reminder's choices in the event dialog, as wide as the longest. */
+.event-form .select {
+  align-self: flex-start;
+}

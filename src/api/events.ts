@@ -49,6 +49,11 @@ export interface CalendarEvent {
   color: string | null;
   /** How it repeats; null for an event that takes place once. */
   recurrence: Recurrence | null;
+  /**
+   * Minutes before the start the app reminds of it (from 09:00 on the first
+   * day for a whole-day event); null for no reminder.
+   */
+  reminder: number | null;
 }
 
 /** Tells the occurrences of a repeating event apart (they share the id). */
@@ -59,7 +64,7 @@ export function occurrenceKey(event: Pick<CalendarEvent, "id" | "startDate">): s
 /** What the event dialog edits; mirrors `db::events::EventFields`. */
 export type EventFields = Pick<
   CalendarEvent,
-  "title" | "startDate" | "endDate" | "startTime" | "endTime" | "notes" | "color" | "recurrence"
+  "title" | "startDate" | "endDate" | "startTime" | "endTime" | "notes" | "color" | "recurrence" | "reminder"
 >;
 
 /** Events taking place on any day from `from` to `to` (YYYY-MM-DD, inclusive), in start order. */
@@ -67,16 +72,32 @@ export function listEvents(workspaceId: number, from: string, to: string): Promi
   return invoke("list_events", { workspaceId, from, to });
 }
 
+const changeListeners = new Set<() => void>();
+
+/** Calls `listener` after the app creates, changes or deletes an event; returns the unsubscribe. */
+export function onEventsChanged(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+
+/** Tells the listeners once `request` succeeds, whatever it returns. */
+function changing<T>(request: Promise<T>): Promise<T> {
+  return request.then((result) => {
+    for (const listener of changeListeners) listener();
+    return result;
+  });
+}
+
 export function createEvent(workspaceId: number, fields: EventFields): Promise<CalendarEvent> {
-  return invoke("create_event", { workspaceId, fields });
+  return changing(invoke("create_event", { workspaceId, fields }));
 }
 
 /** Changes an event; for some occurrences of a repeating one, give `target`. */
 export function updateEvent(id: number, fields: EventFields, target?: Target): Promise<CalendarEvent> {
-  return invoke("update_event", { id, fields, ...target });
+  return changing(invoke("update_event", { id, fields, ...target }));
 }
 
 /** Deletes an event for good; for some occurrences of a repeating one, give `target`. */
 export function deleteEvent(id: number, target?: Target): Promise<void> {
-  return invoke("delete_event", { id, ...target });
+  return changing(invoke("delete_event", { id, ...target }));
 }

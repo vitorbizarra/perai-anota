@@ -44,6 +44,7 @@ import { PageEditor } from "./editor/PageEditor";
 import type { LabelActions, LabelEditActions } from "./editor/PageLabels";
 import { HomeScreen } from "./home/HomeScreen";
 import { CalendarView } from "./calendar/CalendarView";
+import { useEventReminders } from "./calendar/reminders";
 import { PageMenu } from "./editor/PageMenu";
 import { setLinkedPages, setOpenPageHandler, setRestorePageHandler } from "./editor/pageLinks";
 import { pageToMarkdown } from "./export/markdown";
@@ -169,6 +170,11 @@ function App() {
   const [editorRevision, setEditorRevision] = useState(0);
   /** Counts edits made by another process, so the calendar reloads its events. */
   const [externalRevision, setExternalRevision] = useState(0);
+  // Reminders of the events of every workspace, while the app is open.
+  useEventReminders(
+    workspaces.map((workspace) => workspace.id),
+    externalRevision,
+  );
   const openPageRef = useRef(openPage);
   openPageRef.current = openPage;
   const pagesRef = useRef(pages);
