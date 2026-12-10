@@ -5267,6 +5267,61 @@ kbd {
   flex: none;
 }
 
+/* A row whose choices sit under its text (Settings › Calendar › Color). */
+.setting-row-stacked {
+  align-items: flex-start;
+}
+
+.setting-row-stacked .color-swatches {
+  margin-top: 12px;
+  gap: 8px;
+}
+
+.setting-row-stacked .color-swatch {
+  width: 24px;
+  height: 24px;
+}
+
+/* An on/off switch for a settings row. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 45%, var(--bg));
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  transition: transform 0.15s;
+}
+
+.switch[aria-checked="true"] {
+  background: var(--accent);
+}
+
+.switch[aria-checked="true"]::after {
+  transform: translateX(16px);
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Every text button has the same height, type and icon size, whatever it
    holds (an icon, a <kbd>), so buttons side by side always line up. */
 .button {

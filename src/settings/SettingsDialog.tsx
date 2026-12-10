@@ -61,6 +61,13 @@ import { ChoiceRow } from "./ChoiceRow";
 import { languageWeekStart } from "../calendar/calendarDates";
 import { setHolidayRegionShown, useHolidayRegions } from "../calendar/holidayPreferences";
 import { setWeekStart, useWeekStart, WEEK_STARTS, type WeekStart } from "../calendar/weekStartPreference";
+import {
+  DEFAULT_DURATIONS,
+  DEFAULT_STARTS,
+  setCalendarPreference,
+  useCalendarPreferences,
+} from "../calendar/calendarPreferences";
+import { WORKSPACE_COLORS } from "../api/workspaces";
 import { HOLIDAY_REGIONS, holidaysOfYear, type HolidayRegion } from "../calendar/holidays";
 import { customPreviewStyle, MODE_OPTIONS, PALETTE_OPTIONS, themeName, ThemeSwatch } from "./themeOptions";
 import { LayoutSection, TextSection } from "./TextLayoutSections";
@@ -669,8 +676,121 @@ function CalendarGroup() {
           />
         </div>
       </section>
+      <NewEventsGroup />
       <HolidaysGroup />
     </>
+  );
+}
+
+/** A settings row whose action is a select among `options`. */
+function SelectRow<T extends string>({
+  icon,
+  title,
+  description,
+  value,
+  options,
+  label,
+  onChange,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  value: T;
+  options: readonly T[];
+  label: (option: T) => string;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <SettingRow
+      icon={icon}
+      title={title}
+      description={description}
+      action={
+        <span className="select">
+          <select aria-label={title} value={value} onChange={(event) => onChange(event.target.value as T)}>
+            {options.map((option) => (
+              <option key={option} value={option}>
+                {label(option)}
+              </option>
+            ))}
+          </select>
+          <ChevronIcon expanded />
+        </span>
+      }
+    />
+  );
+}
+
+function NewEventsGroup() {
+  const preferences = useCalendarPreferences();
+  const color = preferences.defaultColor;
+  return (
+    <section className="settings-group">
+      <h3>{t("calendarNewEventsTitle")}</h3>
+      <div className="setting-rows">
+        <SelectRow
+          icon={<ClockIcon />}
+          title={t("calendarDefaultDurationTitle")}
+          description={t("calendarDefaultDurationDescription")}
+          value={preferences.defaultDuration}
+          options={DEFAULT_DURATIONS}
+          label={(option) => t(`calendarDuration_${option}`)}
+          onChange={(value) => setCalendarPreference("defaultDuration", value)}
+        />
+        <SelectRow
+          icon={<CalendarIcon />}
+          title={t("calendarDefaultStartTitle")}
+          description={t("calendarDefaultStartDescription")}
+          value={preferences.defaultStart}
+          options={DEFAULT_STARTS}
+          label={(option) => t(`calendarStart_${option}`)}
+          onChange={(value) => setCalendarPreference("defaultStart", value)}
+        />
+        <div className="setting-row setting-row-stacked">
+          <span className="icon-tile">
+            <PaletteIcon />
+          </span>
+          <div className="setting-row-text">
+            <div className="setting-row-title" id="calendar-default-color">
+              {t("calendarDefaultColorTitle")}
+            </div>
+            <div className="settings-description">{t("calendarDefaultColorDescription")}</div>
+            <div className="color-swatches" role="radiogroup" aria-labelledby="calendar-default-color">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={color === null}
+                aria-label={t("eventColorDefault")}
+                title={t("eventColorDefault")}
+                className="color-swatch"
+                style={{ background: "var(--accent)", color: "var(--accent-contrast)" }}
+                onClick={() => setCalendarPreference("defaultColor", null)}
+              >
+                {color === null && <CheckIcon />}
+              </button>
+              {Object.entries(WORKSPACE_COLORS).map(([key, value]) => {
+                const name = t(`color_${key}` as MessageKey);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="radio"
+                    aria-checked={key === color}
+                    aria-label={name}
+                    title={name}
+                    className="color-swatch"
+                    style={{ background: value }}
+                    onClick={() => setCalendarPreference("defaultColor", key)}
+                  >
+                    {key === color && <CheckIcon />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 

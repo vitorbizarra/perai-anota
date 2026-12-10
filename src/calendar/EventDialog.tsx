@@ -14,6 +14,12 @@ import {
 } from "../sidebar/icons";
 import { Dialog } from "../ui/Dialog";
 import { addDays, daysBetween, formatShortDay } from "./calendarDates";
+import {
+  endTimeAfter,
+  getCalendarPreferences,
+  minutesBetween,
+  suggestedStartTime,
+} from "./calendarPreferences";
 import { isContiguous } from "./daySelection";
 import { RecurrenceField, recurrenceError } from "./RecurrenceField";
 
@@ -45,10 +51,23 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
   const [title, setTitle] = useState(event?.title ?? "");
   const [startDate, setStartDate] = useState(event?.startDate ?? dates[0]);
   const [endDate, setEndDate] = useState(separateDays ? dates[0] : (event?.endDate ?? dates[dates.length - 1]));
-  const [timed, setTimed] = useState(Boolean(event?.startTime));
-  const [startTime, setStartTime] = useState(event?.startTime ?? "09:00");
-  const [endTime, setEndTime] = useState(event?.endTime ?? "");
-  const [color, setColor] = useState(event?.color ?? null);
+  // A new event starts as the calendar settings say: all day, or timed from
+  // the suggested hour for the default length, in the default color.
+  const [defaults] = useState(() => {
+    const preferences = getCalendarPreferences();
+    const start = suggestedStartTime();
+    const minutes = preferences.defaultDuration === "allDay" ? 60 : Number(preferences.defaultDuration);
+    return {
+      timed: preferences.defaultDuration !== "allDay",
+      start,
+      end: endTimeAfter(start, minutes),
+      color: preferences.defaultColor,
+    };
+  });
+  const [timed, setTimed] = useState(event ? Boolean(event.startTime) : defaults.timed);
+  const [startTime, setStartTime] = useState(event?.startTime ?? defaults.start);
+  const [endTime, setEndTime] = useState(event ? (event.endTime ?? "") : defaults.end);
+  const [color, setColor] = useState(event ? event.color : defaults.color);
   const [notes, setNotes] = useState(event?.notes ?? "");
   const [recurrence, setRecurrence] = useState<Recurrence | null>(event?.recurrence ?? null);
   const [asking, setAsking] = useState<Asking | null>(null);
@@ -64,6 +83,18 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
     (!timed || startTime !== "") &&
     !endBeforeStart &&
     recurrenceError(recurrence, startDate) === null;
+
+  /**
+   * Moving the start time on one day moves the end time too, so the event
+   * keeps its length (within the day).
+   */
+  const changeStartTime = (next: string) => {
+    if (next && startTime && endTime && startDate === endDate) {
+      const length = minutesBetween(startTime, endTime);
+      if (length > 0) setEndTime(endTimeAfter(next, length));
+    }
+    setStartTime(next);
+  };
 
   /** Moving the start moves the end too, so the event keeps its length. */
   const changeStartDate = (next: string) => {
@@ -164,7 +195,7 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
                   aria-label={t("eventStartTime")}
                   title={t("eventStartTime")}
                   value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
+                  onChange={(e) => changeStartTime(e.target.value)}
                 />
                 <input
                   className="input"
@@ -205,7 +236,7 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
                     required
                     aria-label={t("eventStartTime")}
                     value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
+                    onChange={(e) => changeStartTime(e.target.value)}
                   />
                 )}
               </div>
