@@ -4400,6 +4400,28 @@ button.label-badge-name {
   line-height: 1;
 }
 
+.sk-label-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #27ae60;
+}
+
+.sk-label-dot.c1 {
+  background: #2f80ed;
+}
+
+.sk-label-dot.c2 {
+  background: #9b51e0;
+}
+
+.widget-header-icon .label-dot {
+  width: 10px;
+  height: 10px;
+}
+
 .sk-check {
   flex: none;
   width: 9px;

@@ -10,7 +10,7 @@ import { WidgetSketch } from "./WidgetSketch";
 /** The gallery's sections, in order; every kind belongs to one. */
 const CATEGORIES: { title: MessageKey; kinds: WidgetKind[] }[] = [
   { title: "widgetCategoryEssentials", kinds: ["greeting", "clock", "pet"] },
-  { title: "widgetCategoryPages", kinds: ["recent", "favorites", "pinnedPage", "templates", "tasks", "quickNote"] },
+  { title: "widgetCategoryPages", kinds: ["recent", "favorites", "labelPages", "pinnedPage", "templates", "tasks", "quickNote"] },
   { title: "widgetCategoryWriting", kinds: ["activity", "onThisDay", "randomPage"] },
   { title: "widgetCategoryTime", kinds: ["agenda", "month", "holidays"] },
   { title: "widgetCategoryRoutine", kinds: ["habits", "mood", "checklist"] },

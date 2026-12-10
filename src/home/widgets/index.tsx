@@ -14,6 +14,7 @@ import { GreetingWidget } from "./GreetingWidget";
 import { MonthWidget } from "./MonthWidget";
 import { FavoritesWidget, RecentWidget } from "./PageListWidgets";
 import { PinnedPageWidget } from "./PinnedPageWidget";
+import { LabelPagesWidget } from "./LabelPagesWidget";
 import { ActivityWidget } from "./ActivityWidget";
 import { HabitsWidget } from "./HabitsWidget";
 import { MoodWidget } from "./MoodWidget";
@@ -28,6 +29,7 @@ export const WIDGET_COMPONENTS: Record<WidgetKind, ComponentType<WidgetProps>> =
   clock: ClockWidget,
   recent: RecentWidget,
   favorites: FavoritesWidget,
+  labelPages: LabelPagesWidget,
   agenda: AgendaWidget,
   month: MonthWidget,
   quickNote: QuickNoteWidget,

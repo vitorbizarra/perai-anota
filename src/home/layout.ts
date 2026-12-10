@@ -27,7 +27,8 @@ export type WidgetKind =
   | "onThisDay"
   | "pet"
   | "mood"
-  | "habits";
+  | "habits"
+  | "labelPages";
 
 /** An item of a checklist widget. */
 export interface ChecklistItem {
@@ -63,6 +64,8 @@ export interface Widget {
   h: number;
   /** Pinned page: the page shown. */
   pageId?: number | null;
+  /** Label pages: the label whose pages are listed; null until chosen. */
+  labelId?: number | null;
   /** Quick note: what it says. */
   text?: string;
   /** Checklist: its items, in order. */
@@ -129,6 +132,7 @@ export const WIDGET_SPECS: Record<WidgetKind, WidgetSpec> = {
   pet: { minW: 1, minH: 1, defaultW: 1, defaultH: 2, multiple: false },
   mood: { minW: 1, minH: 1, defaultW: 2, defaultH: 1, multiple: false },
   habits: { minW: 1, minH: 2, defaultW: 2, defaultH: 2, multiple: true },
+  labelPages: { minW: 1, minH: 1, defaultW: 1, defaultH: 2, multiple: true },
 };
 
 /** Days of mood and habits kept: older ones are dropped when the widget changes. */
@@ -164,6 +168,7 @@ export function createWidget(kind: WidgetKind): Widget {
   const spec = WIDGET_SPECS[kind];
   const widget: Widget = { id: newWidgetId(), kind, w: spec.defaultW, h: spec.defaultH };
   if (kind === "pinnedPage") widget.pageId = null;
+  if (kind === "labelPages") widget.labelId = null;
   if (kind === "quickNote") widget.text = "";
   if (kind === "checklist") widget.items = [];
   if (kind === "countdown") {
@@ -277,6 +282,7 @@ export function parseLayout(json: string | null): HomeLayout {
     const size = clampSize(item.kind, Number(item.w) || 1, Number(item.h) || 1);
     const widget: Widget = { id, kind: item.kind, ...size };
     if (item.kind === "pinnedPage") widget.pageId = typeof item.pageId === "number" ? item.pageId : null;
+    if (item.kind === "labelPages") widget.labelId = typeof item.labelId === "number" ? item.labelId : null;
     if (item.kind === "quickNote") widget.text = typeof item.text === "string" ? item.text : "";
     if (item.kind === "checklist") widget.items = parseItems(item.items);
     if (item.kind === "countdown") {
