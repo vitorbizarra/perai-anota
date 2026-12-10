@@ -843,6 +843,67 @@ body.is-resizing-sidebar {
   line-height: 1;
 }
 
+/* A page's title and labels, shown beside its row on hover. */
+.page-hover-card {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: max-content;
+  min-width: 180px;
+  max-width: 280px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  pointer-events: none;
+  animation: page-hover-card-in 0.12s ease-out;
+}
+
+@keyframes page-hover-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+}
+
+.page-hover-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.page-hover-card-title .page-glyph {
+  margin-top: 1px;
+}
+
+.page-hover-card-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.page-hover-card .label-badge {
+  font-size: 12px;
+}
+
+.page-hover-card .label-badge-name {
+  padding: 4px 9px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-hover-card {
+    animation: none;
+  }
+}
+
 .page-glyph {
   display: inline-flex;
   align-items: center;

@@ -14,6 +14,7 @@ import type { PageSummary } from "../api/pages";
 import { labelStyle } from "../editor/PageLabels";
 import { t } from "../i18n";
 import { PageGlyph } from "./PageGlyph";
+import { PageHoverCard, useHoverCard } from "./PageHoverCard";
 import { ContextMenu } from "../ui/ContextMenu";
 import {
   CalendarIcon,
@@ -403,6 +404,8 @@ function TreeItem(props: TreeItemProps) {
   const hasChildren = (childrenMap.get(page.id)?.length ?? 0) > 0;
   const label = page.title || t("untitledPage");
   const labelNames = labels.map((l) => l.name).join(", ");
+  // Pages with labels show them in a card on hover, instead of the plain tooltip.
+  const hoverCard = useHoverCard();
   const rowClass = [
     "tree-row",
     isSelected && "selected",
@@ -420,7 +423,10 @@ function TreeItem(props: TreeItemProps) {
         data-page-id={page.id}
         style={{ paddingLeft: 4 + depth * 16 }}
         draggable={!isRenaming}
-        onDragStart={props.onDragStart}
+        onDragStart={(event) => {
+          hoverCard.hide();
+          props.onDragStart(event);
+        }}
         onDragOver={props.onDragOver}
         onDrop={props.onDrop}
         onDragEnd={props.onDragEnd}
@@ -452,7 +458,12 @@ function TreeItem(props: TreeItemProps) {
             className="tree-label"
             onClick={props.onSelect}
             onDoubleClick={props.onStartRename}
-            title={labelNames ? `${label} · ${labelNames}` : label}
+            onMouseEnter={(event) => {
+              if (labels.length > 0) hoverCard.show(event.currentTarget);
+            }}
+            onMouseLeave={hoverCard.hide}
+            onMouseDown={hoverCard.hide}
+            title={labels.length > 0 ? undefined : label}
           >
             <PageGlyph icon={page.icon} />
             <span className="tree-label-text">{label}</span>
@@ -467,6 +478,9 @@ function TreeItem(props: TreeItemProps) {
               </span>
             )}
           </button>
+        )}
+        {hoverCard.anchor && !isRenaming && labels.length > 0 && (
+          <PageHoverCard anchor={hoverCard.anchor} title={label} icon={page.icon} labels={labels} />
         )}
 
         {!isRenaming && (
