@@ -16,6 +16,9 @@ pub enum Error {
     InvalidColor,
     InvalidTheme,
     InvalidRecurrence,
+    InvalidLabel,
+    LabelExists,
+    LabelNotFound,
     EventNotFound,
     InvalidEventDate,
     UnsupportedSchemaVersion(i64),
@@ -48,6 +51,11 @@ impl fmt::Display for Error {
             Error::InvalidColor => write!(f, "invalid color"),
             Error::InvalidTheme => write!(f, "invalid theme"),
             Error::InvalidRecurrence => write!(f, "invalid recurrence"),
+            Error::InvalidLabel => {
+                write!(f, "invalid label: expected a name of 1 to 40 characters")
+            }
+            Error::LabelExists => write!(f, "label already exists"),
+            Error::LabelNotFound => write!(f, "label not found"),
             Error::EventNotFound => write!(f, "event not found"),
             Error::InvalidEventDate => write!(f, "invalid event date or time"),
             Error::UnsupportedSchemaVersion(v) => {

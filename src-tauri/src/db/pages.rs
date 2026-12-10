@@ -15,6 +15,8 @@ pub struct PageSummary {
     pub position: f64,
     /// Listed in the start screen's favorites.
     pub favorite: bool,
+    /// Ids of the page's labels, in the workspace's order.
+    pub labels: Vec<i64>,
 }
 
 /// A full page, including its BlockNote document serialized as JSON.
@@ -39,6 +41,8 @@ pub struct Page {
     pub cover: Option<String>,
     /// Vertical position of a cover image, from 0 (top) to 100 (bottom).
     pub cover_position: f64,
+    /// Ids of the page's labels, in the workspace's order.
+    pub labels: Vec<i64>,
 }
 
 const PAGE_COLUMNS: &str = "id, workspace_id, parent_id, title, icon, content, position, archived, \
@@ -60,6 +64,7 @@ fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
         full_width: row.get(11)?,
         cover: row.get(12)?,
         cover_position: row.get(13)?,
+        labels: Vec::new(),
     })
 }
 
@@ -92,6 +97,7 @@ pub fn list_pages(conn: &Connection, workspace_id: i64) -> Result<Vec<PageSummar
          WHERE workspace_id = ?1 AND archived = 0 AND deleted_at IS NULL
          ORDER BY parent_id, position",
     )?;
+    let mut labels = super::labels::label_ids_by_page(conn, workspace_id)?;
     let pages = stmt
         .query_map([workspace_id], |row| {
             Ok(PageSummary {
@@ -101,20 +107,33 @@ pub fn list_pages(conn: &Connection, workspace_id: i64) -> Result<Vec<PageSummar
                 icon: row.get(3)?,
                 position: row.get(4)?,
                 favorite: row.get(5)?,
+                labels: Vec::new(),
             })
         })?
+        .map(|page| {
+            page.map(|mut page| {
+                page.labels = labels.remove(&page.id).unwrap_or_default();
+                page
+            })
+        })
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(pages)
 }
 
 pub fn get_page(conn: &Connection, id: i64) -> Result<Page> {
-    conn.query_row(
-        &format!("SELECT {PAGE_COLUMNS} FROM pages WHERE id = ?1"),
-        [id],
-        page_from_row,
-    )
-    .optional()?
-    .ok_or(Error::PageNotFound)
+    let mut page = conn
+        .query_row(
+            &format!("SELECT {PAGE_COLUMNS} FROM pages WHERE id = ?1"),
+            [id],
+            page_from_row,
+        )
+        .optional()?
+        .ok_or(Error::PageNotFound)?;
+    page.labels = super::labels::page_labels(conn, id)?
+        .into_iter()
+        .map(|label| label.id)
+        .collect();
+    Ok(page)
 }
 
 /// Creates a page as the last child of `parent_id` (or of the workspace root
@@ -415,6 +434,9 @@ pub fn move_page_to(
          UPDATE pages SET workspace_id = ?2 WHERE id IN (SELECT id FROM subtree)",
         params![id, workspace_id],
     )?;
+    // Labels belong to a workspace: the pages take the target's labels of the
+    // same names, created when missing.
+    super::labels::carry_labels_to_workspace(&tx, &subtree, workspace_id)?;
     tx.execute(
         "UPDATE pages SET parent_id = ?2, position = ?3 WHERE id = ?1",
         params![id, parent_id, position],

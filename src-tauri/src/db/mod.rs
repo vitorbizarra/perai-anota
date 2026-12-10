@@ -2,6 +2,7 @@ pub mod backup;
 mod error;
 pub mod events;
 pub mod home;
+pub mod labels;
 pub mod pages;
 pub mod recurrence;
 pub mod search;
@@ -31,6 +32,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0011_page_favorite.sql"),
     include_str!("../../migrations/0012_home_layout.sql"),
     include_str!("../../migrations/0013_page_activity.sql"),
+    include_str!("../../migrations/0014_labels.sql"),
 ];
 
 /// Opens (or creates) the database file and brings the schema up to date.
