@@ -578,6 +578,10 @@ function App() {
     }
   };
 
+  /** Names of labels by id, for the front matter of exported files. */
+  const labelNames = (ids: readonly number[]) =>
+    ids.flatMap((id) => labels.find((label) => label.id === id)?.name ?? []);
+
   const handleExportPage = () =>
     runFileTask(async () => {
       if (selectedId === null) return null;
@@ -587,7 +591,7 @@ function App() {
         t("exportPageDialogTitle"),
         page.title,
         t("untitledPage"),
-        pageToMarkdown(page.title, page.content, page.icon),
+        pageToMarkdown(page.title, page.content, page.icon, labelNames(page.labels)),
       );
     }, "exportPageDone");
 
@@ -759,7 +763,7 @@ function App() {
           id: page.id,
           parentId: page.parentId,
           title: page.title,
-          markdown: pageToMarkdown(page.title, page.content, page.icon),
+          markdown: pageToMarkdown(page.title, page.content, page.icon, labelNames(page.labels)),
         })),
       );
     }, "exportAllDone");

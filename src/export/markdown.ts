@@ -29,13 +29,42 @@ function flattenColumns(blocks: readonly PartialBlock[]): PartialBlock[] {
   });
 }
 
-/** Converts a stored page to Markdown, with its emoji and title as the top heading. */
-export function pageToMarkdown(title: string, content: string, icon: string | null = null): string {
+/** A label name as a YAML list item: bare when plain, else a quoted string. */
+function yamlValue(name: string): string {
+  const plain =
+    /^[\p{L}\p{N}][\p{L}\p{N} _.\-]*$/u.test(name) &&
+    !/^\d/.test(name) &&
+    // Words YAML reads as booleans or null.
+    !/^(true|false|yes|no|on|off|null)$/i.test(name) &&
+    name.trim() === name;
+  return plain ? name : JSON.stringify(name);
+}
+
+/**
+ * Front matter holding a page's labels, as other Markdown apps read it; the
+ * import reads it back. Empty when the page has no labels.
+ */
+function frontMatter(labels: readonly string[]): string {
+  if (labels.length === 0) return "";
+  return `---\nlabels:\n${labels.map((name) => `  - ${yamlValue(name)}`).join("\n")}\n---\n\n`;
+}
+
+/**
+ * Converts a stored page to Markdown, with its emoji and title as the top
+ * heading and, when given, its label names as front matter.
+ */
+export function pageToMarkdown(
+  title: string,
+  content: string,
+  icon: string | null = null,
+  labels: readonly string[] = [],
+): string {
   const blocks = flattenColumns(pageLinksToLinks(parseBlocks(content)));
   converter ??= BlockNoteEditor.create();
   const body = blocks.length > 0 ? converter.blocksToMarkdownLossy(blocks).trim() : "";
   // An uploaded image icon is a file of the app, so it is left out.
   const emoji = icon && !isImageIcon(icon) ? `${icon} ` : "";
   const heading = `# ${emoji}${title || t("untitledPage")}`;
-  return body ? `${heading}\n\n${body}\n` : `${heading}\n`;
+  const page = body ? `${heading}\n\n${body}\n` : `${heading}\n`;
+  return frontMatter(labels) + page;
 }
