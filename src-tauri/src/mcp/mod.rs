@@ -307,6 +307,65 @@ mod tests {
     }
 
     #[test]
+    fn sets_lists_and_clears_page_labels() {
+        let mut s = server();
+        let (text, error) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Duna", "labels": ["Livros", "Ficção"] }),
+        );
+        assert!(!error, "{text}");
+        let id = created_id(&text);
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(page.contains("Labels: Livros, Ficção"), "{page}");
+        let (list, _) = tool(&mut s, "list_pages", json!({}));
+        assert!(
+            list.contains(&format!("Duna (id {id}) [Livros, Ficção]")),
+            "{list}"
+        );
+        assert!(list.ends_with("Labels: Livros, Ficção"), "{list}");
+
+        // Names match existing labels ignoring case; the content is kept.
+        tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "content": "Herbert" }),
+        );
+        let (text, error) = tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "labels": ["ficção", "Lido"] }),
+        );
+        assert!(!error, "{text}");
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(
+            page.contains("Labels: Ficção, Lido") && page.contains("Herbert"),
+            "{page}"
+        );
+
+        // An empty list removes them; the workspace keeps its labels.
+        tool(
+            &mut s,
+            "update_page",
+            json!({ "page_id": id, "labels": [] }),
+        );
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(!page.contains("Labels:"), "{page}");
+        let (list, _) = tool(&mut s, "list_pages", json!({}));
+        assert!(list.ends_with("Labels: Livros, Ficção, Lido"), "{list}");
+
+        // A bad name is rejected before the page is created.
+        let (_, error) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Outra", "labels": ["  "] }),
+        );
+        assert!(error);
+        let (list, _) = tool(&mut s, "list_pages", json!({}));
+        assert!(!list.contains("Outra"), "{list}");
+    }
+
+    #[test]
     fn append_replaces_a_blank_page_and_create_nests_under_a_parent() {
         let mut s = server();
         let parent = created_id(&tool(&mut s, "create_page", json!({ "title": "Leituras" })).0);

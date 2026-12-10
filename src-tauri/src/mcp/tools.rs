@@ -8,6 +8,7 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use crate::db::events::{self, Event, EventFields, Scope, Target};
+use crate::db::labels;
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::recurrence::{Frequency, Recurrence};
 use crate::db::search::{self, MATCH_END, MATCH_START};
@@ -36,6 +37,13 @@ pub fn definitions() -> Value {
     let page_id_arg =
         json!({ "type": "integer", "description": "Page id, from search_pages or list_pages." });
     let event_id_arg = json!({ "type": "integer", "description": "Event id, from list_events." });
+    let labels_arg = |note: &str| {
+        json!({
+            "type": "array",
+            "items": { "type": "string" },
+            "description": format!("Label names, shown as colored badges under the title. Labels belong to the workspace; a name it does not have yet becomes a new label.{note}")
+        })
+    };
     let event_fields = |start_note: &str| {
         json!({
             "title": { "type": "string" },
@@ -86,7 +94,7 @@ pub fn definitions() -> Value {
         {
             "name": "list_pages",
             "title": "List pages",
-            "description": "Shows the page tree of a workspace: titles, ids and nesting.",
+            "description": "Shows the page tree of a workspace: titles, ids, nesting and labels, and the workspace's labels.",
             "inputSchema": { "type": "object", "properties": { "workspace": workspace_arg } },
             "annotations": { "readOnlyHint": true }
         },
@@ -107,7 +115,7 @@ pub fn definitions() -> Value {
         {
             "name": "read_page",
             "title": "Read page",
-            "description": "Returns a page's title, location and content as Markdown.",
+            "description": "Returns a page's title, location, labels and content as Markdown.",
             "inputSchema": { "type": "object", "properties": { "page_id": page_id_arg }, "required": ["page_id"] },
             "annotations": { "readOnlyHint": true }
         },
@@ -122,6 +130,7 @@ pub fn definitions() -> Value {
                     "icon": { "type": "string", "description": "Page icon: a single emoji, e.g. \"📚\"." },
                     "content": { "type": "string", "description": "Page body in Markdown." },
                     "parent_page_id": { "type": "integer", "description": "Create the page inside this page (its workspace is used)." },
+                    "labels": labels_arg(""),
                     "workspace": workspace_arg
                 },
                 "required": ["title"]
@@ -145,14 +154,15 @@ pub fn definitions() -> Value {
         {
             "name": "update_page",
             "title": "Update page",
-            "description": "Renames a page, changes its icon and/or replaces its whole content with new Markdown. To edit part of a page (e.g. a list), read_page first and send the complete updated Markdown. Markdown has no columns: replacing the content of a page that uses columns puts their blocks one after another.",
+            "description": "Renames a page, changes its icon or labels and/or replaces its whole content with new Markdown. To edit part of a page (e.g. a list), read_page first and send the complete updated Markdown. Markdown has no columns: replacing the content of a page that uses columns puts their blocks one after another.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "page_id": page_id_arg,
                     "title": { "type": "string", "description": "New title." },
                     "icon": { "type": "string", "description": "New icon: a single emoji, or an empty string to remove it." },
-                    "content": { "type": "string", "description": "New full content in Markdown; replaces the current content." }
+                    "content": { "type": "string", "description": "New full content in Markdown; replaces the current content." },
+                    "labels": labels_arg(" Replaces the page's labels; an empty list removes them all.")
                 },
                 "required": ["page_id"]
             },
@@ -235,6 +245,9 @@ fn db_error(error: crate::db::Error) -> String {
         crate::db::Error::EventNotFound => "Event not found. Use list_events to find its id.".into(),
         crate::db::Error::InvalidEventDate => "Invalid date or time: dates are YYYY-MM-DD and times HH:MM (24 hours); the end cannot be before the start, and end_time needs start_time.".into(),
         crate::db::Error::InvalidRecurrence => "Invalid recurrence: interval 1–999, weekdays 0–6, count 1–9999, until (YYYY-MM-DD) not before the start, and not both until and count.".into(),
+        crate::db::Error::InvalidLabel => {
+            "Invalid label: each name needs 1 to 40 characters.".into()
+        }
         crate::db::Error::InvalidColor => {
             format!("Invalid color: use one of {}.", WORKSPACE_COLORS.join(", "))
         }
@@ -356,6 +369,35 @@ fn is_blank(blocks: &[Value]) -> bool {
     })
 }
 
+/// The `labels` argument: absent is `None` (keep the labels), a list of names
+/// `Some(names)`. Checked up front, so a bad name changes nothing.
+fn arg_labels(args: &Value) -> Result<Option<Vec<&str>>, String> {
+    let items = match args.get("labels") {
+        None | Some(Value::Null) => return Ok(None),
+        Some(Value::Array(items)) => items,
+        Some(_) => return Err("`labels` must be a list of names.".into()),
+    };
+    items
+        .iter()
+        .map(|item| match item.as_str().map(str::trim) {
+            Some(name) if !name.is_empty() && name.chars().count() <= 40 => Ok(name),
+            Some(_) => Err(db_error(crate::db::Error::InvalidLabel)),
+            None => Err("`labels` must be a list of names.".to_string()),
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+}
+
+/// Gives a page the labels with these names, creating the missing ones.
+fn set_labels_by_name(conn: &mut Connection, page: &Page, names: &[&str]) -> Result<(), String> {
+    let ids = names
+        .iter()
+        .map(|name| labels::find_or_create_label(conn, page.workspace_id, name).map(|l| l.id))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(db_error)?;
+    labels::set_page_labels(conn, page.id, &ids).map_err(db_error)
+}
+
 fn save_blocks(
     conn: &mut Connection,
     id: i64,
@@ -393,9 +435,15 @@ fn list_pages(conn: &mut Connection, args: &Value) -> ToolResult {
     for page in &all {
         children.entry(page.parent_id).or_default().push(page);
     }
+    let workspace_labels = labels::list_labels(conn, workspace.id).map_err(db_error)?;
+    let label_names: HashMap<i64, &str> = workspace_labels
+        .iter()
+        .map(|label| (label.id, label.name.as_str()))
+        .collect();
     let mut lines = vec![format!("Pages in “{}”:", workspace_label(&workspace))];
     fn visit(
         children: &HashMap<Option<i64>, Vec<&PageSummary>>,
+        label_names: &HashMap<i64, &str>,
         parent: Option<i64>,
         depth: usize,
         lines: &mut Vec<String>,
@@ -408,16 +456,31 @@ fn list_pages(conn: &mut Connection, args: &Value) -> ToolResult {
                 .filter(|i| !media::is_image_url(i))
                 .map(|i| format!("{i} "))
                 .unwrap_or_default();
+            let names: Vec<&str> = page
+                .labels
+                .iter()
+                .filter_map(|id| label_names.get(id).copied())
+                .collect();
+            let labels = if names.is_empty() {
+                String::new()
+            } else {
+                format!(" [{}]", names.join(", "))
+            };
             lines.push(format!(
-                "{}- {icon}{} (id {})",
+                "{}- {icon}{} (id {}){labels}",
                 "  ".repeat(depth),
                 page_title(&page.title),
                 page.id
             ));
-            visit(children, Some(page.id), depth + 1, lines);
+            visit(children, label_names, Some(page.id), depth + 1, lines);
         }
     }
-    visit(&children, None, 0, &mut lines);
+    visit(&children, &label_names, None, 0, &mut lines);
+    if !workspace_labels.is_empty() {
+        let names: Vec<&str> = workspace_labels.iter().map(|l| l.name.as_str()).collect();
+        lines.push(String::new());
+        lines.push(format!("Labels: {}", names.join(", ")));
+    }
     Ok(lines.join("\n"))
 }
 
@@ -472,6 +535,11 @@ fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
         Some(icon) => header.push(format!("Icon: {icon}")),
         None => {}
     }
+    let page_labels = labels::page_labels(conn, page.id).map_err(db_error)?;
+    if !page_labels.is_empty() {
+        let names: Vec<&str> = page_labels.iter().map(|l| l.name.as_str()).collect();
+        header.push(format!("Labels: {}", names.join(", ")));
+    }
     if !subpages.is_empty() {
         header.push(format!("Subpages: {}", subpages.join(", ")));
     }
@@ -498,6 +566,7 @@ fn create_page(conn: &mut Connection, args: &Value) -> ToolResult {
         return Err("Missing `title`.".into());
     }
     let icon = pages::normalize_icon(arg_str(args, "icon")).map_err(db_error)?;
+    let label_names = arg_labels(args)?;
     let parent_id = arg_id(args, "parent_page_id")?;
     let workspace = match parent_id {
         Some(parent) => workspace_by_id(conn, active_page(conn, parent)?.workspace_id)?,
@@ -506,6 +575,9 @@ fn create_page(conn: &mut Connection, args: &Value) -> ToolResult {
     let page = pages::create_page(conn, workspace.id, parent_id, title).map_err(db_error)?;
     if icon.is_some() {
         pages::set_page_icon(conn, page.id, icon).map_err(db_error)?;
+    }
+    if let Some(names) = label_names.filter(|names| !names.is_empty()) {
+        set_labels_by_name(conn, &page, &names)?;
     }
     if let Some(markdown) = arg_str(args, "content").filter(|m| !m.trim().is_empty()) {
         save_blocks(conn, page.id, title, &markdown_to_blocks(markdown))?;
@@ -548,8 +620,9 @@ fn update_page(conn: &mut Connection, args: &Value) -> ToolResult {
         Some(icon) => Some(pages::normalize_icon(Some(icon)).map_err(db_error)?),
         None => None,
     };
-    if title.is_none() && content.is_none() && icon.is_none() {
-        return Err("Nothing to update: give `title`, `icon` and/or `content`.".into());
+    let label_names = arg_labels(args)?;
+    if title.is_none() && content.is_none() && icon.is_none() && label_names.is_none() {
+        return Err("Nothing to update: give `title`, `icon`, `labels` and/or `content`.".into());
     }
     match (title, content) {
         (None, None) => {}
@@ -561,6 +634,9 @@ fn update_page(conn: &mut Connection, args: &Value) -> ToolResult {
     }
     if let Some(icon) = icon {
         pages::set_page_icon(conn, page.id, icon).map_err(db_error)?;
+    }
+    if let Some(names) = label_names {
+        set_labels_by_name(conn, &page, &names)?;
     }
     let title = title.unwrap_or(&page.title);
     Ok(format!("Updated “{}” (id {}).", page_title(title), page.id))
