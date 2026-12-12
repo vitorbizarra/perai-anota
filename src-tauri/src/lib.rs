@@ -1,4 +1,5 @@
 pub mod app_paths;
+mod auto_backup;
 mod commands;
 pub mod db;
 pub mod export;
@@ -82,6 +83,14 @@ pub fn run() {
             }
             app.manage(Db(Mutex::new(conn)));
             app.manage(MediaDir(media_dir));
+            app.manage(auto_backup::State::load(&data_dir));
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                loop {
+                    std::thread::sleep(auto_backup::CHECK_INTERVAL);
+                    commands::scheduled_backup_tick(&handle);
+                }
+            });
             if let Some(window) = app.get_webview_window("main") {
                 window_guard::reload_on_renderer_failure(&window);
             }
@@ -134,6 +143,10 @@ pub fn run() {
             commands::import_markdown_files,
             commands::import_markdown_folder,
             commands::backup_database,
+            commands::get_auto_backup,
+            commands::choose_auto_backup_folder,
+            commands::set_auto_backup,
+            commands::run_auto_backup,
             commands::app_info,
             commands::print_page,
             commands::data_version,

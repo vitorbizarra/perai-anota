@@ -7,9 +7,10 @@ use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::Connection;
 use tauri::http::{Request, Response, StatusCode, header};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::auto_backup::{self, AutoBackup, Frequency};
 use crate::db::backup;
 use crate::db::events::{self, Event, EventFields, Scope, Target};
 use crate::db::home::{self, ActivityDay, OpenTask, PastWriting};
@@ -506,6 +507,90 @@ fn backup_media_dir(backup: &Path) -> PathBuf {
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "backup".into());
     backup.with_file_name(format!("{stem}-{}", media::MEDIA_DIR))
+}
+
+// --- Scheduled backup ----------------------------------------------------------
+
+/// Sent to the frontend with the new state after every scheduled backup.
+pub const AUTO_BACKUP_EVENT: &str = "auto-backup";
+
+#[tauri::command]
+pub async fn get_auto_backup(state: State<'_, auto_backup::State>) -> Result<AutoBackup, String> {
+    Ok(state.get())
+}
+
+/// Asks for the folder scheduled backups go to and turns them on. The first
+/// copy is written there at the scheduler's next look, within a minute.
+#[tauri::command]
+pub async fn choose_auto_backup_folder(
+    app: AppHandle,
+    state: State<'_, auto_backup::State>,
+    dialog_title: String,
+) -> Result<Option<AutoBackup>, String> {
+    let Some(folder) = app
+        .dialog()
+        .file()
+        .set_title(dialog_title)
+        .blocking_pick_folder()
+    else {
+        return Ok(None);
+    };
+    let folder = folder
+        .into_path()
+        .map_err(|e| format!("invalid path: {e}"))?;
+    state
+        .update(|c| {
+            c.folder = Some(display_path(&folder));
+            c.enabled = true;
+            c.last_backup_at = None;
+            c.last_backup_path = None;
+            c.last_attempt_at = None;
+            c.last_error = None;
+        })
+        .map(Some)
+}
+
+#[tauri::command]
+pub async fn set_auto_backup(
+    state: State<'_, auto_backup::State>,
+    enabled: bool,
+    frequency: Frequency,
+    keep: u32,
+) -> Result<AutoBackup, String> {
+    state.update(|c| {
+        c.enabled = enabled && c.folder.is_some();
+        c.frequency = frequency;
+        c.keep = keep;
+    })
+}
+
+/// Writes a scheduled copy right away, whatever the schedule says.
+#[tauri::command]
+pub async fn run_auto_backup(
+    state: State<'_, auto_backup::State>,
+    db: State<'_, Db>,
+    media_dir: State<'_, MediaDir>,
+) -> Result<AutoBackup, String> {
+    let conn = db.lock()?;
+    auto_backup::run_and_record(&state, &conn, &media_dir.0)
+}
+
+/// Called by the scheduler thread: writes a copy when one is due and tells
+/// the frontend how it went.
+pub fn scheduled_backup_tick(app: &AppHandle) {
+    let state = app.state::<auto_backup::State>();
+    if !state.get().is_due(auto_backup::now()) {
+        return;
+    }
+    let db = app.state::<Db>();
+    let Ok(conn) = db.lock() else {
+        return;
+    };
+    if let Err(e) = auto_backup::run_and_record(&state, &conn, &app.state::<MediaDir>().0) {
+        eprintln!("perai-anota: scheduled backup failed: {e}");
+    }
+    drop(conn);
+    let _ = app.emit(AUTO_BACKUP_EVENT, state.get());
 }
 
 // --- App information ---------------------------------------------------------

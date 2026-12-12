@@ -45,6 +45,8 @@ live in a single SQLite file that you can back up or move whenever you want.
   tables with merged and colored cells, with a `/` menu, Markdown shortcuts and undo/redo.
 - **Work with blocks** as in Notion: drag a box around them or press <kbd>Esc</kbd> to select
   them, then turn them into another type, duplicate, copy, cut or paste above and below.
+- **Find and replace** in a page with <kbd>Ctrl</kbd>+<kbd>F</kbd> and <kbd>Ctrl</kbd>+<kbd>H</kbd>,
+  ignoring case and accents, and the word count and reading time at the end of each page.
 - **Images, video, audio and files** stored locally, next to your notes.
 - **Templates** to start from: meeting notes, to-do list, journal, reading list, project and
   weekly plan.
@@ -171,7 +173,9 @@ live in a single SQLite file that you can back up or move whenever you want.
 - **Export** a page or a whole workspace as Markdown, a page as PDF, or copy a page as Markdown;
   **import** Markdown files or exported folders back as pages. Labels travel as front matter
   (`labels:`, and `tags:` from other apps on import).
-- **Back up** the whole database, with its files, in one click.
+- **Back up** the whole database, with its files, in one click, or **automatically** every hour,
+  day or week to a folder you choose (one synced by OneDrive or Google Drive puts the copy in the
+  cloud), keeping only the newest copies.
 
 ### Download
 
@@ -263,7 +267,9 @@ in case the block was cut to be pasted elsewhere, and is deleted when the app ne
 trash is emptied.
 
 A backup writes `<name>.db` plus a `<name>-media` folder with the files its pages use. To restore
-one, put both back as `notes.db` and `media`.
+one, put both back as `notes.db` and `media`. Automatic backups are named
+`perai-anota-auto-backup-<date>-<time>.db`; only those are deleted when the folder has more than
+the copies to keep.
 
 </details>
 
@@ -346,6 +352,9 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
   desfazer/refazer.
 - **Trabalhe com blocos** como no Notion: arraste uma caixa em volta deles ou aperte
   <kbd>Esc</kbd> para selecioná-los, e mude o tipo, duplique, copie, recorte ou cole acima e abaixo.
+- **Buscar e substituir** na página com <kbd>Ctrl</kbd>+<kbd>F</kbd> e <kbd>Ctrl</kbd>+<kbd>H</kbd>,
+  sem diferenciar maiúsculas nem acentos, e a contagem de palavras e o tempo de leitura no fim de
+  cada página.
 - **Imagens, vídeo, áudio e arquivos** guardados localmente, junto das suas notas.
 - **Modelos** para começar: notas de reunião, lista de tarefas, diário, lista de leitura, projeto
   e planejamento semanal.
@@ -474,7 +483,9 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Exporte** uma página ou um workspace inteiro em Markdown, uma página em PDF, ou copie uma
   página como Markdown; **importe** arquivos Markdown ou pastas exportadas de volta como páginas.
   As etiquetas vão no front matter (`labels:`, e na importação também `tags:` de outros apps).
-- **Backup** do banco inteiro, com os arquivos, em um clique.
+- **Backup** do banco inteiro, com os arquivos, em um clique, ou **automático** a cada hora, dia
+  ou semana numa pasta que você escolher (uma pasta do OneDrive ou do Google Drive leva a cópia
+  para a nuvem), guardando só as cópias mais recentes.
 
 ### Download
 
@@ -569,7 +580,9 @@ da pasta, a menos que outra página, ou uma página na lixeira, ainda o use. Ele
 próxima abertura do app ou quando a lixeira é esvaziada.
 
 O backup grava `<nome>.db` e uma pasta `<nome>-media` com os arquivos usados pelas páginas. Para
-restaurar, coloque os dois de volta como `notes.db` e `media`.
+restaurar, coloque os dois de volta como `notes.db` e `media`. Os backups automáticos se chamam
+`perai-anota-auto-backup-<data>-<hora>.db`; só eles são apagados quando a pasta passa do número de
+cópias a guardar.
 
 </details>
 

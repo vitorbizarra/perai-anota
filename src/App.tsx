@@ -24,6 +24,7 @@ import {
   updateLabel,
   type Label,
 } from "./api/labels";
+import { onAutoBackup } from "./api/autoBackup";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { formatRecentTime, formatShortDate, formatTrashDate } from "./dateFormats";
 import { importMarkdownFiles, importMarkdownFolder, type ImportResult } from "./api/imports";
@@ -132,6 +133,23 @@ function App() {
   const showError = useCallback((err: unknown) => {
     console.error(err);
     setNotice({ kind: "error", text: translateError(err) });
+  }, []);
+
+  // Warn once when scheduled backups start failing, not at every retry.
+  useEffect(() => {
+    let failing = false;
+    const unlisten = onAutoBackup((state) => {
+      if (state.lastError && !failing) {
+        setNotice({
+          kind: "error",
+          text: format("autoBackupFailedNotice", { reason: translateError(state.lastError) }),
+        });
+      }
+      failing = state.lastError !== null;
+    });
+    return () => {
+      void unlisten.then((stop) => stop());
+    };
   }, []);
 
   // Load workspaces and reopen the last used one (or the first).

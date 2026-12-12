@@ -5,11 +5,13 @@
 // - Ctrl+Shift+R reloads skipping the cache, which only matters in
 //   development, where the interface comes from the dev server. Ctrl+R still
 //   reloads everywhere.
+// - Ctrl+F (Cmd+F) would open the webview's find, which also searches the
+//   sidebar and menus. An open page has its own (see editor/FindBar.tsx).
 
 function isBlocked(event: KeyboardEvent): boolean {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return false;
   const key = event.key.toLowerCase();
-  if (key === "p") return true;
+  if (key === "p" || (key === "f" && !event.shiftKey)) return true;
   return key === "r" && event.shiftKey && !import.meta.env.DEV;
 }
 

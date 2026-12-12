@@ -2,6 +2,16 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { appInfo, type AppInfo } from "../api/app";
 import {
+  BACKUP_FREQUENCIES,
+  chooseAutoBackupFolder,
+  getAutoBackup,
+  onAutoBackup,
+  runAutoBackup,
+  setAutoBackup,
+  type AutoBackup,
+} from "../api/autoBackup";
+import { translateError } from "../i18n/errors";
+import {
   format,
   LANGUAGES,
   locale,
@@ -14,6 +24,7 @@ import {
   type MessageKey,
 } from "../i18n";
 import {
+  AlertIcon,
   BellIcon,
   CheckIcon,
   CalendarIcon,
@@ -21,6 +32,7 @@ import {
   DensityIcon,
   ClockIcon,
   CloseIcon,
+  CopyIcon,
   DatabaseIcon,
   DownloadIcon,
   FileTextIcon,
@@ -36,6 +48,7 @@ import {
   MoonIcon,
   PaletteIcon,
   PlugIcon,
+  RefreshIcon,
   RestoreIcon,
   SunIcon,
   TextIcon,
@@ -968,6 +981,8 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
         </div>
       </section>
 
+      <AutoBackupGroup />
+
       <section className="settings-group">
         <h3>{t("importTitle")}</h3>
         <div className="setting-rows">
@@ -1012,6 +1027,141 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
         </div>
       </section>
     </>
+  );
+}
+
+/** How many scheduled copies the folder can keep, in the menu. */
+const KEEP_OPTIONS = ["3", "5", "10", "20", "30"];
+
+/** Settings › Data › Automatic backup: folder, frequency, copies kept and the last run. */
+function AutoBackupGroup() {
+  const [state, setState] = useState<AutoBackup | null>(null);
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getAutoBackup()
+      .then(setState)
+      .catch((err: unknown) => console.error("Failed to load the backup settings", err));
+    const unlisten = onAutoBackup(setState);
+    return () => {
+      void unlisten.then((stop) => stop());
+    };
+  }, []);
+
+  if (!state) return null;
+
+  const update = (changes: Partial<Pick<AutoBackup, "enabled" | "frequency" | "keep">>) => {
+    const next = { ...state, ...changes };
+    setError(null);
+    setAutoBackup(next.enabled, next.frequency, next.keep)
+      .then(setState)
+      .catch((err: unknown) => setError(translateError(err)));
+  };
+
+  const chooseFolder = () => {
+    setError(null);
+    chooseAutoBackupFolder(t("autoBackupFolderDialogTitle"))
+      .then((next) => next && setState(next))
+      .catch((err: unknown) => setError(translateError(err)));
+  };
+
+  const runNow = () => {
+    setRunning(true);
+    setError(null);
+    runAutoBackup()
+      .then(setState)
+      // The error is recorded too: reload to show it with its time.
+      .catch(() => getAutoBackup().then(setState))
+      .finally(() => setRunning(false));
+  };
+
+  const keepOptions = KEEP_OPTIONS.includes(String(state.keep))
+    ? KEEP_OPTIONS
+    : [...KEEP_OPTIONS, String(state.keep)].sort((a, b) => Number(a) - Number(b));
+
+  const failed = state.lastError !== null && state.lastAttemptAt !== null;
+  const status = failed
+    ? format("autoBackupFailed", {
+        time: formatTrashDate(new Date(state.lastAttemptAt! * 1000)),
+        reason: translateError(state.lastError),
+      })
+    : state.lastBackupAt !== null
+      ? format("autoBackupLastDone", { time: formatTrashDate(new Date(state.lastBackupAt * 1000)) })
+      : state.enabled
+        ? t("autoBackupSoon")
+        : t("autoBackupNever");
+
+  return (
+    <section className="settings-group">
+      <h3>{t("autoBackupTitle")}</h3>
+      <div className="setting-rows">
+        <SettingRow
+          icon={<ClockIcon />}
+          title={t("autoBackupEnable")}
+          description={t("autoBackupDescription")}
+          action={
+            state.folder ? (
+              <Switch
+                label={t("autoBackupEnable")}
+                checked={state.enabled}
+                onChange={(enabled) => update({ enabled })}
+              />
+            ) : (
+              <button type="button" className="button" onClick={chooseFolder}>
+                <FolderIcon />
+                {t("autoBackupChooseFolder")}
+              </button>
+            )
+          }
+        />
+        {state.folder && (
+          <>
+            <SettingRow
+              icon={<FolderIcon />}
+              title={t("autoBackupFolder")}
+              description={state.folder}
+              action={
+                <button type="button" className="button" onClick={chooseFolder}>
+                  <FolderIcon />
+                  {t("autoBackupChangeFolder")}
+                </button>
+              }
+            />
+            <SelectRow
+              icon={<CalendarIcon />}
+              title={t("autoBackupFrequency")}
+              description={t("autoBackupFrequencyDescription")}
+              value={state.frequency}
+              options={BACKUP_FREQUENCIES}
+              label={(option) => t(`autoBackupFrequency_${option}`)}
+              onChange={(frequency) => update({ frequency })}
+            />
+            <SelectRow
+              icon={<CopyIcon />}
+              title={t("autoBackupKeep")}
+              description={t("autoBackupKeepDescription")}
+              value={String(state.keep)}
+              options={keepOptions}
+              label={(option) => format("autoBackupKeepCount", { count: option })}
+              onChange={(keep) => update({ keep: Number(keep) })}
+            />
+            <SettingRow
+              icon={failed ? <AlertIcon /> : <DatabaseIcon />}
+              title={t("autoBackupStatus")}
+              description={status}
+              action={
+                <button type="button" className="button" onClick={runNow} disabled={running}>
+                  <RefreshIcon />
+                  {running ? t("autoBackupRunning") : t("autoBackupRunNow")}
+                </button>
+              }
+            />
+          </>
+        )}
+      </div>
+      {error && <p className="settings-error">{error}</p>}
+    </section>
   );
 }
 

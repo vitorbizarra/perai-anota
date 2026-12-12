@@ -27,15 +27,17 @@ import "@blocknote/mantine/style.css";
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Label } from "../api/labels";
 import type { Page } from "../api/pages";
-import { getLanguage, t } from "../i18n";
+import { format, getLanguage, locale, t } from "../i18n";
 import { ImageIcon, PageIcon, RedoIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
 import { normalizeBlocks } from "./normalizeContent";
+import { countWords, readingMinutes } from "./pageStats";
 import { editorSchema, syntaxHighlighter } from "./schema";
 import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
+import { FindBar, type FindRequest } from "./FindBar";
 import { PageCover, randomCover } from "./PageCover";
 import { PageLabels, type LabelActions } from "./PageLabels";
 import { withCurrentLinkTitles } from "./pageLinks";
@@ -104,6 +106,10 @@ export function PageEditor(props: PageEditorProps) {
   const labelActions = readOnly ? undefined : props.labelActions;
   const [pickerOpen, setPickerOpen] = useState(false);
   const [labelPickerOpen, setLabelPickerOpen] = useState(false);
+  /** The find bar's latest Ctrl+F or Ctrl+H; null while it is closed. */
+  const [findRequest, setFindRequest] = useState<FindRequest | null>(null);
+  /** Counts edits, so the find bar looks again after each one. */
+  const [revision, setRevision] = useState(0);
   const hasLabels = labels.some((label) => pageLabels.includes(label.id));
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   // Stored files this page used while open, so the ones removed from it can be
@@ -161,6 +167,7 @@ export function PageEditor(props: PageEditorProps) {
   const [historyState, setHistoryState] = useState(readHistory);
 
   const handleEditorChange = () => {
+    setRevision((n) => n + 1);
     if (readOnly) return;
     setHistoryState(readHistory());
     if (!editedRef.current && JSON.stringify(editor.document) === initialDocument) return;
@@ -193,6 +200,34 @@ export function PageEditor(props: PageEditorProps) {
       event.preventDefault();
       if (redo) editor.redo();
       else editor.undo();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [editor]);
+
+  // Words and reading time, for the footer; re-counted after each edit.
+  const words = useMemo(() => {
+    const doc = editor.prosemirrorView.state.doc;
+    return countWords(doc.textBetween(0, doc.content.size, " ", " "));
+    // `revision` is not read: it changes with each edit, which is when to count again.
+  }, [editor, revision]);
+
+  // Ctrl+F finds in the page, starting from the selected words if any; Ctrl+H
+  // opens the bar with the replace row. The webview's own find is turned off
+  // in shortcuts.ts.
+  useEffect(() => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== "f" && key !== "h") return;
+      if (document.querySelector("[role='dialog']")) return;
+      event.preventDefault();
+      const selected = editor.isFocused() ? editor.getSelectedText() : "";
+      setFindRequest((previous) => ({
+        query: selected.length <= 200 && !selected.includes("\n") ? selected : "",
+        replace: key === "h",
+        id: (previous?.id ?? 0) + 1,
+      }));
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
@@ -266,6 +301,15 @@ export function PageEditor(props: PageEditorProps) {
           position={page.coverPosition}
           onChange={(cover, position) => onCoverChange(page.id, cover, position)}
           readOnly={readOnly}
+        />
+      )}
+      {findRequest && (
+        <FindBar
+          editor={editor}
+          request={findRequest}
+          revision={revision}
+          readOnly={readOnly}
+          onClose={() => setFindRequest(null)}
         />
       )}
       <div className={page.fullWidth ? "page-editor full-width" : "page-editor"} ref={rootRef}>
@@ -376,6 +420,15 @@ export function PageEditor(props: PageEditorProps) {
             </>
           )}
         </BlockNoteView>
+        {words > 0 && (
+          <footer className="page-stats">
+            {format(words === 1 ? "pageWordsOne" : "pageWords", {
+              count: words.toLocaleString(locale()),
+            })}
+            {" · "}
+            {format("pageReadingTime", { minutes: String(readingMinutes(words)) })}
+          </footer>
+        )}
       </div>
     </div>
   );
