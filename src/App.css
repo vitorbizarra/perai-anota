@@ -5533,6 +5533,17 @@ kbd {
   height: 17px;
 }
 
+.settings-error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+/* Long paths, like the automatic backup folder, wrap instead of overflowing. */
+.setting-row-text .settings-description {
+  overflow-wrap: anywhere;
+}
+
 .storage-card {
   display: flex;
   gap: 12px;

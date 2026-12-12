@@ -24,6 +24,7 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["unsupported database version", "errorUnsupportedVersion"],
   ["database error", "errorDatabase"],
   ["invalid backup target", "errorBackupTarget"],
+  ["file error: folder not found", "errorBackupFolderMissing"],
   ["invalid path", "errorFile"],
   ["file error", "errorFile"],
   ["print error", "errorPrint"],
