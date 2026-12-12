@@ -458,6 +458,22 @@ export function ArrowRightIcon() {
   );
 }
 
+export function ArrowUpIcon() {
+  return (
+    <svg {...common}>
+      <path d="M8 13.5v-11M4 6.5l4-4 4 4" />
+    </svg>
+  );
+}
+
+export function ArrowDownIcon() {
+  return (
+    <svg {...common}>
+      <path d="M8 2.5v11M4 9.5l4 4 4-4" />
+    </svg>
+  );
+}
+
 /** Four arrows, for moving something around (e.g. repositioning a cover). */
 export function ArrowsMoveIcon() {
   return (
