@@ -22,13 +22,17 @@ function parseBlocks(content: string): PartialBlock[] {
  * Makes blocks the converter's default schema does not know into ones it
  * does. Markdown has no columns: their blocks are put one after another,
  * column by column. A table of contents becomes `[TOC]`, as other editors
- * write it and the import reads it back.
+ * write it and the import reads it back, and a link card a plain link.
  */
 function flattenColumns(blocks: readonly PartialBlock[]): PartialBlock[] {
   return blocks.flatMap((block) => {
     const { type, children } = block as { type?: string; children?: PartialBlock[] };
     if (type === "columnList" || type === "column") return flattenColumns(children ?? []);
     if (type === "tableOfContents") return [{ type: "paragraph", content: "[TOC]" }];
+    if (type === "linkCard") {
+      const { href, title } = (block as { props: { href: string; title: string } }).props;
+      return [{ type: "paragraph", content: [{ type: "link", href, content: title || href }] }];
+    }
     return children?.length ? [{ ...block, children: flattenColumns(children) } as PartialBlock] : [block];
   });
 }

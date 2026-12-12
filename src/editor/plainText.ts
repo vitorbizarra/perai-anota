@@ -14,6 +14,8 @@ interface TableContentLike {
 }
 
 interface BlockLike {
+  type?: string;
+  props?: Record<string, unknown>;
   content?: unknown;
   children?: BlockLike[];
 }
@@ -50,7 +52,12 @@ function cellToText(cell: unknown): string {
 }
 
 function blockToLines(block: BlockLike, lines: string[]): void {
-  if (isTableContent(block.content)) {
+  if (block.type === "linkCard") {
+    // A link card is found by what it shows.
+    const { title, description, siteName } = block.props ?? {};
+    const text = [title, description, siteName].filter((part) => typeof part === "string" && part).join(" ");
+    if (text) lines.push(text);
+  } else if (isTableContent(block.content)) {
     for (const row of block.content.rows) {
       const text = row.cells.map(cellToText).filter(Boolean).join(" ");
       if (text) lines.push(text);

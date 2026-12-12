@@ -38,3 +38,22 @@ export function resolveMediaUrl(url: string): string {
   if (!url.startsWith(URL_PREFIX)) return url;
   return convertFileSrc(url.slice(URL_PREFIX.length), SCHEME);
 }
+
+/** Mirrors `link_preview::LinkPreview` in Rust; `image` is a stored file or "". */
+export interface LinkPreview {
+  url: string;
+  title: string;
+  description: string;
+  image: string;
+  siteName: string;
+}
+
+/** Goes online to read a web page's title, description and picture. */
+export function fetchLinkPreview(url: string): Promise<LinkPreview> {
+  return invoke("fetch_link_preview", { url });
+}
+
+/** Opens a web address in the system's browser. */
+export function openUrl(url: string): Promise<void> {
+  return invoke("open_url", { url });
+}

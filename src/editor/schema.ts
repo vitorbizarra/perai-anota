@@ -6,6 +6,7 @@ import { createCodeCopyButton } from "./codeBlockCopy";
 import { createLanguagePicker, type Language } from "./codeBlockLanguage";
 import { pageLinkSpec } from "./pageLinks";
 import { tableOfContentsSpec } from "./TableOfContents";
+import { linkCardSpec } from "./LinkCard";
 
 const baseCodeBlock = createCodeBlockSpec({ ...codeBlockOptions, defaultLanguage: "text" });
 const baseRender = baseCodeBlock.implementation.render!;
@@ -74,13 +75,14 @@ const codeBlock: typeof baseCodeBlock = {
 
 /**
  * The editor schema: BlockNote's defaults, plus columns, links to other pages,
- * a table of contents and a code block that offers a language picker and a
+ * a table of contents, link cards and a code block that offers a language picker and a
  * copy button. New code blocks start as plain text, as they did before.
  */
 export const editorSchema = withMultiColumn(BlockNoteSchema.create()).extend({
   blockSpecs: {
     codeBlock,
     tableOfContents: tableOfContentsSpec(),
+    linkCard: linkCardSpec(),
   },
   inlineContentSpecs: {
     pageLink: pageLinkSpec,
