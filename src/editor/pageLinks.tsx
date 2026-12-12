@@ -49,6 +49,11 @@ export function setRestorePageHandler(handler: (id: number) => void): void {
   restorePageHandler = handler;
 }
 
+/** The workspace's pages, for the mention menu. */
+export function linkablePages(): LinkedPage[] {
+  return [...knownPages.values()];
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

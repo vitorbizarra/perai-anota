@@ -314,10 +314,10 @@ function App() {
   }, [selectedId, language, showError]);
 
   /** Creates an empty page and resolves to its id, or null when it failed. */
-  const addPage = async (parentId: ParentId): Promise<number | null> => {
+  const addPage = async (parentId: ParentId, newTitle = ""): Promise<number | null> => {
     if (workspaceId === null) return null;
     try {
-      const { id, title, icon, position } = await createPage(workspaceId, parentId, "");
+      const { id, title, icon, position } = await createPage(workspaceId, parentId, newTitle);
       setPages((current) => [...current, { id, parentId, title, icon, position, favorite: false, labels: [] }]);
       return id;
     } catch (err) {
@@ -1082,7 +1082,7 @@ function App() {
             onIconChange={handleIconChange}
             theme={theme.resolved}
             historySlot={historySlot}
-            onCreateSubpage={() => addPage(openPage.id)}
+            onCreateSubpage={(title) => addPage(openPage.id, title)}
             onOpenPage={setSelectedId}
             onCoverChange={handleCoverChange}
             labels={labels}

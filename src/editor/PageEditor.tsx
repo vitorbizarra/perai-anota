@@ -35,6 +35,7 @@ import { useBlockSelection } from "./blockSelection";
 import { normalizeBlocks } from "./normalizeContent";
 import { countWords } from "./pageStats";
 import { PageFooter } from "./PageFooter";
+import { getMentionItems, mentionShouldOpen } from "./pageMentions";
 import { editorSchema, syntaxHighlighter } from "./schema";
 import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
@@ -55,8 +56,8 @@ interface PageEditorProps {
   theme: "light" | "dark";
   /** Element in the page toolbar where the undo and redo buttons are shown. */
   historySlot: HTMLElement | null;
-  /** Creates an empty subpage of this page and resolves to its id. */
-  onCreateSubpage: () => Promise<number | null>;
+  /** Creates a subpage of this page, empty or with a title, and resolves to its id. */
+  onCreateSubpage: (title?: string) => Promise<number | null>;
   /** Opens another page, such as a subpage just created from the slash menu. */
   onOpenPage: (id: number) => void;
   /** Sets or removes (null) the cover, owned by the parent like the icon. */
@@ -262,6 +263,10 @@ export function PageEditor(props: PageEditorProps) {
     return filterSuggestionItems(items, query);
   };
 
+  // "@" or "[[" and a few letters link to a page, or create one with that title.
+  const getMentions = async (query: string) =>
+    getMentionItems(editor, query, page.id, (title) => onCreateSubpage(title));
+
   const handleTitleChange = (event: ChangeEvent<HTMLInputElement>) => {
     onTitleChange(page.id, event.target.value);
   };
@@ -415,6 +420,12 @@ export function PageEditor(props: PageEditorProps) {
           {!readOnly && (
             <>
               <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
+              <SuggestionMenuController
+                triggerCharacter="@"
+                getItems={getMentions}
+                shouldOpen={mentionShouldOpen}
+              />
+              <SuggestionMenuController triggerCharacter="[[" getItems={getMentions} />
               <SideMenuController
                 sideMenu={(props) => <SideMenu {...props} dragHandleMenu={BlockMenu} />}
               />
