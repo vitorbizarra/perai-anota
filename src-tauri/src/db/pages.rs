@@ -190,9 +190,9 @@ pub fn save_page(
     content: &str,
     plain_text: &str,
 ) -> Result<()> {
-    if serde_json::from_str::<serde_json::Value>(content).is_err() {
+    let Ok(document) = serde_json::from_str::<serde_json::Value>(content) else {
         return Err(Error::InvalidContent);
-    }
+    };
     let tx = conn.transaction()?;
     let updated = tx.execute(
         "UPDATE pages
@@ -210,6 +210,7 @@ pub fn save_page(
         "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, ?3)",
         params![id, title, plain_text],
     )?;
+    super::links::replace_links(&tx, id, &document)?;
     // For the start screen's activity map and "On this day".
     tx.execute(
         "INSERT INTO page_activity (page_id, day) VALUES (?1, date('now', 'localtime'))
