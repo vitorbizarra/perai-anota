@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import {
   combineByGroup,
   filterSuggestionItems,
+  insertOrUpdateBlockForSlashMenu,
   type BlockNoteEditor,
   type PartialBlock,
 } from "@blocknote/core";
@@ -28,7 +29,7 @@ import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../
 import type { Label } from "../api/labels";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
-import { ImageIcon, PageIcon, RedoIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
+import { AgendaIcon, ImageIcon, PageIcon, RedoIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
@@ -251,6 +252,18 @@ export function PageEditor(props: PageEditorProps) {
     },
   };
 
+  /** "/sumário": a table of contents of the page's headings. */
+  const tableOfContentsItem: DefaultReactSuggestionItem = {
+    title: t("slashTocTitle"),
+    subtext: t("slashTocSubtext"),
+    aliases: t("slashTocAliases").split(","),
+    group: editor.dictionary.slash_menu.paragraph.group,
+    icon: <AgendaIcon />,
+    onItemClick: () => {
+      insertOrUpdateBlockForSlashMenu(editor, { type: "tableOfContents" });
+    },
+  };
+
   const getSlashMenuItems = async (query: string) => {
     const items = combineByGroup(
       getDefaultReactSlashMenuItems(editor),
@@ -259,7 +272,7 @@ export function PageEditor(props: PageEditorProps) {
     // Right after "Paragraph", inside the same group.
     const paragraph = editor.dictionary.slash_menu.paragraph.title;
     const index = items.findIndex((item) => item.title === paragraph) + 1;
-    items.splice(index, 0, createSubpageItem);
+    items.splice(index, 0, createSubpageItem, tableOfContentsItem);
     return filterSuggestionItems(items, query);
   };
 

@@ -1211,6 +1211,56 @@ body.is-selecting-blocks {
   font-weight: 500;
 }
 
+/* The "Table of contents" block (editor/TableOfContents.tsx). */
+.toc-block {
+  width: 100%;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-sidebar);
+}
+
+.toc-title {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.toc-block ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc-entry {
+  display: block;
+  width: 100%;
+  padding: 3px 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toc-entry:hover {
+  background: var(--bg-hover);
+  color: var(--accent);
+}
+
+.toc-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 /* A link to a page that does not exist yet: clicking creates it. */
 .page-link.is-new {
   color: var(--text-muted);
