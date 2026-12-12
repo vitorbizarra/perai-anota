@@ -1089,6 +1089,17 @@ body.is-resizing-sidebar {
   padding: 56px 0 120px;
 }
 
+/* Words and reading time, at the end of the page. */
+.page-stats {
+  margin: 32px 54px 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Block selection (see editor/blockSelection.ts): the box drawn with the
    mouse and a highlight over each selected block. Both live in .content. */
 .block-selection-box {

@@ -27,12 +27,13 @@ import "@blocknote/mantine/style.css";
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Label } from "../api/labels";
 import type { Page } from "../api/pages";
-import { getLanguage, t } from "../i18n";
+import { format, getLanguage, locale, t } from "../i18n";
 import { ImageIcon, PageIcon, RedoIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
 import { normalizeBlocks } from "./normalizeContent";
+import { countWords, readingMinutes } from "./pageStats";
 import { editorSchema, syntaxHighlighter } from "./schema";
 import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
@@ -203,6 +204,13 @@ export function PageEditor(props: PageEditorProps) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [editor]);
+
+  // Words and reading time, for the footer; re-counted after each edit.
+  const words = useMemo(() => {
+    const doc = editor.prosemirrorView.state.doc;
+    return countWords(doc.textBetween(0, doc.content.size, " ", " "));
+    // `revision` is not read: it changes with each edit, which is when to count again.
+  }, [editor, revision]);
 
   // Ctrl+F finds in the page, starting from the selected words if any; Ctrl+H
   // opens the bar with the replace row. The webview's own find is turned off
@@ -412,6 +420,15 @@ export function PageEditor(props: PageEditorProps) {
             </>
           )}
         </BlockNoteView>
+        {words > 0 && (
+          <footer className="page-stats">
+            {format(words === 1 ? "pageWordsOne" : "pageWords", {
+              count: words.toLocaleString(locale()),
+            })}
+            {" · "}
+            {format("pageReadingTime", { minutes: String(readingMinutes(words)) })}
+          </footer>
+        )}
       </div>
     </div>
   );
