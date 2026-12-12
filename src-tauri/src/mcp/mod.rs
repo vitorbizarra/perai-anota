@@ -213,6 +213,28 @@ mod tests {
     }
 
     #[test]
+    fn read_page_lists_the_pages_that_link_to_it() {
+        let mut s = server();
+        let (text, _) = tool(&mut s, "create_page", json!({ "title": "Duna" }));
+        let target = created_id(&text);
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": target }));
+        assert!(!page.contains("Linked from"), "{page}");
+
+        let link = format!("Ler [Duna](perai-anota://page/{target}) nas férias");
+        let (text, _) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Planos", "content": link }),
+        );
+        let source = created_id(&text);
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": target }));
+        assert!(
+            page.contains(&format!("Linked from: Planos (id {source})")),
+            "{page}"
+        );
+    }
+
+    #[test]
     fn creates_reads_appends_and_updates_a_book_list() {
         let mut s = server();
         let (text, error) = tool(

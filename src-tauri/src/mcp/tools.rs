@@ -116,7 +116,7 @@ pub fn definitions() -> Value {
         {
             "name": "read_page",
             "title": "Read page",
-            "description": "Returns a page's title, location, labels and content as Markdown.",
+            "description": "Returns a page's title, location, labels, the pages that link to it (backlinks) and its content as Markdown.",
             "inputSchema": { "type": "object", "properties": { "page_id": page_id_arg }, "required": ["page_id"] },
             "annotations": { "readOnlyHint": true }
         },
@@ -603,6 +603,14 @@ fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
     }
     if !subpages.is_empty() {
         header.push(format!("Subpages: {}", subpages.join(", ")));
+    }
+    let backlinks: Vec<String> = crate::db::links::backlinks(conn, page.id)
+        .map_err(db_error)?
+        .into_iter()
+        .map(|p| format!("{} (id {})", page_title(&p.title), p.id))
+        .collect();
+    if !backlinks.is_empty() {
+        header.push(format!("Linked from: {}", backlinks.join(", ")));
     }
     // Page links show the linked page's current title, as in the app.
     let mut blocks = page_blocks(&page);
