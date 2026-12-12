@@ -55,6 +55,7 @@ import { SettingsDialog } from "./settings/SettingsDialog";
 import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
+import { hideSplash } from "./splash";
 import { Tour } from "./tour/Tour";
 import { Updates } from "./updates/UpdateDialogs";
 import { setUpdateDialogOpen } from "./updates/updates";
@@ -141,7 +142,9 @@ function App() {
         const stored = Number(localStorage.getItem(WORKSPACE_KEY));
         setWorkspaceId(found.some((w) => w.id === stored) ? stored : (found[0]?.id ?? null));
       })
-      .catch(showError);
+      .catch(showError)
+      // The loading screen stays until there is a workspace to show, or an error to read.
+      .finally(() => requestAnimationFrame(hideSplash));
   }, [showError]);
 
   useEffect(() => {

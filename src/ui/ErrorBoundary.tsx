@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 
 import { t } from "../i18n";
 import { AlertIcon, HomeIcon, RefreshIcon } from "../sidebar/icons";
+import { hideSplash } from "../splash";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -29,6 +30,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error("A screen failed to render", error, info.componentStack);
+    // An error before the app finished loading would otherwise stay behind it.
+    hideSplash();
   }
 
   private retry = () => this.setState({ error: null, failed: false });
