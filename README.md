@@ -47,6 +47,9 @@ live in a single SQLite file that you can back up or move whenever you want.
   them, then turn them into another type, duplicate, copy, cut or paste above and below.
 - **Find and replace** in a page with <kbd>Ctrl</kbd>+<kbd>F</kbd> and <kbd>Ctrl</kbd>+<kbd>H</kbd>,
   ignoring case and accents, and the word count and reading time at the end of each page.
+- **Table of contents** block (`/contents`) that follows the page's headings, and **link cards**:
+  after pasting a web address, show it as a card with the page's title, description and picture,
+  fetched once and kept locally.
 - **Images, video, audio and files** stored locally, next to your notes.
 - **Templates** to start from: meeting notes, to-do list, journal, reading list, project and
   weekly plan.
@@ -74,6 +77,9 @@ live in a single SQLite file that you can back up or move whenever you want.
 
 - **Nested pages** in a tree you can drag around, with linked subpages (`/page`), an emoji or
   image icon, a cover and a full-width layout.
+- **Links between pages**: type <kbd>@</kbd> or <kbd>[[</kbd> and part of a title to link a page,
+  or create it. Each page ends with the pages that mention it. `[[Title]]` in imported Markdown
+  links to the page with that title, created when the link is clicked if there is none yet.
 - **Labels**: colored badges under a page's title, also shown as dots in the sidebar. Filter the
   sidebar, the search or a start screen widget by label.
 - **Workspaces** keep separate sets of pages and events (work, personal…), each with its own
@@ -169,7 +175,7 @@ live in a single SQLite file that you can back up or move whenever you want.
 #### 🔒 Keep your data
 
 - **Local-first**: one SQLite file on your computer, and the app never goes online unless you let
-  it check for updates.
+  it check for updates or ask for a link card.
 - **Export** a page or a whole workspace as Markdown, a page as PDF, or copy a page as Markdown;
   **import** Markdown files or exported folders back as pages. Labels travel as front matter
   (`labels:`, and `tags:` from other apps on import).
@@ -355,6 +361,9 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Buscar e substituir** na página com <kbd>Ctrl</kbd>+<kbd>F</kbd> e <kbd>Ctrl</kbd>+<kbd>H</kbd>,
   sem diferenciar maiúsculas nem acentos, e a contagem de palavras e o tempo de leitura no fim de
   cada página.
+- Bloco de **sumário** (`/sumário`) que acompanha os títulos da página, e **cartões de link**:
+  depois de colar um endereço da web, mostre-o como cartão com título, descrição e imagem da
+  página, buscados uma vez e guardados localmente.
 - **Imagens, vídeo, áudio e arquivos** guardados localmente, junto das suas notas.
 - **Modelos** para começar: notas de reunião, lista de tarefas, diário, lista de leitura, projeto
   e planejamento semanal.
@@ -382,6 +391,9 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 
 - **Páginas aninhadas** numa árvore que você arrasta como quiser, com subpáginas com link
   (`/página`), ícone de emoji ou imagem, capa e largura total.
+- **Links entre páginas**: digite <kbd>@</kbd> ou <kbd>[[</kbd> e parte de um título para criar o
+  link, ou a página. Cada página termina com as páginas que a mencionam. `[[Título]]` no Markdown
+  importado vira link para a página com esse título, criada ao clicar se ainda não existir.
 - **Etiquetas**: badges coloridos embaixo do título da página, que também aparecem como
   bolinhas na barra lateral. Filtre a barra lateral, a busca ou um widget da tela inicial por
   etiqueta.
@@ -479,7 +491,7 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 #### 🔒 Seus dados com você
 
 - **Local-first**: um arquivo SQLite no seu computador, e o app nunca acessa a rede, a menos que
-  você permita que ele procure atualizações.
+  você permita que ele procure atualizações ou peça um cartão de link.
 - **Exporte** uma página ou um workspace inteiro em Markdown, uma página em PDF, ou copie uma
   página como Markdown; **importe** arquivos Markdown ou pastas exportadas de volta como páginas.
   As etiquetas vão no front matter (`labels:`, e na importação também `tags:` de outros apps).
