@@ -54,6 +54,7 @@ import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
 import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
+import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
 import { Tour } from "./tour/Tour";
 import { Updates } from "./updates/UpdateDialogs";
 import { setUpdateDialogOpen } from "./updates/updates";
@@ -837,6 +838,12 @@ function App() {
   const movingPage = pages.find((p) => p.id === moveTargetId);
   const openPageFavorite = pages.some((p) => p.id === openPage?.id && p.favorite);
 
+  const goHome = () => {
+    setSelectedId(null);
+    setTrashedPage(null);
+    setCalendarOpen(false);
+  };
+
   /** The pages opened last that are still in this workspace. */
   const recentPages = () => {
     if (workspaceId === null) return [];
@@ -868,11 +875,7 @@ function App() {
           onMoveTo={setMoveTargetId}
           onToggleFavorite={(id, favorite) => void handleToggleFavorite(id, favorite)}
           onSearch={() => setSearchOpen(true)}
-          onHome={() => {
-            setSelectedId(null);
-            setTrashedPage(null);
-            setCalendarOpen(false);
-          }}
+          onHome={goHome}
           calendarOpen={calendarOpen}
           onCalendar={() => {
             setSelectedId(null);
@@ -980,6 +983,21 @@ function App() {
             </div>
           </div>
         )}
+        <ErrorBoundary
+          // A new screen (another page, an external edit, the calendar) starts afresh.
+          key={
+            trashedPage
+              ? `trash:${trashedPage.id}`
+              : openPage
+                ? `page:${openPage.id}:${editorRevision}`
+                : calendarOpen
+                  ? "calendar"
+                  : `home:${selectedId ?? ""}:${workspaceId ?? ""}`
+          }
+          fallback={(error, retry) => (
+            <CrashNotice error={error} onRetry={retry} onHome={goHome} />
+          )}
+        >
         {trashedPage ? (
           <>
             <div className="trash-banner" role="status">
@@ -1089,6 +1107,7 @@ function App() {
             </div>
           )
         )}
+        </ErrorBoundary>
       </main>
 
       {notice && <Toast notice={notice} onDismiss={dismissNotice} />}
