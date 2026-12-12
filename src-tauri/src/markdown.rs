@@ -741,6 +741,15 @@ fn block_to_markdown(block: &Value, indent: &str, number: usize) -> String {
         }
         "divider" => ("---".to_string(), false),
         "tableOfContents" => (TABLE_OF_CONTENTS.to_string(), false),
+        // Markdown has no cards: a link card is a plain link.
+        "linkCard" => {
+            let url = block["props"]["href"].as_str().unwrap_or("");
+            let title = block["props"]["title"]
+                .as_str()
+                .filter(|t| !t.is_empty())
+                .unwrap_or(url);
+            (format!("[{title}]({url})"), false)
+        }
         "table" => (table_to_markdown(&block["content"]), false),
         "image" => {
             let url = props["url"].as_str().unwrap_or("");
@@ -876,7 +885,18 @@ pub(crate) fn inline_plain_text(content: &Value) -> String {
 fn collect_plain_text(blocks: &[Value], lines: &mut Vec<String>) {
     for block in blocks {
         let content = &block["content"];
-        if content["type"] == "tableContent" {
+        if block["type"] == "linkCard" {
+            // A link card is found by what it shows.
+            let props = &block["props"];
+            let text: Vec<&str> = ["title", "description", "siteName"]
+                .iter()
+                .filter_map(|key| props[*key].as_str())
+                .filter(|part| !part.is_empty())
+                .collect();
+            if !text.is_empty() {
+                lines.push(text.join(" "));
+            }
+        } else if content["type"] == "tableContent" {
             for row in content["rows"].as_array().into_iter().flatten() {
                 let text: Vec<String> = row["cells"]
                     .as_array()
@@ -1172,5 +1192,17 @@ Depois"
             "[TOC]\n\n# Um\n\nTexto [TOC] no meio"
         );
         assert_eq!(plain_text(&blocks[..1]), "");
+    }
+
+    #[test]
+    fn link_cards_are_plain_links_in_markdown_and_searchable() {
+        let card = json!({ "type": "linkCard", "props": {
+            "href": "https://example.com/a", "title": "Exemplo", "description": "Um site",
+            "image": "", "siteName": "Example" } });
+        assert_eq!(
+            blocks_to_markdown(&[card.clone()]),
+            "[Exemplo](https://example.com/a)"
+        );
+        assert_eq!(plain_text(&[card]), "Exemplo Um site Example");
     }
 }

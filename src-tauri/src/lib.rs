@@ -4,6 +4,7 @@ mod commands;
 pub mod db;
 pub mod export;
 pub mod import;
+pub mod link_preview;
 pub mod markdown;
 pub mod mcp;
 pub mod media;
@@ -67,6 +68,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::PendingUpdate::default())
         .manage(window_guard::CloseAck::default())
@@ -149,6 +151,8 @@ pub fn run() {
             commands::set_auto_backup,
             commands::run_auto_backup,
             commands::app_info,
+            commands::fetch_link_preview,
+            commands::open_url,
             commands::print_page,
             commands::data_version,
             commands::save_media,
