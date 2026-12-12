@@ -27,13 +27,14 @@ import "@blocknote/mantine/style.css";
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Label } from "../api/labels";
 import type { Page } from "../api/pages";
-import { format, getLanguage, locale, t } from "../i18n";
+import { getLanguage, t } from "../i18n";
 import { ImageIcon, PageIcon, RedoIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
 import { normalizeBlocks } from "./normalizeContent";
-import { countWords, readingMinutes } from "./pageStats";
+import { countWords } from "./pageStats";
+import { PageFooter } from "./PageFooter";
 import { editorSchema, syntaxHighlighter } from "./schema";
 import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
@@ -420,15 +421,7 @@ export function PageEditor(props: PageEditorProps) {
             </>
           )}
         </BlockNoteView>
-        {words > 0 && (
-          <footer className="page-stats">
-            {format(words === 1 ? "pageWordsOne" : "pageWords", {
-              count: words.toLocaleString(locale()),
-            })}
-            {" · "}
-            {format("pageReadingTime", { minutes: String(readingMinutes(words)) })}
-          </footer>
-        )}
+        <PageFooter pageId={page.id} words={words} onOpenPage={onOpenPage} />
       </div>
     </div>
   );

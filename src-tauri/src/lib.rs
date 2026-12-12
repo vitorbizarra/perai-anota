@@ -133,6 +133,7 @@ pub fn run() {
             commands::move_page_to,
             commands::delete_page,
             commands::search_pages,
+            commands::list_backlinks,
             commands::trash_page,
             commands::restore_page,
             commands::list_trash,

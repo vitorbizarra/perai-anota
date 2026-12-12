@@ -1089,11 +1089,66 @@ body.is-resizing-sidebar {
   padding: 56px 0 120px;
 }
 
-/* Words and reading time, at the end of the page. */
-.page-stats {
+/* The end of a page (editor/PageFooter.tsx): backlinks, then words and
+   reading time. */
+.page-footer {
   margin: 32px 54px 0;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
+}
+
+.page-backlinks-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.page-backlinks-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.page-backlinks ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-backlink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.page-backlink:hover {
+  background: var(--bg-hover);
+}
+
+.page-stats {
+  margin: 10px 0 0;
   font-size: 12px;
   color: var(--text-muted);
   text-align: right;
@@ -7692,7 +7747,7 @@ kbd {
   .sidebar-expand,
   .page-toolbar,
   .find-bar-anchor,
-  .page-stats,
+  .page-footer,
   .toast-region,
   .modal-backdrop,
   .add-icon,

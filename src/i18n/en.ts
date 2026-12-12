@@ -266,6 +266,7 @@ export const en: Record<MessageKey, string> = {
   pageEditedAt: "Last edited: {time}",
   pageCreatedAt: "Created {date}",
   redo: "Redo",
+  backlinksTitle: "Mentioned in",
   pageWordsOne: "1 word",
   pageWords: "{count} words",
   pageReadingTime: "{minutes} min read",

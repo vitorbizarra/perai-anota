@@ -267,6 +267,7 @@ export const ptBR = {
   pageEditedAt: "Última edição: {time}",
   pageCreatedAt: "Criada em {date}",
   redo: "Refazer",
+  backlinksTitle: "Mencionada em",
   pageWordsOne: "1 palavra",
   pageWords: "{count} palavras",
   pageReadingTime: "{minutes} min de leitura",

@@ -15,6 +15,7 @@ use crate::db::backup;
 use crate::db::events::{self, Event, EventFields, Scope, Target};
 use crate::db::home::{self, ActivityDay, OpenTask, PastWriting};
 use crate::db::labels::{self, Label};
+use crate::db::links::{self, Backlink};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
@@ -307,6 +308,12 @@ pub async fn delete_page(
     pages::delete_page(&mut conn, id).map_err(to_message)?;
     clean_up_media(&conn, &media);
     Ok(())
+}
+
+/// The pages that link to `id`, for its "Mentioned in" footer.
+#[tauri::command]
+pub async fn list_backlinks(db: State<'_, Db>, id: i64) -> Result<Vec<Backlink>, String> {
+    links::backlinks(&*db.lock()?, id).map_err(to_message)
 }
 
 #[tauri::command]
