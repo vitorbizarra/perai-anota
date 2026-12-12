@@ -1,6 +1,7 @@
 import { BlockNoteEditor, type PartialBlock } from "@blocknote/core";
 
 import { t } from "../i18n";
+import { normalizeBlocks } from "../editor/normalizeContent";
 import { pageLinksToLinks } from "../editor/pageLinks";
 import { isImageIcon } from "../ui/IconContent";
 
@@ -11,7 +12,7 @@ let converter: BlockNoteEditor | null = null;
 function parseBlocks(content: string): PartialBlock[] {
   try {
     const parsed: unknown = JSON.parse(content);
-    return Array.isArray(parsed) ? (parsed as PartialBlock[]) : [];
+    return Array.isArray(parsed) ? normalizeBlocks(parsed as PartialBlock[]) : [];
   } catch {
     return [];
   }
