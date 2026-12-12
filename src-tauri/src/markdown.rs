@@ -1200,7 +1200,7 @@ Depois"
             "href": "https://example.com/a", "title": "Exemplo", "description": "Um site",
             "image": "", "siteName": "Example" } });
         assert_eq!(
-            blocks_to_markdown(&[card.clone()]),
+            blocks_to_markdown(std::slice::from_ref(&card)),
             "[Exemplo](https://example.com/a)"
         );
         assert_eq!(plain_text(&[card]), "Exemplo Um site Example");
