@@ -563,27 +563,8 @@ pub fn markdown_to_blocks(markdown: &str) -> Vec<Value> {
         builder.close_block();
     }
     match builder.stack.pop() {
-        Some(Frame::Root(mut blocks)) => {
-            mark_tables_of_contents(&mut blocks);
-            blocks
-        }
+        Some(Frame::Root(blocks)) => blocks,
         _ => Vec::new(),
-    }
-}
-
-/// The Markdown of the "Table of contents" block, as other editors write it.
-const TABLE_OF_CONTENTS: &str = "[TOC]";
-
-/// Turns paragraphs that are only `[TOC]` into "Table of contents" blocks.
-fn mark_tables_of_contents(blocks: &mut [Value]) {
-    for block in blocks {
-        if block["type"] == "paragraph"
-            && inline_plain_text(&block["content"]).trim() == TABLE_OF_CONTENTS
-        {
-            *block = json!({ "type": "tableOfContents" });
-        } else if let Some(children) = block["children"].as_array_mut() {
-            mark_tables_of_contents(children);
-        }
     }
 }
 
@@ -740,7 +721,6 @@ fn block_to_markdown(block: &Value, indent: &str, number: usize) -> String {
             (format!("```{language}\n{text}\n```"), false)
         }
         "divider" => ("---".to_string(), false),
-        "tableOfContents" => (TABLE_OF_CONTENTS.to_string(), false),
         // Markdown has no cards: a link card is a plain link.
         "linkCard" => {
             let url = block["props"]["href"].as_str().unwrap_or("");
@@ -1180,18 +1160,6 @@ Depois"
             blocks_to_markdown(&blocks),
             "Ver [[Receitas de bolo]] e [[Livros]]"
         );
-    }
-
-    #[test]
-    fn table_of_contents_round_trips_as_toc() {
-        let blocks = markdown_to_blocks("[TOC]\n\n# Um\n\nTexto [TOC] no meio");
-        assert_eq!(blocks[0], json!({ "type": "tableOfContents" }));
-        assert_eq!(blocks[2]["type"], "paragraph");
-        assert_eq!(
-            blocks_to_markdown(&blocks),
-            "[TOC]\n\n# Um\n\nTexto [TOC] no meio"
-        );
-        assert_eq!(plain_text(&blocks[..1]), "");
     }
 
     #[test]

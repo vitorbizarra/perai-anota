@@ -47,7 +47,8 @@ live in a single SQLite file that you can back up or move whenever you want.
   them, then turn them into another type, duplicate, copy, cut or paste above and below.
 - **Find and replace** in a page with <kbd>Ctrl</kbd>+<kbd>F</kbd> and <kbd>Ctrl</kbd>+<kbd>H</kbd>,
   ignoring case and accents, and the word count and reading time at the end of each page.
-- **Table of contents** block (`/contents`) that follows the page's headings, and **link cards**:
+- **Outline** floating at the right of pages with headings, as short lines that open into the
+  list of headings on hover, and **link cards**:
   after pasting a web address, show it as a card with the page's title, description and picture,
   fetched once and kept locally.
 - **Images, video, audio and files** stored locally, next to your notes.
@@ -361,7 +362,8 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Buscar e substituir** na página com <kbd>Ctrl</kbd>+<kbd>F</kbd> e <kbd>Ctrl</kbd>+<kbd>H</kbd>,
   sem diferenciar maiúsculas nem acentos, e a contagem de palavras e o tempo de leitura no fim de
   cada página.
-- Bloco de **sumário** (`/sumário`) que acompanha os títulos da página, e **cartões de link**:
+- **Sumário** flutuando à direita das páginas com títulos, em tracinhos que abrem a lista de
+  títulos ao passar o mouse, e **cartões de link**:
   depois de colar um endereço da web, mostre-o como cartão com título, descrição e imagem da
   página, buscados uma vez e guardados localmente.
 - **Imagens, vídeo, áudio e arquivos** guardados localmente, junto das suas notas.

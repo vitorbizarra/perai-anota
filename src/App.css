@@ -1325,54 +1325,136 @@ body.is-selecting-blocks {
   color: var(--danger);
 }
 
-/* The "Table of contents" block (editor/TableOfContents.tsx). */
-.toc-block {
-  width: 100%;
-  padding: 10px 14px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-sidebar);
+/* The page outline (editor/PageOutline.tsx), floating at the right like the
+   page toolbar: a line per heading that opens into their list on hover. */
+.page-outline-anchor {
+  position: sticky;
+  top: 140px;
+  z-index: 4;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  padding-right: 18px;
 }
 
-.toc-title {
-  margin-bottom: 4px;
-  font-size: 12px;
+.page-outline {
+  position: relative;
+  height: max-content;
+}
+
+.page-outline-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 10px 4px;
+  transition: opacity 0.15s;
+}
+
+.page-outline-line {
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.page-outline-line[data-depth="1"] {
+  width: 11px;
+}
+
+.page-outline-line[data-depth="2"] {
+  width: 7px;
+}
+
+.page-outline-line.current {
+  background: var(--text-muted);
+}
+
+.page-outline-panel {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 248px;
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+  padding: 8px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(6px);
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.page-outline:hover .page-outline-panel,
+.page-outline:focus-within .page-outline-panel {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.page-outline:hover .page-outline-lines,
+.page-outline:focus-within .page-outline-lines {
+  opacity: 0;
+}
+
+.page-outline-title {
+  padding: 2px 8px 6px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.toc-block ol {
+.page-outline-panel ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.toc-entry {
+.page-outline-entry {
   display: block;
   width: 100%;
-  padding: 3px 6px;
-  margin-left: -6px;
+  overflow: hidden;
+  padding: 4px 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
-  color: inherit;
+  color: var(--text-muted);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.toc-entry:hover {
-  background: var(--bg-hover);
-  color: var(--accent);
+.page-outline-entry[data-depth="1"] {
+  padding-left: 20px;
 }
 
-.toc-empty {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-muted);
+.page-outline-entry[data-depth="2"] {
+  padding-left: 32px;
+}
+
+.page-outline-entry:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.page-outline-entry.current {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Where the page column leaves no room beside the text. */
+@media (max-width: 960px) {
+  .page-outline-anchor {
+    display: none;
+  }
 }
 
 /* A link to a page that does not exist yet: clicking creates it. */
@@ -7920,6 +8002,7 @@ kbd {
   .sidebar-expand,
   .page-toolbar,
   .find-bar-anchor,
+  .page-outline-anchor,
   .page-footer,
   .toast-region,
   .modal-backdrop,
