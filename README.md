@@ -18,7 +18,7 @@
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/main-window.png" alt="Peraí, Anota! start screen, with recent pages, templates and the page tree in the sidebar" width="100%"></td>
+    <td><img src="docs/screenshots/01-inicio.png" alt="Peraí, Anota! start screen, with widgets for the clock, the month, recent pages, the agenda, open tasks and templates, and the page tree in the sidebar" width="100%"></td>
   </tr>
 </table>
 
@@ -49,6 +49,25 @@ live in a single SQLite file that you can back up or move whenever you want.
 - **Templates** to start from: meeting notes, to-do list, journal, reading list, project and
   weekly plan.
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/02-pagina-viagem.png" alt="A page with a cover, an emoji icon, labels and a table" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/08-menu-barra.png" alt="The / menu, listing the blocks to insert" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Pages with a cover, an icon and labels</sub></td>
+    <td align="center"><sub>Every block one <code>/</code> away</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/09-codigo-e-tabela.png" alt="To-dos, a table and a code block with syntax highlighting" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/07-projeto-trabalho.png" alt="A project page with subpages in the sidebar" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>To-dos, tables and highlighted code</sub></td>
+    <td align="center"><sub>Subpages nested under a page</sub></td>
+  </tr>
+</table>
+
 #### 🗂️ Organize
 
 - **Nested pages** in a tree you can drag around, with linked subpages (`/page`), an emoji or
@@ -60,6 +79,25 @@ live in a single SQLite file that you can back up or move whenever you want.
 - **Search** every page with <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).
 - **Start screen** with your recent pages and the templates.
 - **Trash**: open a deleted page to read it, then restore it or delete it for good.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/05-busca.png" alt="Search, with the matched words highlighted and label filters" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/06-workspaces.png" alt="The workspace menu, with a favorite workspace at the top" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Search every page, filtered by label</sub></td>
+    <td align="center"><sub>Workspaces for work, personal life and more</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/17-widgets.png" alt="The start screen being customized: widgets to move, resize or remove" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/18-galeria-widgets.png" alt="The widget gallery" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Arrange the start screen as you like</sub></td>
+    <td align="center"><sub>A gallery of widgets to choose from</sub></td>
+  </tr>
+</table>
 
 #### 📅 Plan
 
@@ -75,12 +113,20 @@ live in a single SQLite file that you can back up or move whenever you want.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/calendar.png" alt="The calendar: a month of events, the chosen day’s agenda and the upcoming events" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/edit-calendar-event.png" alt="Editing an event: title, all day or at a time, start, end, color and notes" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/03-calendario.png" alt="The calendar: a month of events, the chosen day’s agenda and the upcoming events" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/04-evento.png" alt="Editing an event: title, all day or at a time, start, end, reminder, color, repetition and notes" width="100%"></td>
   </tr>
   <tr>
     <td align="center"><sub>A month of events, with the day’s agenda and what comes next</sub></td>
-    <td align="center"><sub>Events over whole days or at a time, with a color and notes</sub></td>
+    <td align="center"><sub>Events with a reminder, a color, repetition and notes</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/11-config-calendario.png" alt="Calendar settings: first day of the week, week numbers, weekends, the day panel and defaults for new events" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/15-calendario-escuro.png" alt="The calendar with the Dracula palette" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Calendar settings</sub></td>
+    <td align="center"><sub>The calendar in a dark palette</sub></td>
   </tr>
 </table>
 
@@ -101,20 +147,20 @@ live in a single SQLite file that you can back up or move whenever you want.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/theme-settings.png" alt="Theme settings, with the light, dark and system modes and the palettes" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/text-settings.png" alt="Text settings, with a preview, the page font and the text size" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/10-config-tema.png" alt="Theme settings, with the light, dark and system modes and the palettes" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/13-config-paleta-dracula.png" alt="Theme settings with the Dracula palette chosen" width="100%"></td>
   </tr>
   <tr>
     <td align="center"><sub>Color modes and palettes</sub></td>
-    <td align="center"><sub>Page font and text size, with a live preview</sub></td>
+    <td align="center"><sub>The whole app follows the palette</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/language-settings.png" alt="Language settings, with the app language and the format of each date" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/trashed-page.png" alt="A page opened from the trash, read-only, with Restore and Delete forever" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/14-inicio-escuro.png" alt="The start screen with the Dracula palette" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/16-pagina-escuro.png" alt="A page with the Dracula palette" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>App language and the format of each date</sub></td>
-    <td align="center"><sub>A page in the trash, ready to restore</sub></td>
+    <td align="center"><sub>The start screen in Dracula</sub></td>
+    <td align="center"><sub>A page in Dracula</sub></td>
   </tr>
 </table>
 
@@ -154,7 +200,7 @@ path of your installed executable.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/integration-settings.png" alt="Integrations settings, with setup instructions for each AI assistant" width="100%"></td>
+    <td><img src="docs/screenshots/12-config-integracoes-mcp.png" alt="Integrations settings, with setup instructions for each AI assistant" width="100%"></td>
   </tr>
   <tr>
     <td align="center"><sub>Setup for each assistant, ready to copy</sub></td>
@@ -304,6 +350,25 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Modelos** para começar: notas de reunião, lista de tarefas, diário, lista de leitura, projeto
   e planejamento semanal.
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/02-pagina-viagem.png" alt="Uma página com capa, ícone de emoji, etiquetas e uma tabela" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/08-menu-barra.png" alt="O menu /, com os blocos para inserir" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Páginas com capa, ícone e etiquetas</sub></td>
+    <td align="center"><sub>Todos os blocos a um <code>/</code> de distância</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/09-codigo-e-tabela.png" alt="Tarefas, uma tabela e um bloco de código com destaque de sintaxe" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/07-projeto-trabalho.png" alt="Uma página de projeto com subpáginas na barra lateral" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Tarefas, tabelas e código com destaque</sub></td>
+    <td align="center"><sub>Subpáginas aninhadas numa página</sub></td>
+  </tr>
+</table>
+
 #### 🗂️ Organize
 
 - **Páginas aninhadas** numa árvore que você arrasta como quiser, com subpáginas com link
@@ -316,6 +381,25 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Busca** em todas as páginas com <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> no macOS).
 - **Tela inicial** com as páginas recentes e os modelos.
 - **Lixeira**: abra uma página excluída para lê-la e decida se quer restaurá-la ou excluí-la de vez.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/05-busca.png" alt="A busca, com as palavras encontradas destacadas e filtros por etiqueta" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/06-workspaces.png" alt="O menu de workspaces, com um workspace favorito no topo" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Busque em todas as páginas, com filtro por etiqueta</sub></td>
+    <td align="center"><sub>Workspaces para o trabalho, a vida pessoal e mais</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/17-widgets.png" alt="A tela inicial sendo personalizada: widgets para mover, redimensionar ou remover" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/18-galeria-widgets.png" alt="A galeria de widgets" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Monte a tela inicial do seu jeito</sub></td>
+    <td align="center"><sub>Uma galeria de widgets para escolher</sub></td>
+  </tr>
+</table>
 
 #### 📅 Planeje
 
@@ -331,12 +415,20 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/calendar.png" alt="O calendário: o mês com os eventos, a agenda do dia escolhido e os próximos eventos" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/edit-calendar-event.png" alt="Editando um evento: título, dia inteiro ou com horário, início, fim, cor e anotações" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/03-calendario.png" alt="O calendário: o mês com os eventos, a agenda do dia escolhido e os próximos eventos" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/04-evento.png" alt="Editando um evento: título, dia inteiro ou com horário, início, fim, lembrete, cor, repetição e anotações" width="100%"></td>
   </tr>
   <tr>
     <td align="center"><sub>O mês com os eventos, a agenda do dia e o que vem por aí</sub></td>
-    <td align="center"><sub>Eventos de dia inteiro ou com horário, com cor e anotações</sub></td>
+    <td align="center"><sub>Eventos com lembrete, cor, repetição e anotações</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/11-config-calendario.png" alt="Configurações do calendário: primeiro dia da semana, números da semana, fins de semana, painel do dia e padrões dos eventos novos" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/15-calendario-escuro.png" alt="O calendário com a paleta Dracula" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Configurações do calendário</sub></td>
+    <td align="center"><sub>O calendário numa paleta escura</sub></td>
   </tr>
 </table>
 
@@ -358,20 +450,20 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/theme-settings.png" alt="Configurações de tema, com os modos claro, escuro e do sistema e as paletas" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/text-settings.png" alt="Configurações de texto, com prévia, a fonte das páginas e o tamanho do texto" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/10-config-tema.png" alt="Configurações de tema, com os modos claro, escuro e do sistema e as paletas" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/13-config-paleta-dracula.png" alt="Configurações de tema com a paleta Dracula escolhida" width="100%"></td>
   </tr>
   <tr>
     <td align="center"><sub>Modos de cor e paletas</sub></td>
-    <td align="center"><sub>Fonte e tamanho do texto, com prévia ao vivo</sub></td>
+    <td align="center"><sub>O app inteiro segue a paleta</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/language-settings.png" alt="Configurações de idioma, com o idioma do app e o formato de cada data" width="100%"></td>
-    <td width="50%"><img src="docs/screenshots/trashed-page.png" alt="Uma página aberta da lixeira, somente leitura, com Restaurar e Excluir permanentemente" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/14-inicio-escuro.png" alt="A tela inicial com a paleta Dracula" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/16-pagina-escuro.png" alt="Uma página com a paleta Dracula" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Idioma do app e formato de cada data</sub></td>
-    <td align="center"><sub>Uma página na lixeira, pronta para ser restaurada</sub></td>
+    <td align="center"><sub>A tela inicial em Dracula</sub></td>
+    <td align="center"><sub>Uma página em Dracula</sub></td>
   </tr>
 </table>
 
@@ -412,7 +504,7 @@ locais (stdio), já com o caminho do executável instalado.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/integration-settings.png" alt="Configurações de integrações, com as instruções para cada assistente de IA" width="100%"></td>
+    <td><img src="docs/screenshots/12-config-integracoes-mcp.png" alt="Configurações de integrações, com as instruções para cada assistente de IA" width="100%"></td>
   </tr>
   <tr>
     <td align="center"><sub>A configuração de cada assistente, pronta para copiar</sub></td>

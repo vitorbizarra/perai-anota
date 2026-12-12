@@ -32,6 +32,7 @@ import { ImageIcon, PageIcon, RedoIcon, SmileIcon, TagIcon, UndoIcon } from "../
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
+import { normalizeBlocks } from "./normalizeContent";
 import { editorSchema, syntaxHighlighter } from "./schema";
 import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
@@ -87,7 +88,9 @@ function parseContent(content: string): PartialBlock[] | undefined {
   try {
     const parsed: unknown = JSON.parse(content);
     // BlockNote rejects an empty initialContent; undefined gives one empty paragraph.
-    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as PartialBlock[]) : undefined;
+    return Array.isArray(parsed) && parsed.length > 0
+      ? normalizeBlocks(parsed as PartialBlock[])
+      : undefined;
   } catch (error) {
     console.error("Failed to parse page content", error);
     return undefined;

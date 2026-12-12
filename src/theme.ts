@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { injectCustomTheme, loadCustomTheme, saveCustomTheme, type CustomTheme } from "./customTheme";
+import { saveSplashColors } from "./splash";
 
 /** Light and dark, color palettes built on one of them, and the user's own theme. */
 export type ThemePreference =
@@ -89,6 +90,7 @@ export function applyTheme(preference: ThemePreference): ResolvedTheme {
   } else {
     delete root.dataset.palette;
   }
+  saveSplashColors(resolved === "dark");
   getCurrentWindow()
     .setTheme(preference === "system" ? null : resolved)
     .catch((error: unknown) => console.error("Failed to set window theme", error));
