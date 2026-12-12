@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS: &str = "Peraí, Anota! is the user's local notes app. Pages are organized in \
-workspaces and can be nested. Content is exchanged as Markdown. To find a page the user mentions \
+workspaces and can be nested. Content is exchanged as Markdown; [[Page title]] links to the page with that title, or to one created when the link is clicked. To find a page the user mentions \
 (e.g. their book list), use search_pages, then read_page. To jot something down, prefer \
 append_to_page on a fitting page, or create_page. update_page replaces the whole content, so read \
 the page first and send the complete updated Markdown. Deleting only moves pages to the trash. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
@@ -210,6 +210,28 @@ mod tests {
         let unknown_tool = request(&mut s, 4, "tools/call", json!({ "name": "nope" }));
         assert_eq!(unknown_tool["error"]["code"], INVALID_PARAMS);
         assert_eq!(request(&mut s, 5, "ping", json!({}))["result"], json!({}));
+    }
+
+    #[test]
+    fn read_page_lists_the_pages_that_link_to_it() {
+        let mut s = server();
+        let (text, _) = tool(&mut s, "create_page", json!({ "title": "Duna" }));
+        let target = created_id(&text);
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": target }));
+        assert!(!page.contains("Linked from"), "{page}");
+
+        let link = format!("Ler [Duna](perai-anota://page/{target}) nas férias");
+        let (text, _) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Planos", "content": link }),
+        );
+        let source = created_id(&text);
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": target }));
+        assert!(
+            page.contains(&format!("Linked from: Planos (id {source})")),
+            "{page}"
+        );
     }
 
     #[test]

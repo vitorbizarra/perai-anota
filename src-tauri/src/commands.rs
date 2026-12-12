@@ -15,12 +15,14 @@ use crate::db::backup;
 use crate::db::events::{self, Event, EventFields, Scope, Target};
 use crate::db::home::{self, ActivityDay, OpenTask, PastWriting};
 use crate::db::labels::{self, Label};
+use crate::db::links::{self, Backlink};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
 use crate::db::workspaces::{self, Workspace};
 use crate::export::{self, ExportPage};
 use crate::import::{self, ImportedPage};
+use crate::link_preview::{self, LinkPreview};
 use crate::media;
 
 /// The app's single SQLite connection, shared across commands.
@@ -309,6 +311,12 @@ pub async fn delete_page(
     Ok(())
 }
 
+/// The pages that link to `id`, for its "Mentioned in" footer.
+#[tauri::command]
+pub async fn list_backlinks(db: State<'_, Db>, id: i64) -> Result<Vec<Backlink>, String> {
+    links::backlinks(&*db.lock()?, id).map_err(to_message)
+}
+
 #[tauri::command]
 pub async fn search_pages(
     db: State<'_, Db>,
@@ -591,6 +599,28 @@ pub fn scheduled_backup_tick(app: &AppHandle) {
     }
     drop(conn);
     let _ = app.emit(AUTO_BACKUP_EVENT, state.get());
+}
+
+// --- Links to the web ----------------------------------------------------------
+
+/// Fetches a web page's title, description and picture for a link card. Runs
+/// only when the user asks for a card: otherwise the app never goes online.
+#[tauri::command]
+pub async fn fetch_link_preview(
+    media_dir: State<'_, MediaDir>,
+    url: String,
+) -> Result<LinkPreview, String> {
+    link_preview::fetch(&url, &media_dir.0).await
+}
+
+/// Opens a web address in the system's browser.
+#[tauri::command]
+pub async fn open_url(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = link_preview::parse_url(&url)?;
+    app.opener()
+        .open_url(url.as_str(), None::<&str>)
+        .map_err(|e| format!("open error: {e}"))
 }
 
 // --- App information ---------------------------------------------------------

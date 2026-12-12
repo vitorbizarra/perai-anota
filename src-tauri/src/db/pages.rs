@@ -190,10 +190,26 @@ pub fn save_page(
     content: &str,
     plain_text: &str,
 ) -> Result<()> {
-    if serde_json::from_str::<serde_json::Value>(content).is_err() {
+    let Ok(mut document) = serde_json::from_str::<serde_json::Value>(content) else {
         return Err(Error::InvalidContent);
-    }
+    };
     let tx = conn.transaction()?;
+    let workspace_id: i64 = tx
+        .query_row(
+            "SELECT workspace_id FROM pages WHERE id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or(Error::PageNotFound)?;
+    // `[[Title]]` links to a page that exists by now get its id.
+    let resolved;
+    let content = if super::links::resolve_titles(&tx, workspace_id, &mut document)? {
+        resolved = document.to_string();
+        resolved.as_str()
+    } else {
+        content
+    };
     let updated = tx.execute(
         "UPDATE pages
          SET title = ?2,
@@ -210,6 +226,7 @@ pub fn save_page(
         "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, ?3)",
         params![id, title, plain_text],
     )?;
+    super::links::replace_links(&tx, id, &document)?;
     // For the start screen's activity map and "On this day".
     tx.execute(
         "INSERT INTO page_activity (page_id, day) VALUES (?1, date('now', 'localtime'))

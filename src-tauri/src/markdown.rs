@@ -3,7 +3,7 @@
 //! Both directions are lossy for features one side cannot express (colors,
 //! alignment, underline...), which is acceptable for notes.
 
-use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd};
 use serde_json::{Map, Value, json};
 
 use crate::media;
@@ -16,6 +16,11 @@ const PAGE_LINK_PREFIX: &str = "perai-anota://page/";
 fn page_link_id(href: &str) -> Option<i64> {
     href.strip_prefix(PAGE_LINK_PREFIX)?.parse().ok()
 }
+
+/// Marks a `[[Title]]` link while it is parsed: it becomes a page link known
+/// only by its title (page id 0), which `db::links` resolves when the page is
+/// saved, or the app when it is clicked. Written back as `[[Title]]`.
+const WIKI_LINK_MARK: &str = "\u{0}wiki:";
 
 fn page_link(id: i64, title: String) -> Value {
     json!({ "type": "pageLink", "props": { "pageId": id, "title": title } })
@@ -316,6 +321,13 @@ impl Builder {
                         Tag::Emphasis => inline.styles.italic += 1,
                         Tag::Strong => inline.styles.bold += 1,
                         Tag::Strikethrough => inline.styles.strike += 1,
+                        Tag::Link {
+                            link_type: LinkType::WikiLink { .. },
+                            dest_url,
+                            ..
+                        } => {
+                            inline.link = Some((format!("{WIKI_LINK_MARK}{dest_url}"), Vec::new()))
+                        }
                         Tag::Link { dest_url, .. } => {
                             inline.link = Some((dest_url.to_string(), Vec::new()))
                         }
@@ -352,6 +364,10 @@ impl Builder {
                         TagEnd::Link => {
                             if let Some((href, content)) = inline.link.take() {
                                 inline.items.push(match page_link_id(&href) {
+                                    _ if href.starts_with(WIKI_LINK_MARK) => page_link(
+                                        0,
+                                        href[WIKI_LINK_MARK.len()..].trim().to_string(),
+                                    ),
                                     Some(id) => {
                                         page_link(id, inline_plain_text(&Value::Array(content)))
                                     }
@@ -512,8 +528,10 @@ fn heading_level(level: HeadingLevel) -> u8 {
 /// Parses Markdown into BlockNote blocks (partial blocks: BlockNote fills in
 /// ids and default props when the page is opened).
 pub fn markdown_to_blocks(markdown: &str) -> Vec<Value> {
-    let options =
-        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    let options = Options::ENABLE_TABLES
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_WIKILINKS;
     let mut builder = Builder {
         stack: vec![Frame::Root(Vec::new())],
     };
@@ -569,6 +587,10 @@ fn inline_item_to_markdown(item: &Value) -> String {
         let title = item["props"]["title"].as_str().unwrap_or("");
         let title = if title.is_empty() { "Untitled" } else { title };
         let id = item["props"]["pageId"].as_i64().unwrap_or(0);
+        // A link to a page that does not exist yet keeps only its title.
+        if id <= 0 {
+            return format!("[[{title}]]");
+        }
         return format!("[{title}]({PAGE_LINK_PREFIX}{id})");
     }
     let Some(text) = item["text"].as_str() else {
@@ -699,6 +721,15 @@ fn block_to_markdown(block: &Value, indent: &str, number: usize) -> String {
             (format!("```{language}\n{text}\n```"), false)
         }
         "divider" => ("---".to_string(), false),
+        // Markdown has no cards: a link card is a plain link.
+        "linkCard" => {
+            let url = block["props"]["href"].as_str().unwrap_or("");
+            let title = block["props"]["title"]
+                .as_str()
+                .filter(|t| !t.is_empty())
+                .unwrap_or(url);
+            (format!("[{title}]({url})"), false)
+        }
         "table" => (table_to_markdown(&block["content"]), false),
         "image" => {
             let url = props["url"].as_str().unwrap_or("");
@@ -834,7 +865,18 @@ pub(crate) fn inline_plain_text(content: &Value) -> String {
 fn collect_plain_text(blocks: &[Value], lines: &mut Vec<String>) {
     for block in blocks {
         let content = &block["content"];
-        if content["type"] == "tableContent" {
+        if block["type"] == "linkCard" {
+            // A link card is found by what it shows.
+            let props = &block["props"];
+            let text: Vec<&str> = ["title", "description", "siteName"]
+                .iter()
+                .filter_map(|key| props[*key].as_str())
+                .filter(|part| !part.is_empty())
+                .collect();
+            if !text.is_empty() {
+                lines.push(text.join(" "));
+            }
+        } else if content["type"] == "tableContent" {
             for row in content["rows"].as_array().into_iter().flatten() {
                 let text: Vec<String> = row["cells"]
                     .as_array()
@@ -1104,5 +1146,31 @@ Depois"
     fn empty_markdown_gives_no_blocks() {
         assert!(markdown_to_blocks("").is_empty());
         assert_eq!(blocks_to_markdown(&[]), "");
+    }
+
+    #[test]
+    fn wiki_links_become_page_links_by_title() {
+        let blocks = markdown_to_blocks("Ver [[Receitas de bolo]] e [[Livros|meus livros]]");
+        let content = &blocks[0]["content"];
+        assert_eq!(content[1]["type"], "pageLink");
+        assert_eq!(content[1]["props"]["pageId"], 0);
+        assert_eq!(content[1]["props"]["title"], "Receitas de bolo");
+        assert_eq!(content[3]["props"]["title"], "Livros");
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "Ver [[Receitas de bolo]] e [[Livros]]"
+        );
+    }
+
+    #[test]
+    fn link_cards_are_plain_links_in_markdown_and_searchable() {
+        let card = json!({ "type": "linkCard", "props": {
+            "href": "https://example.com/a", "title": "Exemplo", "description": "Um site",
+            "image": "", "siteName": "Example" } });
+        assert_eq!(
+            blocks_to_markdown(std::slice::from_ref(&card)),
+            "[Exemplo](https://example.com/a)"
+        );
+        assert_eq!(plain_text(&[card]), "Exemplo Um site Example");
     }
 }

@@ -19,13 +19,18 @@ function parseBlocks(content: string): PartialBlock[] {
 }
 
 /**
- * Markdown has no columns, and the converter's default schema does not know
- * them: their blocks are put one after another, column by column.
+ * Makes blocks the converter's default schema does not know into ones it
+ * does. Markdown has no columns: their blocks are put one after another,
+ * column by column. A link card becomes a plain link.
  */
 function flattenColumns(blocks: readonly PartialBlock[]): PartialBlock[] {
   return blocks.flatMap((block) => {
     const { type, children } = block as { type?: string; children?: PartialBlock[] };
     if (type === "columnList" || type === "column") return flattenColumns(children ?? []);
+    if (type === "linkCard") {
+      const { href, title } = (block as { props: { href: string; title: string } }).props;
+      return [{ type: "paragraph", content: [{ type: "link", href, content: title || href }] }];
+    }
     return children?.length ? [{ ...block, children: flattenColumns(children) } as PartialBlock] : [block];
   });
 }

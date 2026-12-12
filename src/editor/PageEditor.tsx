@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   combineByGroup,
@@ -27,17 +27,23 @@ import "@blocknote/mantine/style.css";
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Label } from "../api/labels";
 import type { Page } from "../api/pages";
-import { format, getLanguage, locale, t } from "../i18n";
+import { getLanguage, t } from "../i18n";
 import { ImageIcon, PageIcon, RedoIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
 import { normalizeBlocks } from "./normalizeContent";
-import { countWords, readingMinutes } from "./pageStats";
+import { countWords } from "./pageStats";
+import { PageFooter } from "./PageFooter";
+import { getMentionItems, mentionShouldOpen } from "./pageMentions";
+import { isWebUrl, LinkCardOffer } from "./LinkCardOffer";
+import { inlineToText } from "./plainText";
+import type { LinkPreview } from "../api/media";
 import { editorSchema, syntaxHighlighter } from "./schema";
 import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
 import { FindBar, type FindRequest } from "./FindBar";
+import { PageOutline } from "./PageOutline";
 import { PageCover, randomCover } from "./PageCover";
 import { PageLabels, type LabelActions } from "./PageLabels";
 import { withCurrentLinkTitles } from "./pageLinks";
@@ -54,8 +60,8 @@ interface PageEditorProps {
   theme: "light" | "dark";
   /** Element in the page toolbar where the undo and redo buttons are shown. */
   historySlot: HTMLElement | null;
-  /** Creates an empty subpage of this page and resolves to its id. */
-  onCreateSubpage: () => Promise<number | null>;
+  /** Creates a subpage of this page, empty or with a title, and resolves to its id. */
+  onCreateSubpage: (title?: string) => Promise<number | null>;
   /** Opens another page, such as a subpage just created from the slash menu. */
   onOpenPage: (id: number) => void;
   /** Sets or removes (null) the cover, owned by the parent like the icon. */
@@ -110,6 +116,10 @@ export function PageEditor(props: PageEditorProps) {
   const [findRequest, setFindRequest] = useState<FindRequest | null>(null);
   /** Counts edits, so the find bar looks again after each one. */
   const [revision, setRevision] = useState(0);
+  /** A web address just pasted, offered as a card, and where to show the offer. */
+  const [cardOffer, setCardOffer] = useState<{ url: string; blockId: string; x: number; y: number } | null>(
+    null,
+  );
   const hasLabels = labels.some((label) => pageLabels.includes(label.id));
   const initialContent = useMemo(() => parseContent(page.content), [page.content]);
   // Stored files this page used while open, so the ones removed from it can be
@@ -136,6 +146,24 @@ export function PageEditor(props: PageEditorProps) {
       return url;
     },
     resolveFileUrl: async (url) => resolveMediaUrl(url),
+    // A web address pasted alone is offered as a card, right after it lands.
+    pasteHandler: ({ event, editor: target, defaultPasteHandler }) => {
+      const text = event.clipboardData?.getData("text/plain").trim() ?? "";
+      const handled = defaultPasteHandler();
+      if (isWebUrl(text)) {
+        setTimeout(() => {
+          const view = target.prosemirrorView;
+          const coords = view.coordsAtPos(view.state.selection.from);
+          setCardOffer({
+            url: text,
+            blockId: target.getTextCursorPosition().block.id,
+            x: coords.left,
+            y: coords.bottom,
+          });
+        });
+      }
+      return handled;
+    },
   });
   const titleRef = useRef(title);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -174,6 +202,8 @@ export function PageEditor(props: PageEditorProps) {
     scheduleSave();
   };
 
+  const dismissCardOffer = useCallback(() => setCardOffer(null), []);
+
   const handleUndo = () => {
     editor.undo();
     editor.focus();
@@ -211,6 +241,25 @@ export function PageEditor(props: PageEditorProps) {
     return countWords(doc.textBetween(0, doc.content.size, " ", " "));
     // `revision` is not read: it changes with each edit, which is when to count again.
   }, [editor, revision]);
+
+  /**
+   * Puts the card where address `url` was pasted: in its place when it stood
+   * alone. The card keeps the address as pasted.
+   */
+  const insertLinkCard = (blockId: string, url: string, preview: LinkPreview) => {
+    setCardOffer(null);
+    if (preview.image) mediaUrlsRef.current?.add(preview.image);
+    const { title, description, image, siteName } = preview;
+    const card = { type: "linkCard" as const, props: { href: url, title, description, image, siteName } };
+    const block = editor.getBlock(blockId);
+    if (!block) {
+      editor.insertBlocks([card], editor.getTextCursorPosition().block, "after");
+    } else if (block.type === "paragraph" && inlineToText(block.content).trim() === url) {
+      editor.replaceBlocks([block], [card]);
+    } else {
+      editor.insertBlocks([card], block, "after");
+    }
+  };
 
   // Ctrl+F finds in the page, starting from the selected words if any; Ctrl+H
   // opens the bar with the replace row. The webview's own find is turned off
@@ -261,6 +310,10 @@ export function PageEditor(props: PageEditorProps) {
     return filterSuggestionItems(items, query);
   };
 
+  // "@" or "[[" and a few letters link to a page, or create one with that title.
+  const getMentions = async (query: string) =>
+    getMentionItems(editor, query, page.id, (title) => onCreateSubpage(title));
+
   const handleTitleChange = (event: ChangeEvent<HTMLInputElement>) => {
     onTitleChange(page.id, event.target.value);
   };
@@ -303,6 +356,16 @@ export function PageEditor(props: PageEditorProps) {
           readOnly={readOnly}
         />
       )}
+      {cardOffer && !readOnly && (
+        <LinkCardOffer
+          url={cardOffer.url}
+          x={cardOffer.x}
+          y={cardOffer.y}
+          onCard={(preview) => insertLinkCard(cardOffer.blockId, cardOffer.url, preview)}
+          onDismiss={dismissCardOffer}
+        />
+      )}
+      <PageOutline editor={editor} revision={revision} />
       {findRequest && (
         <FindBar
           editor={editor}
@@ -414,21 +477,19 @@ export function PageEditor(props: PageEditorProps) {
           {!readOnly && (
             <>
               <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
+              <SuggestionMenuController
+                triggerCharacter="@"
+                getItems={getMentions}
+                shouldOpen={mentionShouldOpen}
+              />
+              <SuggestionMenuController triggerCharacter="[[" getItems={getMentions} />
               <SideMenuController
                 sideMenu={(props) => <SideMenu {...props} dragHandleMenu={BlockMenu} />}
               />
             </>
           )}
         </BlockNoteView>
-        {words > 0 && (
-          <footer className="page-stats">
-            {format(words === 1 ? "pageWordsOne" : "pageWords", {
-              count: words.toLocaleString(locale()),
-            })}
-            {" · "}
-            {format("pageReadingTime", { minutes: String(readingMinutes(words)) })}
-          </footer>
-        )}
+        <PageFooter pageId={page.id} words={words} onOpenPage={onOpenPage} />
       </div>
     </div>
   );

@@ -1089,11 +1089,66 @@ body.is-resizing-sidebar {
   padding: 56px 0 120px;
 }
 
-/* Words and reading time, at the end of the page. */
-.page-stats {
+/* The end of a page (editor/PageFooter.tsx): backlinks, then words and
+   reading time. */
+.page-footer {
   margin: 32px 54px 0;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
+}
+
+.page-backlinks-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.page-backlinks-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.page-backlinks ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-backlink {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.page-backlink:hover {
+  background: var(--bg-hover);
+}
+
+.page-stats {
+  margin: 10px 0 0;
   font-size: 12px;
   color: var(--text-muted);
   text-align: right;
@@ -1154,6 +1209,261 @@ body.is-selecting-blocks {
 .page-link-title {
   border-bottom: 1px solid var(--border);
   font-weight: 500;
+}
+
+/* Link cards (editor/LinkCard.tsx) and the offer to make one after pasting
+   a web address (editor/LinkCardOffer.tsx). */
+.link-card {
+  display: flex;
+  width: 100%;
+  min-height: 96px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.link-card:hover {
+  border-color: color-mix(in srgb, var(--text) 25%, var(--border));
+  background: var(--bg-hover);
+}
+
+.link-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.link-card-title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-card-description {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-muted);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.link-card-site {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.link-card-site svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.link-card-image {
+  flex: none;
+  width: 32%;
+  max-width: 220px;
+  object-fit: cover;
+  border-left: 1px solid var(--border);
+}
+
+.link-card-offer {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.link-card-offer-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.link-card-offer-button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.link-card-offer-button svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+
+.link-card-offer-error {
+  padding-right: 8px;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+/* The page outline (editor/PageOutline.tsx), floating at the right like the
+   page toolbar: a line per heading that opens into their list on hover. */
+.page-outline-anchor {
+  position: sticky;
+  top: 140px;
+  z-index: 4;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  padding-right: 18px;
+}
+
+.page-outline {
+  position: relative;
+  height: max-content;
+}
+
+.page-outline-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 10px 4px;
+  transition: opacity 0.15s;
+}
+
+.page-outline-line {
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.page-outline-line[data-depth="1"] {
+  width: 11px;
+}
+
+.page-outline-line[data-depth="2"] {
+  width: 7px;
+}
+
+.page-outline-line.current {
+  background: var(--text-muted);
+}
+
+.page-outline-panel {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 248px;
+  max-height: min(60vh, 480px);
+  overflow-y: auto;
+  padding: 8px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(6px);
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.page-outline:hover .page-outline-panel,
+.page-outline:focus-within .page-outline-panel {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.page-outline:hover .page-outline-lines,
+.page-outline:focus-within .page-outline-lines {
+  opacity: 0;
+}
+
+.page-outline-title {
+  padding: 2px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.page-outline-panel ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-outline-entry {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.page-outline-entry[data-depth="1"] {
+  padding-left: 20px;
+}
+
+.page-outline-entry[data-depth="2"] {
+  padding-left: 32px;
+}
+
+.page-outline-entry:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.page-outline-entry.current {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Where the page column leaves no room beside the text. */
+@media (max-width: 960px) {
+  .page-outline-anchor {
+    display: none;
+  }
+}
+
+/* A link to a page that does not exist yet: clicking creates it. */
+.page-link.is-new {
+  color: var(--text-muted);
+}
+
+.page-link.is-new .page-link-title {
+  border-bottom-style: dashed;
 }
 
 .page-link.is-missing {
@@ -7692,7 +8002,8 @@ kbd {
   .sidebar-expand,
   .page-toolbar,
   .find-bar-anchor,
-  .page-stats,
+  .page-outline-anchor,
+  .page-footer,
   .toast-region,
   .modal-backdrop,
   .add-icon,

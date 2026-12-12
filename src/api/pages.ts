@@ -46,6 +46,18 @@ export function listPages(workspaceId: number): Promise<PageSummary[]> {
   return invoke("list_pages", { workspaceId });
 }
 
+/** Mirrors `db::links::Backlink` in Rust: a page that links to another. */
+export interface Backlink {
+  id: number;
+  title: string;
+  icon: string | null;
+}
+
+/** The pages that link to page `id`, by title, without those in the trash. */
+export function listBacklinks(id: number): Promise<Backlink[]> {
+  return invoke("list_backlinks", { id });
+}
+
 export function getPage(id: number): Promise<Page> {
   return invoke("get_page", { id });
 }
