@@ -255,9 +255,27 @@ pub fn store(
     parent_id: Option<i64>,
     pages: &[ImportedPage],
 ) -> crate::db::Result<Vec<i64>> {
+    let mut created = Vec::new();
+    let ids = store_tree(conn, workspace_id, parent_id, pages, &mut created)?;
+    // `[[Title]]` links to pages imported after the page that has them.
+    for id in created {
+        crate::db::links::resolve_page(conn, id)?;
+    }
+    Ok(ids)
+}
+
+/// Stores `pages` like `store`, adding every page created to `created`.
+fn store_tree(
+    conn: &mut Connection,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+    pages: &[ImportedPage],
+    created_ids: &mut Vec<i64>,
+) -> crate::db::Result<Vec<i64>> {
     let mut ids = Vec::with_capacity(pages.len());
     for page in pages {
         let created = pages::create_page(conn, workspace_id, parent_id, &page.title)?;
+        created_ids.push(created.id);
         // An icon the app would refuse is dropped rather than failing the import.
         if let Ok(Some(icon)) = pages::normalize_icon(page.icon.as_deref()) {
             pages::set_page_icon(conn, created.id, Some(icon))?;
@@ -284,7 +302,13 @@ pub fn store(
                 &plain_text(&blocks),
             )?;
         }
-        store(conn, workspace_id, Some(created.id), &page.children)?;
+        store_tree(
+            conn,
+            workspace_id,
+            Some(created.id),
+            &page.children,
+            created_ids,
+        )?;
         ids.push(created.id);
     }
     Ok(ids)
@@ -429,5 +453,35 @@ mod tests {
             all.iter()
                 .any(|p| p.title == "Filha" && p.parent_id == Some(ids[0]))
         );
+    }
+
+    #[test]
+    fn store_links_pages_by_title_in_either_order() {
+        let mut conn = crate::db::open_in_memory().unwrap();
+        let pages = vec![
+            ImportedPage {
+                title: "Índice".into(),
+                markdown: "Ver [[Receitas]] e [[Nada]]".into(),
+                ..Default::default()
+            },
+            ImportedPage {
+                title: "Receitas".into(),
+                markdown: "Volta ao [[índice]]".into(),
+                ..Default::default()
+            },
+        ];
+        let ids = store(&mut conn, 1, None, &pages).unwrap();
+        let first = pages::get_page(&conn, ids[0]).unwrap();
+        assert!(
+            first.content.contains(&format!(r#""pageId":{}"#, ids[1])),
+            "{}",
+            first.content
+        );
+        assert!(
+            first.content.contains(r#""pageId":0"#),
+            "unresolved [[Nada]] stays"
+        );
+        let backlinks = crate::db::links::backlinks(&conn, ids[1]).unwrap();
+        assert_eq!(backlinks[0].id, ids[0]);
     }
 }

@@ -49,6 +49,81 @@ fn as_id(value: &Value) -> Option<i64> {
         .filter(|id| *id > 0)
 }
 
+/// Gives each link known only by its title (page id 0, written as `[[Title]]`)
+/// the id of the workspace's page with that title, ignoring case, if there is
+/// one; pages in the trash do not count. Returns whether any link changed.
+pub fn resolve_titles(conn: &Connection, workspace_id: i64, content: &mut Value) -> Result<bool> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT id FROM pages
+         WHERE workspace_id = ?1 AND deleted_at IS NULL AND title = ?2 COLLATE NOCASE
+         ORDER BY id LIMIT 1",
+    )?;
+    let mut changed = false;
+    let mut error = None;
+    visit_page_links(content, &mut |props| {
+        if error.is_some() || props.get("pageId").and_then(as_id).is_some() {
+            return;
+        }
+        let Some(title) = props.get("title").and_then(Value::as_str).map(str::trim) else {
+            return;
+        };
+        if title.is_empty() {
+            return;
+        }
+        match stmt.query_row(params![workspace_id, title], |row| row.get::<_, i64>(0)) {
+            Ok(id) => {
+                props.insert("pageId".into(), Value::from(id));
+                changed = true;
+            }
+            Err(rusqlite::Error::QueryReturnedNoRows) => {}
+            Err(e) => error = Some(e),
+        }
+    });
+    match error {
+        Some(e) => Err(e.into()),
+        None => Ok(changed),
+    }
+}
+
+/// Resolves the `[[Title]]` links of a saved page, such as one imported along
+/// with the pages it links to, and stores them. The text is unchanged, so the
+/// search index stays as it is.
+pub fn resolve_page(conn: &Connection, id: i64) -> Result<()> {
+    let (workspace_id, content): (i64, String) = conn.query_row(
+        "SELECT workspace_id, content FROM pages WHERE id = ?1",
+        [id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let Ok(mut document) = serde_json::from_str::<Value>(&content) else {
+        return Ok(());
+    };
+    if resolve_titles(conn, workspace_id, &mut document)? {
+        conn.execute(
+            "UPDATE pages SET content = ?2 WHERE id = ?1",
+            params![id, document.to_string()],
+        )?;
+        replace_links(conn, id, &document)?;
+    }
+    Ok(())
+}
+
+/// Calls `f` with the props of every page link in `value`.
+fn visit_page_links(value: &mut Value, f: &mut impl FnMut(&mut serde_json::Map<String, Value>)) {
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(|item| visit_page_links(item, f)),
+        Value::Object(map) => {
+            if map.get("type").and_then(Value::as_str) == Some("pageLink")
+                && let Some(Value::Object(props)) = map.get_mut("props")
+            {
+                f(props);
+                return;
+            }
+            map.values_mut().for_each(|item| visit_page_links(item, f));
+        }
+        _ => {}
+    }
+}
+
 /// Rewrites the links of page `source_id` from its content. Links to pages
 /// that do not exist are left out.
 pub fn replace_links(conn: &Connection, source_id: i64, content: &Value) -> Result<()> {
@@ -184,5 +259,25 @@ mod tests {
             .collect::<rusqlite::Result<_>>()
             .unwrap();
         assert_eq!(rows, vec![(a.id, b.id)]);
+    }
+
+    #[test]
+    fn saving_resolves_links_known_only_by_title() {
+        let mut conn = open_in_memory().unwrap();
+        let a = create_page(&mut conn, 1, None, "A").unwrap();
+        let unresolved =
+            r#"[{"content":[{"type":"pageLink","props":{"pageId":0,"title":"duna"}}]}]"#;
+        save_page(&mut conn, a.id, "A", unresolved, "").unwrap();
+        let stored = crate::db::pages::get_page(&conn, a.id).unwrap().content;
+        assert!(stored.contains(r#""pageId":0"#));
+
+        let duna = create_page(&mut conn, 1, None, "Duna").unwrap();
+        save_page(&mut conn, a.id, "A", unresolved, "").unwrap();
+        let stored = crate::db::pages::get_page(&conn, a.id).unwrap().content;
+        assert!(
+            stored.contains(&format!(r#""pageId":{}"#, duna.id)),
+            "{stored}"
+        );
+        assert_eq!(backlinks(&conn, duna.id).unwrap()[0].id, a.id);
     }
 }
