@@ -23,6 +23,72 @@ fn page_link(id: i64, title: String) -> Value {
 
 // --- Markdown -> BlockNote ---------------------------------------------------
 
+/// The languages of BlockNote's code block, as `(id, other aliases)`: a block
+/// whose language is not one of the ids cannot be opened. Mirrors
+/// `codeBlockOptions.supportedLanguages` of `@blocknote/code-block`;
+/// `src/editor/normalizeContent.ts` fixes pages saved before this existed.
+const CODE_LANGUAGES: &[(&str, &[&str])] = &[
+    ("text", &["txt", "plain"]),
+    ("c", &[]),
+    ("cpp", &["c++"]),
+    ("css", &[]),
+    ("glsl", &[]),
+    ("graphql", &["gql"]),
+    ("haml", &[]),
+    ("html", &[]),
+    ("java", &[]),
+    ("javascript", &["js"]),
+    ("json", &[]),
+    ("jsonc", &[]),
+    ("jsonl", &[]),
+    ("jsx", &[]),
+    ("julia", &["jl"]),
+    ("less", &[]),
+    ("markdown", &["md"]),
+    ("mdx", &[]),
+    ("php", &[]),
+    ("postcss", &[]),
+    ("pug", &["jade"]),
+    ("python", &["py"]),
+    ("r", &[]),
+    ("regexp", &["regex"]),
+    ("sass", &[]),
+    ("scss", &[]),
+    ("shellscript", &["bash", "sh", "shell", "zsh"]),
+    ("sql", &[]),
+    ("svelte", &[]),
+    ("typescript", &["ts"]),
+    ("vue", &[]),
+    ("vue-html", &[]),
+    ("wasm", &[]),
+    ("wgsl", &[]),
+    ("xml", &[]),
+    ("yaml", &["yml"]),
+    ("tsx", &["typescriptreact"]),
+    ("haskell", &["hs"]),
+    ("csharp", &["c#", "cs"]),
+    ("latex", &[]),
+    ("lua", &[]),
+    ("mermaid", &["mmd"]),
+    ("ruby", &["rb"]),
+    ("rust", &["rs"]),
+    ("scala", &[]),
+    ("swift", &[]),
+    ("kotlin", &["kt", "kts"]),
+    ("objective-c", &["objc"]),
+];
+
+/// The BlockNote id for a fenced code block's language (`bash` is
+/// `shellscript`); plain text for none, or for one BlockNote does not have.
+fn code_block_language(language: &str) -> String {
+    let language = language.trim().to_lowercase();
+    CODE_LANGUAGES
+        .iter()
+        .find(|(id, aliases)| *id == language || aliases.contains(&language.as_str()))
+        .map_or("text", |(id, _)| id)
+        .to_string()
+}
+
 #[derive(Default, Clone, Copy)]
 struct Styles {
     bold: u32,
@@ -51,17 +117,20 @@ impl Inline {
             return;
         }
         let mut styles = Map::new();
-        if self.styles.bold > 0 {
-            styles.insert("bold".into(), Value::Bool(true));
-        }
-        if self.styles.italic > 0 {
-            styles.insert("italic".into(), Value::Bool(true));
-        }
-        if self.styles.strike > 0 {
-            styles.insert("strike".into(), Value::Bool(true));
-        }
+        // BlockNote's code mark excludes every other style: a page with bold or
+        // italic code cannot be opened, so code keeps only its own.
         if code {
             styles.insert("code".into(), Value::Bool(true));
+        } else {
+            if self.styles.bold > 0 {
+                styles.insert("bold".into(), Value::Bool(true));
+            }
+            if self.styles.italic > 0 {
+                styles.insert("italic".into(), Value::Bool(true));
+            }
+            if self.styles.strike > 0 {
+                styles.insert("strike".into(), Value::Bool(true));
+            }
         }
         let node = json!({ "type": "text", "text": text, "styles": styles });
         match &mut self.link {
@@ -362,11 +431,7 @@ impl Builder {
             }
             Frame::CodeBlock { language, text } => {
                 let text = text.strip_suffix('\n').unwrap_or(&text).to_string();
-                let language = if language.is_empty() {
-                    "text".to_string()
-                } else {
-                    language
-                };
+                let language = code_block_language(&language);
                 self.push_block(json!({
                     "type": "codeBlock",
                     "props": { "language": language },
@@ -852,6 +917,27 @@ mod tests {
         let blocks = markdown_to_blocks("- Primeiro\n\n- Segundo\n");
         assert_eq!(types(&blocks), vec!["bulletListItem", "bulletListItem"]);
         assert_eq!(blocks[1]["content"][0]["text"], "Segundo");
+    }
+
+    #[test]
+    fn code_blocks_get_a_language_blocknote_has() {
+        let blocks = markdown_to_blocks(
+            "```bash\nls\n```\n\n```TS\nlet a\n```\n\n```toml\na = 1\n```\n\n```\nplain\n```\n",
+        );
+        let languages: Vec<_> = blocks.iter().map(|b| &b["props"]["language"]).collect();
+        assert_eq!(languages, ["shellscript", "typescript", "text", "text"]);
+    }
+
+    #[test]
+    fn inline_code_keeps_only_the_code_style() {
+        let blocks = markdown_to_blocks("**negrito `código` e *mais***");
+        let content = blocks[0]["content"].as_array().unwrap();
+        let code = content
+            .iter()
+            .find(|item| item["text"] == "código")
+            .unwrap();
+        assert_eq!(code["styles"], json!({ "code": true }));
+        assert_eq!(content[0]["styles"]["bold"], true);
     }
 
     #[test]
