@@ -1211,6 +1211,15 @@ body.is-selecting-blocks {
   font-weight: 500;
 }
 
+/* A link to a page that does not exist yet: clicking creates it. */
+.page-link.is-new {
+  color: var(--text-muted);
+}
+
+.page-link.is-new .page-link-title {
+  border-bottom-style: dashed;
+}
+
 .page-link.is-missing {
   color: var(--text-muted);
   cursor: pointer;

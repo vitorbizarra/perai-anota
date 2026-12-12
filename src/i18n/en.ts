@@ -312,6 +312,7 @@ export const en: Record<MessageKey, string> = {
   slashPageSubtext: "Creates a subpage and links to it",
   slashPageAliases: "page,subpage,link,pagina,subpagina",
   openPage: "Open page",
+  pageLinkCreate: "No such page yet: click to create it",
   pageLinkMissing: "This page was moved or is in the trash",
   restoreFromTrash: "Restore from trash",
   removeLink: "Remove link",

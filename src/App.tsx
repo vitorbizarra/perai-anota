@@ -47,7 +47,12 @@ import { HomeScreen } from "./home/HomeScreen";
 import { CalendarView } from "./calendar/CalendarView";
 import { useEventReminders } from "./calendar/reminders";
 import { PageMenu } from "./editor/PageMenu";
-import { setLinkedPages, setOpenPageHandler, setRestorePageHandler } from "./editor/pageLinks";
+import {
+  setCreatePageHandler,
+  setLinkedPages,
+  setOpenPageHandler,
+  setRestorePageHandler,
+} from "./editor/pageLinks";
 import { pageToMarkdown } from "./export/markdown";
 import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
@@ -325,6 +330,10 @@ function App() {
       return null;
     }
   };
+
+  // A click on a `[[Title]]` link to a page that does not exist yet creates
+  // it at the top level, as other apps do.
+  useEffect(() => setCreatePageHandler((title) => addPage(null, title)));
 
   // Remember opened pages for the start screen's "Recent" section.
   useEffect(() => {

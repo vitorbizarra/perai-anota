@@ -14,6 +14,10 @@ import { ContextMenu, type ContextMenuEntry } from "../ui/ContextMenu";
  * current title; the copy keeps Markdown, search and the MCP server readable.
  * In Markdown a page link is `[title](perai-anota://page/<id>)`, which the
  * Rust side turns back into a `pageLink` (see `markdown.rs`).
+ *
+ * A link written as `[[Title]]` (from Markdown or another app) has page id 0
+ * until a page with that title exists: clicking it opens that page, or
+ * creates it.
  */
 export const PAGE_LINK_PREFIX = "perai-anota://page/";
 
@@ -30,6 +34,7 @@ let knownPages = new Map<number, LinkedPage>();
 const lastTitles = new Map<number, string>();
 let openPageHandler: (id: number) => void = () => {};
 let restorePageHandler: (id: number) => void = () => {};
+let createPageHandler: (title: string) => Promise<number | null> = async () => null;
 const listeners = new Set<() => void>();
 
 /** Tells page links the current titles and icons of the workspace's pages. */
@@ -49,6 +54,22 @@ export function setRestorePageHandler(handler: (id: number) => void): void {
   restorePageHandler = handler;
 }
 
+/** What clicking a link to a page that does not exist yet does: App creates it. */
+export function setCreatePageHandler(handler: (title: string) => Promise<number | null>): void {
+  createPageHandler = handler;
+}
+
+/** The workspace's page with this title, ignoring case, if there is one. */
+function pageTitled(title: string): LinkedPage | undefined {
+  const wanted = title.trim().toLocaleLowerCase();
+  if (!wanted) return undefined;
+  let found: LinkedPage | undefined;
+  for (const page of knownPages.values()) {
+    if (page.title.trim().toLocaleLowerCase() === wanted && (!found || page.id < found.id)) found = page;
+  }
+  return found;
+}
+
 /** The workspace's pages, for the mention menu. */
 export function linkablePages(): LinkedPage[] {
   return [...knownPages.values()];
@@ -59,8 +80,9 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-function useLinkedPage(id: number): LinkedPage | undefined {
-  return useSyncExternalStore(subscribe, () => knownPages.get(id));
+/** The linked page; a link known only by its title finds it by title. */
+function useLinkedPage(id: number, title: string): LinkedPage | undefined {
+  return useSyncExternalStore(subscribe, () => (id > 0 ? knownPages.get(id) : pageTitled(title)));
 }
 
 // --- The inline content -------------------------------------------------------
@@ -77,11 +99,39 @@ export const pageLinkSpec = createReactInlineContentSpec(
   {
     render: ({ inlineContent, editor, getPos }) => {
       const { pageId, title } = inlineContent.props;
-      const page = useLinkedPage(pageId);
+      const page = useLinkedPage(pageId, title);
+      const unresolved = pageId <= 0;
       const [menu, setMenu] = useState<{ x: number; y: number; trashed: boolean } | null>(null);
       // A page that is no longer here (trashed or moved away) keeps its old
       // title: the last one seen in this session, else the copy in the link.
       const label = (page ? page.title : (lastTitles.get(pageId) ?? title)) || t("untitledPage");
+
+      /** Points this link at page `id`, for good. */
+      const setTarget = (id: number) => {
+        editor.transact((tr) => {
+          const pos = getPos();
+          const node = typeof pos === "number" ? tr.doc.nodeAt(pos) : null;
+          if (node) tr.setNodeMarkup(pos as number, undefined, { ...node.attrs, pageId: id });
+        });
+      };
+
+      /**
+       * A link known only by its title opens the page with that title, and
+       * creates it when there is none; either way the link keeps its id.
+       */
+      const openByTitle = () => {
+        if (page) {
+          if (editor.isEditable) setTarget(page.id);
+          openPageHandler(page.id);
+          return;
+        }
+        if (!editor.isEditable) return;
+        void createPageHandler(title).then((id) => {
+          if (id === null) return;
+          setTarget(id);
+          openPageHandler(id);
+        });
+      };
 
       /** Deletes this link, with the space inserted after it. */
       const removeLink = () => {
@@ -118,13 +168,14 @@ export const pageLinkSpec = createReactInlineContentSpec(
 
       return (
         <span
-          className={page ? "page-link" : "page-link is-missing"}
+          className={page ? "page-link" : unresolved ? "page-link is-new" : "page-link is-missing"}
           role="link"
-          title={page ? t("openPage") : t("pageLinkMissing")}
+          title={page ? t("openPage") : unresolved ? t("pageLinkCreate") : t("pageLinkMissing")}
           onClick={(event) => {
             // Clicks in the menu bubble here through the React portal.
             if (!event.currentTarget.contains(event.target as Node)) return;
-            if (page) openPageHandler(pageId);
+            if (unresolved) openByTitle();
+            else if (page) openPageHandler(pageId);
             else if (editor.isEditable) openMissingMenu(event.clientX, event.clientY);
           }}
         >
@@ -143,11 +194,14 @@ export const pageLinkSpec = createReactInlineContentSpec(
         </span>
       );
     },
-    toExternalHTML: ({ inlineContent }) => (
-      <a href={`${PAGE_LINK_PREFIX}${inlineContent.props.pageId}`}>
-        {inlineContent.props.title || t("untitledPage")}
-      </a>
-    ),
+    toExternalHTML: ({ inlineContent }) =>
+      inlineContent.props.pageId > 0 ? (
+        <a href={`${PAGE_LINK_PREFIX}${inlineContent.props.pageId}`}>
+          {inlineContent.props.title || t("untitledPage")}
+        </a>
+      ) : (
+        <span>{`[[${inlineContent.props.title}]]`}</span>
+      ),
   },
 );
 
@@ -225,6 +279,8 @@ export function pageLinksToLinks<T>(blocks: readonly T[]): T[] {
     if (item.type !== "pageLink") return item;
     const id = Number(item.props?.pageId);
     const title = knownPages.get(id)?.title ?? String(item.props?.title ?? "");
+    // A link to a page that does not exist yet stays `[[Title]]`.
+    if (!(id > 0)) return { type: "text", text: `[[${title}]]`, styles: {} };
     return {
       type: "link",
       href: `${PAGE_LINK_PREFIX}${id}`,

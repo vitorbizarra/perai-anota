@@ -313,6 +313,7 @@ export const ptBR = {
   slashPageSubtext: "Cria uma subpágina e insere um link para ela",
   slashPageAliases: "pagina,subpagina,page,subpage,link",
   openPage: "Abrir página",
+  pageLinkCreate: "Página ainda não criada: clique para criar",
   pageLinkMissing: "Esta página foi movida ou está na lixeira",
   restoreFromTrash: "Restaurar da lixeira",
   removeLink: "Remover link",
