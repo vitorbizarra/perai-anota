@@ -56,6 +56,8 @@ live in a single SQLite file that you can back up or move whenever you want.
   after pasting a web address, show it as a card with the page's title, description and picture,
   fetched once and kept locally.
 - **Images, video, audio and files** stored locally, next to your notes.
+- **Tabs** per workspace, restored when the app opens, with back and forward, pinned tabs and
+  <kbd>Ctrl</kbd>+click to open a page in a new one.
 - **Templates** to start from: meeting notes, to-do list, journal, reading list, project and
   weekly plan.
 
