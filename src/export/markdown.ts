@@ -35,6 +35,79 @@ function flattenColumns(blocks: readonly PartialBlock[]): PartialBlock[] {
   });
 }
 
+/**
+ * Formulas, which the converter does not know, wait as placeholder words while
+ * it runs and become `$...$` (inline) or `$$...$$` (block) afterwards: written
+ * as text they would come out escaped or broken across lines.
+ */
+class Formulas {
+  private latex: string[] = [];
+
+  private placeholder(latex: string, block: boolean): string {
+    this.latex.push(latex.trim());
+    return `PERAIMATH${block ? "B" : "I"}${this.latex.length - 1}X`;
+  }
+
+  /** `blocks` with each formula replaced by its placeholder. */
+  hide(blocks: readonly PartialBlock[]): PartialBlock[] {
+    return blocks.map((block) => {
+      const { type, props, content, children } = block as {
+        type?: string;
+        props?: { latex?: string };
+        content?: unknown;
+        children?: PartialBlock[];
+      };
+      if (type === "math") {
+        const text = this.placeholder(props?.latex ?? "", true);
+        return { type: "paragraph", content: [{ type: "text", text, styles: {} }] } as PartialBlock;
+      }
+      const fixed = { ...block } as Record<string, unknown>;
+      if (content !== undefined) fixed.content = this.hideInline(content);
+      if (children?.length) fixed.children = this.hide(children);
+      return fixed as PartialBlock;
+    });
+  }
+
+  private hideInline(content: unknown): unknown {
+    if (Array.isArray(content)) {
+      return content.map((item: unknown) => {
+        if (typeof item !== "object" || item === null) return item;
+        const inline = item as { type?: string; props?: { latex?: string }; content?: unknown };
+        if (inline.type === "inlineMath") {
+          return { type: "text", text: this.placeholder(inline.props?.latex ?? "", false), styles: {} };
+        }
+        return inline.content === undefined ? item : { ...inline, content: this.hideInline(inline.content) };
+      });
+    }
+    // Table content: rows of cells, each a tableCell or its inline content.
+    if (typeof content === "object" && content !== null && Array.isArray((content as { rows?: unknown }).rows)) {
+      const table = content as { rows: { cells: unknown[] }[] };
+      return {
+        ...table,
+        rows: table.rows.map((row) => ({
+          ...row,
+          cells: row.cells.map((cell) =>
+            Array.isArray(cell)
+              ? this.hideInline(cell)
+              : typeof cell === "object" && cell !== null
+                ? { ...cell, content: this.hideInline((cell as { content?: unknown }).content) }
+                : cell,
+          ),
+        })),
+      };
+    }
+    return content;
+  }
+
+  /** `markdown` with the placeholders turned back into formulas. */
+  restore(markdown: string): string {
+    return markdown.replace(/PERAIMATH([BI])(\d+)X/g, (_, kind: string, index: string) => {
+      const latex = this.latex[Number(index)] ?? "";
+      return kind === "B" ? `$$\n${latex}\n$$` : `$${latex}$`;
+    });
+  }
+}
+
 /** A label name as a YAML list item: bare when plain, else a quoted string. */
 function yamlValue(name: string): string {
   const plain =
@@ -65,9 +138,10 @@ export function pageToMarkdown(
   icon: string | null = null,
   labels: readonly string[] = [],
 ): string {
-  const blocks = flattenColumns(pageLinksToLinks(parseBlocks(content)));
+  const formulas = new Formulas();
+  const blocks = formulas.hide(flattenColumns(pageLinksToLinks(parseBlocks(content))));
   converter ??= BlockNoteEditor.create();
-  const body = blocks.length > 0 ? converter.blocksToMarkdownLossy(blocks).trim() : "";
+  const body = blocks.length > 0 ? formulas.restore(converter.blocksToMarkdownLossy(blocks)).trim() : "";
   // An uploaded image icon is a file of the app, so it is left out.
   const emoji = icon && !isImageIcon(icon) ? `${icon} ` : "";
   const heading = `# ${emoji}${title || t("untitledPage")}`;

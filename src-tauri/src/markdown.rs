@@ -138,16 +138,56 @@ impl Inline {
             }
         }
         let node = json!({ "type": "text", "text": text, "styles": styles });
+        self.push_node(node);
+    }
+
+    fn push_node(&mut self, node: Value) {
         match &mut self.link {
             Some((_, content)) => content.push(node),
             None => self.items.push(node),
         }
     }
 
-    /// The collected content; images become `[alt](url)` links.
+    /// A formula: `$...$` inline, `$$...$$` display. A paragraph holding only
+    /// display formulas becomes formula blocks (see `display_formulas`);
+    /// anywhere else a formula stays in the text.
+    fn push_math(&mut self, latex: &str, display: bool) {
+        if let Some((_, alt)) = &mut self.image {
+            alt.push_str(latex);
+            return;
+        }
+        let latex = latex.trim().to_string();
+        let node = if display {
+            json!({ "__display_math": latex })
+        } else {
+            math_inline(latex)
+        };
+        self.push_node(node);
+    }
+
+    /// When the content is only display formulas (and spaces between them),
+    /// their LaTeX.
+    fn display_formulas(&self) -> Option<Vec<String>> {
+        let mut formulas = Vec::new();
+        for item in &self.items {
+            if let Some(latex) = item.get("__display_math").and_then(Value::as_str) {
+                formulas.push(latex.to_string());
+            } else if !item["text"]
+                .as_str()
+                .is_some_and(|text| text.trim().is_empty())
+            {
+                return None;
+            }
+        }
+        (!formulas.is_empty()).then_some(formulas)
+    }
+
+    /// The collected content; images become `[alt](url)` links, and display
+    /// formulas inline ones.
     fn into_content(self) -> Vec<Value> {
         self.items
             .into_iter()
+            .map(unmark_display_math)
             .map(|item| match image_marker(&item) {
                 Some((url, alt)) => json!({
                     "type": "link",
@@ -184,6 +224,18 @@ impl Inline {
             "type": kind.block_type(),
             "props": { "url": url, "name": name },
         }))
+    }
+}
+
+fn math_inline(latex: String) -> Value {
+    json!({ "type": "inlineMath", "props": { "latex": latex } })
+}
+
+/// A display formula left inside text, as an inline formula.
+fn unmark_display_math(item: Value) -> Value {
+    match item.get("__display_math").and_then(Value::as_str) {
+        Some(latex) => math_inline(latex.to_string()),
+        None => item,
     }
 }
 
@@ -260,6 +312,14 @@ impl Builder {
                     self.push_block(paragraph(inline.into_content()));
                 }
             }
+        }
+    }
+
+    fn math(&mut self, latex: &str, display: bool) {
+        match self.inline() {
+            Some(inline) => inline.push_math(latex, display),
+            // Outside any paragraph (cannot happen with pulldown-cmark): a block.
+            None => self.push_block(json!({ "type": "math", "props": { "latex": latex.trim() } })),
         }
     }
 
@@ -363,6 +423,8 @@ impl Builder {
                         }
                         TagEnd::Link => {
                             if let Some((href, content)) = inline.link.take() {
+                                let content: Vec<Value> =
+                                    content.into_iter().map(unmark_display_math).collect();
                                 inline.items.push(match page_link_id(&href) {
                                     _ if href.starts_with(WIKI_LINK_MARK) => page_link(
                                         0,
@@ -423,6 +485,11 @@ impl Builder {
         };
         match frame {
             Frame::Paragraph(inline) => match (inline.single_image(), inline.single_media_link()) {
+                _ if inline.display_formulas().is_some() => {
+                    for latex in inline.display_formulas().unwrap_or_default() {
+                        self.push_block(json!({ "type": "math", "props": { "latex": latex } }));
+                    }
+                }
                 (Some((url, alt)), _) => self.push_block(json!({
                     "type": "image",
                     "props": { "url": url, "caption": alt },
@@ -531,7 +598,8 @@ pub fn markdown_to_blocks(markdown: &str) -> Vec<Value> {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
-        | Options::ENABLE_WIKILINKS;
+        | Options::ENABLE_WIKILINKS
+        | Options::ENABLE_MATH;
     let mut builder = Builder {
         stack: vec![Frame::Root(Vec::new())],
     };
@@ -543,6 +611,8 @@ pub fn markdown_to_blocks(markdown: &str) -> Vec<Value> {
                 builder.text(&text, false)
             }
             Event::Code(code) => builder.text(&code, true),
+            Event::InlineMath(latex) => builder.math(&latex, false),
+            Event::DisplayMath(latex) => builder.math(&latex, true),
             Event::SoftBreak => builder.text(" ", false),
             Event::HardBreak => builder.text("\n", false),
             Event::Rule => builder.push_block(json!({ "type": "divider" })),
@@ -582,6 +652,10 @@ fn inline_item_to_markdown(item: &Value) -> String {
     if item["type"] == "link" {
         let href = item["href"].as_str().unwrap_or("");
         return format!("[{}]({href})", inline_to_markdown(&item["content"]));
+    }
+    if item["type"] == "inlineMath" {
+        let latex = item["props"]["latex"].as_str().unwrap_or("").trim();
+        return format!("${latex}$");
     }
     if item["type"] == "pageLink" {
         let title = item["props"]["title"].as_str().unwrap_or("");
@@ -721,6 +795,10 @@ fn block_to_markdown(block: &Value, indent: &str, number: usize) -> String {
             (format!("```{language}\n{text}\n```"), false)
         }
         "divider" => ("---".to_string(), false),
+        "math" => {
+            let latex = props["latex"].as_str().unwrap_or("").trim();
+            (format!("$$\n{latex}\n$$"), false)
+        }
         // Markdown has no cards: a link card is a plain link.
         "linkCard" => {
             let url = block["props"]["href"].as_str().unwrap_or("");
@@ -855,6 +933,10 @@ pub(crate) fn inline_plain_text(content: &Value) -> String {
                 None if item["type"] == "pageLink" => {
                     item["props"]["title"].as_str().unwrap_or("").to_string()
                 }
+                // A formula is found by its LaTeX.
+                None if item["type"] == "inlineMath" => {
+                    item["props"]["latex"].as_str().unwrap_or("").to_string()
+                }
                 None => inline_plain_text(&item["content"]),
             })
             .collect(),
@@ -865,7 +947,12 @@ pub(crate) fn inline_plain_text(content: &Value) -> String {
 fn collect_plain_text(blocks: &[Value], lines: &mut Vec<String>) {
     for block in blocks {
         let content = &block["content"];
-        if block["type"] == "linkCard" {
+        if block["type"] == "math" {
+            let latex = block["props"]["latex"].as_str().unwrap_or("").trim();
+            if !latex.is_empty() {
+                lines.push(latex.to_string());
+            }
+        } else if block["type"] == "linkCard" {
             // A link card is found by what it shows.
             let props = &block["props"];
             let text: Vec<&str> = ["title", "description", "siteName"]
@@ -977,6 +1064,35 @@ mod tests {
         );
         let languages: Vec<_> = blocks.iter().map(|b| &b["props"]["language"]).collect();
         assert_eq!(languages, ["shellscript", "typescript", "text", "text"]);
+    }
+
+    #[test]
+    fn parses_inline_and_block_formulas() {
+        let blocks = markdown_to_blocks(
+            "Euler: $e^{i\\pi} + 1 = 0$ e mais.\n\n$$\n\\int_0^1 x^2\\,dx\n$$\n\nNo meio $$a+b$$ do texto.",
+        );
+        assert_eq!(types(&blocks), vec!["paragraph", "math", "paragraph"]);
+        let content = blocks[0]["content"].as_array().unwrap();
+        assert_eq!(
+            content[1],
+            json!({ "type": "inlineMath", "props": { "latex": "e^{i\\pi} + 1 = 0" } })
+        );
+        assert_eq!(blocks[1]["props"]["latex"], "\\int_0^1 x^2\\,dx");
+        // A display formula inside a sentence stays in the text.
+        assert_eq!(blocks[2]["content"][1]["type"], "inlineMath");
+        assert_eq!(blocks[2]["content"][1]["props"]["latex"], "a+b");
+    }
+
+    #[test]
+    fn writes_formulas_back_as_dollars() {
+        let markdown = "Euler: $e^{i\\pi} + 1 = 0$ e mais.\n\n$$\n\\int_0^1 x^2\\,dx\n$$";
+        assert_eq!(blocks_to_markdown(&markdown_to_blocks(markdown)), markdown);
+    }
+
+    #[test]
+    fn formulas_are_searchable_by_their_latex() {
+        let blocks = markdown_to_blocks("Área $\\pi r^2$\n\n$$\nE = mc^2\n$$");
+        assert_eq!(plain_text(&blocks), "Área \\pi r^2\nE = mc^2");
     }
 
     #[test]

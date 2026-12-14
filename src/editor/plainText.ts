@@ -5,7 +5,7 @@ interface InlineLike {
   type: string;
   text?: string;
   content?: unknown;
-  props?: { title?: unknown };
+  props?: { title?: unknown; latex?: unknown };
 }
 
 interface TableContentLike {
@@ -37,6 +37,8 @@ export function inlineToText(content: unknown): string {
       if (typeof item.text === "string") return item.text;
       // Links to other pages are searchable by the title they show.
       if (item.type === "pageLink") return String(item.props?.title ?? "");
+      // A formula is found by its LaTeX.
+      if (item.type === "inlineMath") return String(item.props?.latex ?? "");
       return inlineToText(item.content);
     })
     .join("");
@@ -52,7 +54,10 @@ function cellToText(cell: unknown): string {
 }
 
 function blockToLines(block: BlockLike, lines: string[]): void {
-  if (block.type === "linkCard") {
+  if (block.type === "math") {
+    const latex = block.props?.latex;
+    if (typeof latex === "string" && latex.trim()) lines.push(latex.trim());
+  } else if (block.type === "linkCard") {
     // A link card is found by what it shows.
     const { title, description, siteName } = block.props ?? {};
     const text = [title, description, siteName].filter((part) => typeof part === "string" && part).join(" ");
