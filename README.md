@@ -193,6 +193,10 @@ live in a single SQLite file that you can back up or move whenever you want.
 - **Export** a page or a whole workspace as Markdown, a page as PDF, or copy a page as Markdown;
   **import** Markdown files or exported folders back as pages. Labels travel as front matter
   (`labels:`, and `tags:` from other apps on import).
+- **Bring your notes from Notion or Obsidian**: import the zip of a Notion export (Markdown & CSV)
+  or an Obsidian vault folder. Subpages, images and attachments come along, links between pages
+  keep working, Notion databases become tables and Obsidian `#tags` become labels. A summary at
+  the end lists anything that could not be found.
 - **Back up** the whole database, with its files, in one click, or **automatically** every hour,
   day or week to a folder you choose (one synced by OneDrive or Google Drive puts the copy in the
   cloud), keeping only the newest copies.
@@ -524,6 +528,10 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Exporte** uma página ou um workspace inteiro em Markdown, uma página em PDF, ou copie uma
   página como Markdown; **importe** arquivos Markdown ou pastas exportadas de volta como páginas.
   As etiquetas vão no front matter (`labels:`, e na importação também `tags:` de outros apps).
+- **Traga suas notas do Notion ou do Obsidian**: importe o zip de uma exportação do Notion
+  (Markdown & CSV) ou a pasta de um cofre do Obsidian. Subpáginas, imagens e anexos vêm junto, os
+  links entre as páginas continuam funcionando, as bases de dados do Notion viram tabelas e as
+  `#tags` do Obsidian viram etiquetas. Um resumo no fim mostra o que não foi encontrado.
 - **Backup** do banco inteiro, com os arquivos, em um clique, ou **automático** a cada hora, dia
   ou semana numa pasta que você escolher (uma pasta do OneDrive ou do Google Drive leva a cópia
   para a nuvem), guardando só as cópias mais recentes.
