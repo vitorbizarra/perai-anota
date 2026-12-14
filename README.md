@@ -88,6 +88,12 @@ live in a single SQLite file that you can back up or move whenever you want.
 - **Search** every page with <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).
 - **Start screen** with your recent pages and the templates.
 - **Trash**: open a deleted page to read it, then restore it or delete it for good.
+- **Quick notes from anywhere**: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> (configurable) opens a
+  small window whose note, in Markdown, goes to the end of your inbox page.
+- **Runs in the background**: closing the window leaves the app in the system tray, so reminders
+  and quick notes keep working, and it can start with the system.
+- **Drop files on the sidebar** to make pages from them: Markdown files become pages, any other file
+  a page that holds it.
 
 <table>
   <tr>
@@ -407,6 +413,12 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Busca** em todas as páginas com <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> no macOS).
 - **Tela inicial** com as páginas recentes e os modelos.
 - **Lixeira**: abra uma página excluída para lê-la e decida se quer restaurá-la ou excluí-la de vez.
+- **Anotação rápida de qualquer lugar**: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> (configurável)
+  abre uma janelinha cuja nota, em Markdown, vai para o fim da sua página de entrada.
+- **Roda em segundo plano**: fechar a janela deixa o app na bandeja do sistema, para os lembretes e
+  a anotação rápida continuarem funcionando, e ele pode iniciar com o sistema.
+- **Arraste arquivos para a barra lateral** para criar páginas com eles: arquivos Markdown viram
+  páginas, qualquer outro arquivo uma página que o contém.
 
 <table>
   <tr>
