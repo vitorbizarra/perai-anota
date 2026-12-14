@@ -826,3 +826,13 @@ export function InboxIcon() {
     </svg>
   );
 }
+
+/** A window with a tab: open in a new tab. */
+export function TabIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2" y="3" width="12" height="10" rx="1.5" />
+      <path d="M2 6.5h6.5V3" />
+    </svg>
+  );
+}

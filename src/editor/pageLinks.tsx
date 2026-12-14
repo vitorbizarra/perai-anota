@@ -5,7 +5,7 @@ import { createReactInlineContentSpec } from "@blocknote/react";
 import { getPage } from "../api/pages";
 import { t } from "../i18n";
 import { PageGlyph } from "../sidebar/PageGlyph";
-import { RestoreIcon, TrashIcon } from "../sidebar/icons";
+import { RestoreIcon, TabIcon, TrashIcon } from "../sidebar/icons";
 import { ContextMenu, type ContextMenuEntry } from "../ui/ContextMenu";
 
 /**
@@ -32,7 +32,7 @@ export interface LinkedPage {
 let knownPages = new Map<number, LinkedPage>();
 /** Last title seen for each page, kept after it leaves, for links to it. */
 const lastTitles = new Map<number, string>();
-let openPageHandler: (id: number) => void = () => {};
+let openPageHandler: (id: number, newTab?: boolean) => void = () => {};
 let restorePageHandler: (id: number) => void = () => {};
 let createPageHandler: (title: string) => Promise<number | null> = async () => null;
 const listeners = new Set<() => void>();
@@ -44,8 +44,8 @@ export function setLinkedPages(pages: readonly LinkedPage[]): void {
   for (const listener of listeners) listener();
 }
 
-/** What clicking a page link does: App opens the page. */
-export function setOpenPageHandler(handler: (id: number) => void): void {
+/** What clicking a page link does: App opens the page, in a new tab with Ctrl+click or the middle button. */
+export function setOpenPageHandler(handler: (id: number, newTab?: boolean) => void): void {
   openPageHandler = handler;
 }
 
@@ -101,7 +101,11 @@ export const pageLinkSpec = createReactInlineContentSpec(
       const { pageId, title } = inlineContent.props;
       const page = useLinkedPage(pageId, title);
       const unresolved = pageId <= 0;
-      const [menu, setMenu] = useState<{ x: number; y: number; trashed: boolean } | null>(null);
+      // The menu of a link to a page here (open in a new tab), or of one to a
+      // missing page (restore it, or remove the link).
+      const [menu, setMenu] = useState<{ x: number; y: number; missing: boolean; trashed: boolean } | null>(
+        null,
+      );
       // A page that is no longer here (trashed or moved away) keeps its old
       // title: the last one seen in this session, else the copy in the link.
       const label = (page ? page.title : (lastTitles.get(pageId) ?? title)) || t("untitledPage");
@@ -119,18 +123,25 @@ export const pageLinkSpec = createReactInlineContentSpec(
        * A link known only by its title opens the page with that title, and
        * creates it when there is none; either way the link keeps its id.
        */
-      const openByTitle = () => {
+      const openByTitle = (newTab: boolean) => {
         if (page) {
           if (editor.isEditable) setTarget(page.id);
-          openPageHandler(page.id);
+          openPageHandler(page.id, newTab);
           return;
         }
         if (!editor.isEditable) return;
         void createPageHandler(title).then((id) => {
           if (id === null) return;
           setTarget(id);
-          openPageHandler(id);
+          openPageHandler(id, newTab);
         });
+      };
+
+      /** Follows the link: opens its page (in a new tab when asked) or offers a way out. */
+      const follow = (newTab: boolean, x: number, y: number) => {
+        if (unresolved) openByTitle(newTab);
+        else if (page) openPageHandler(pageId, newTab);
+        else if (editor.isEditable) openMissingMenu(x, y);
       };
 
       /** Deletes this link, with the space inserted after it. */
@@ -149,22 +160,30 @@ export const pageLinkSpec = createReactInlineContentSpec(
       // to another workspace or deleted for good.
       const openMissingMenu = (x: number, y: number) => {
         getPage(pageId)
-          .then((found) => setMenu({ x, y, trashed: found.deletedAt !== null }))
-          .catch(() => setMenu({ x, y, trashed: false }));
+          .then((found) => setMenu({ x, y, missing: true, trashed: found.deletedAt !== null }))
+          .catch(() => setMenu({ x, y, missing: true, trashed: false }));
       };
 
-      const menuEntries: ContextMenuEntry[] = [
-        ...(menu?.trashed
-          ? [
-              {
-                label: t("restoreFromTrash"),
-                icon: <RestoreIcon />,
-                onSelect: () => restorePageHandler(pageId),
-              },
-            ]
-          : []),
-        { label: t("removeLink"), icon: <TrashIcon />, danger: true, onSelect: removeLink },
-      ];
+      const menuEntries: ContextMenuEntry[] = !menu?.missing
+        ? [
+            {
+              label: t("openInNewTab"),
+              icon: <TabIcon />,
+              onSelect: () => (unresolved ? openByTitle(true) : openPageHandler(pageId, true)),
+            },
+          ]
+        : [
+            ...(menu.trashed
+              ? [
+                  {
+                    label: t("restoreFromTrash"),
+                    icon: <RestoreIcon />,
+                    onSelect: () => restorePageHandler(pageId),
+                  },
+                ]
+              : []),
+            { label: t("removeLink"), icon: <TrashIcon />, danger: true, onSelect: removeLink },
+          ];
 
       return (
         <span
@@ -174,9 +193,23 @@ export const pageLinkSpec = createReactInlineContentSpec(
           onClick={(event) => {
             // Clicks in the menu bubble here through the React portal.
             if (!event.currentTarget.contains(event.target as Node)) return;
-            if (unresolved) openByTitle();
-            else if (page) openPageHandler(pageId);
-            else if (editor.isEditable) openMissingMenu(event.clientX, event.clientY);
+            follow(event.ctrlKey || event.metaKey, event.clientX, event.clientY);
+          }}
+          onMouseDown={(event) => {
+            // The middle button would start the webview's autoscroll.
+            if (event.button === 1) event.preventDefault();
+          }}
+          onAuxClick={(event) => {
+            if (event.button !== 1 || !event.currentTarget.contains(event.target as Node)) return;
+            follow(true, event.clientX, event.clientY);
+          }}
+          onContextMenu={(event) => {
+            if (!event.currentTarget.contains(event.target as Node)) return;
+            // A link to a missing page has its own menu, on click.
+            if (!page && !unresolved) return;
+            if (unresolved && !editor.isEditable) return;
+            event.preventDefault();
+            setMenu({ x: event.clientX, y: event.clientY, missing: false, trashed: false });
           }}
         >
           <PageGlyph icon={page?.icon ?? null} />

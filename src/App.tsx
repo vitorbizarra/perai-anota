@@ -94,6 +94,34 @@ import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tr
 import { acknowledgeClose, dataVersion } from "./api/app";
 import { cleanUpUnusedMedia, saveMedia } from "./api/media";
 import { printWithTitle } from "./print";
+import { NavBar } from "./tabs/NavBar";
+import { TabBar, type TabLabel } from "./tabs/TabBar";
+import {
+  activate,
+  activateNumber,
+  activeTab,
+  canGoBack,
+  canGoForward,
+  closeOtherTabs,
+  closeTab,
+  closeTabsToRight,
+  cycle,
+  forgetTabs,
+  goBack,
+  goForward,
+  HOME,
+  loadTabs,
+  moveTab,
+  navigate,
+  openCalendar,
+  openTab,
+  prune,
+  reopenClosedTab,
+  saveTabs,
+  togglePin,
+  type TabLocation,
+  type TabsState,
+} from "./tabs/tabs";
 import { useTheme } from "./theme";
 import { useConfirm } from "./ui/confirm";
 import { isImageIcon } from "./ui/IconContent";
@@ -119,13 +147,62 @@ function fileBlockType(file: File): "image" | "video" | "audio" | "file" {
   return "file";
 }
 
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+type TabsChange = (state: TabsState) => TabsState;
+
+/**
+ * The tab shortcuts: Ctrl+T new tab, Ctrl+W close it, Ctrl+Shift+T reopen
+ * the last closed, Ctrl+Tab / Ctrl+PageDown and back to switch, Ctrl+1…9 go
+ * to a tab, Alt+← / Alt+→ (⌘[ / ⌘] on a Mac) back and forward.
+ */
+function tabShortcut(event: KeyboardEvent): TabsChange | null {
+  const mod = event.ctrlKey || event.metaKey;
+  if (event.altKey) {
+    if (mod || event.shiftKey) return null;
+    if (event.key === "ArrowLeft") return goBack;
+    if (event.key === "ArrowRight") return goForward;
+    return null;
+  }
+  if (!mod) return null;
+  if (IS_MAC && event.metaKey && !event.shiftKey) {
+    if (event.key === "[") return goBack;
+    if (event.key === "]") return goForward;
+  }
+  const key = event.key.toLowerCase();
+  if (key === "t") return event.shiftKey ? reopenClosedTab : (state) => openTab(state, HOME);
+  if (key === "w" && !event.shiftKey) {
+    return (state) => {
+      const tab = activeTab(state);
+      return tab.pinned ? state : closeTab(state, tab.id);
+    };
+  }
+  if (event.key === "Tab") return (state) => cycle(state, event.shiftKey ? -1 : 1);
+  if (event.key === "PageDown" && !event.shiftKey) return (state) => cycle(state, 1);
+  if (event.key === "PageUp" && !event.shiftKey) return (state) => cycle(state, -1);
+  if (!event.shiftKey && /^[1-9]$/.test(event.key)) {
+    const n = Number(event.key);
+    return (state) => activateNumber(state, n);
+  }
+  return null;
+}
+
 function App() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState<number | null>(null);
   const [pages, setPages] = useState<PageSummary[]>([]);
+  /** The workspace `pages` were loaded for; null while they load. */
+  const [pagesFor, setPagesFor] = useState<number | null>(null);
   /** The current workspace's labels. */
   const [labels, setLabels] = useState<Label[]>([]);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  /** The current workspace's tabs; the active one says what the editor area shows. */
+  const [tabsState, setTabsState] = useState<TabsState | null>(null);
+  const tabsReady = tabsState !== null && tabsState.workspaceId === workspaceId;
+  const location: TabLocation = tabsReady ? activeTab(tabsState).location : HOME;
+  const selectedId = location.kind === "page" ? location.pageId : null;
+  /** The calendar shows in its tab, on this day (today when null). */
+  const calendarOpen = location.kind === "calendar";
+  const calendarDay = location.kind === "calendar" ? location.day : null;
   const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
   const [openPage, setOpenPage] = useState<Page | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -139,10 +216,6 @@ function App() {
   const [historyPageId, setHistoryPageId] = useState<number | null>(null);
   /** The page quick notes go to, for the page menu's switch. */
   const [inboxPageId, setInboxPageId] = useState<number | null>(null);
-  /** The calendar shows in the editor area while no page is open. */
-  const [calendarOpen, setCalendarOpen] = useState(false);
-  /** The day the calendar opens on, when it was opened on one (e.g. from the start screen). */
-  const [calendarDay, setCalendarDay] = useState<string | null>(null);
   // The tour opens by itself on the first launch; Settings › About starts it again.
   const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const closeTour = useCallback(() => {
@@ -201,7 +274,10 @@ function App() {
       .then((found) => {
         setWorkspaces(found);
         const stored = Number(localStorage.getItem(WORKSPACE_KEY));
-        setWorkspaceId(found.some((w) => w.id === stored) ? stored : (found[0]?.id ?? null));
+        const id = found.some((w) => w.id === stored) ? stored : (found[0]?.id ?? null);
+        // With its tabs, so the start screen does not flash before the page they restore.
+        if (id !== null) setTabsState(loadTabs(id));
+        setWorkspaceId(id);
       })
       .catch(showError)
       // The loading screen stays until there is a workspace to show, or an error to read.
@@ -214,8 +290,47 @@ function App() {
 
   const reloadPages = useCallback(() => {
     if (workspaceId === null) return;
-    listPages(workspaceId).then(setPages).catch(showError);
+    listPages(workspaceId)
+      .then((found) => {
+        setPages(found);
+        setPagesFor(workspaceId);
+      })
+      .catch(showError);
   }, [workspaceId, showError]);
+
+  // Each workspace has its own tabs, kept on this computer.
+  useEffect(() => {
+    if (workspaceId === null) return;
+    setTabsState((current) => (current?.workspaceId === workspaceId ? current : loadTabs(workspaceId)));
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (tabsState) saveTabs(tabsState);
+  }, [tabsState]);
+
+  // Tabs of pages that left the workspace (to the trash, another workspace or
+  // for good) close by themselves. Only once the pages are loaded: before
+  // that, every page would look gone.
+  useEffect(() => {
+    if (pagesFor === null) return;
+    const ids = new Set(pages.map((page) => page.id));
+    setTabsState((current) => (current?.workspaceId === pagesFor ? prune(current, ids) : current));
+  }, [pages, pagesFor]);
+
+  /** Changes the tabs; any change of tab or place also leaves a page shown from the trash. */
+  const changeTabs = useCallback((change: (state: TabsState) => TabsState) => {
+    setTrashedPage(null);
+    setTabsState((current) => (current ? change(current) : current));
+  }, []);
+
+  /** Shows a page (the start screen for null) in the active tab, or in a new one. */
+  const selectPage = useCallback(
+    (id: number | null, newTab = false) => {
+      const target: TabLocation = id === null ? HOME : { kind: "page", pageId: id };
+      changeTabs((state) => (newTab ? openTab(state, target) : navigate(state, target)));
+    },
+    [changeTabs],
+  );
 
   useEffect(reloadPages, [reloadPages]);
 
@@ -228,7 +343,7 @@ function App() {
 
   // Links to other pages show their current title and open them when clicked.
   useEffect(() => setLinkedPages(pages), [pages]);
-  useEffect(() => setOpenPageHandler(setSelectedId), []);
+  useEffect(() => setOpenPageHandler(selectPage), [selectPage]);
 
   // Follow edits made by another process, such as an AI assistant through the
   // MCP server: refresh the tree, and the open page unless it has unsaved edits.
@@ -253,10 +368,8 @@ function App() {
       const current = openPageRef.current;
       if (!current || autosaver.hasPending(current.id)) return;
       const fresh = await getPage(current.id);
-      if (fresh.deletedAt !== null) {
-        setSelectedId(null);
-        return;
-      }
+      // A page trashed meanwhile: its tab closes once the pages reload.
+      if (fresh.deletedAt !== null) return;
       // Our own saves also change the page; only remount the editor when the
       // stored content differs from what this app last wrote or loaded.
       const known = autosaver.lastWrittenContent(current.id) ?? current.content;
@@ -343,11 +456,30 @@ function App() {
         event.preventDefault();
         event.stopPropagation();
         setFocusMode((on) => !on);
+      } else {
+        const change = tabShortcut(event);
+        if (!change) return;
+        event.preventDefault();
+        event.stopPropagation();
+        changeTabs(change);
       }
     };
+    // The mouse's side buttons go back and forward, as in a browser. The
+    // webview would act on them by itself, so they are stopped on press too.
+    const handleMouse = (event: MouseEvent) => {
+      if (event.button !== 3 && event.button !== 4) return;
+      event.preventDefault();
+      if (event.type === "mouseup") changeTabs(event.button === 3 ? goBack : goForward);
+    };
     window.addEventListener("keydown", handleKeyDown, true);
-    return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, []);
+    window.addEventListener("mousedown", handleMouse, true);
+    window.addEventListener("mouseup", handleMouse, true);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("mousedown", handleMouse, true);
+      window.removeEventListener("mouseup", handleMouse, true);
+    };
+  }, [changeTabs]);
 
   // Focus mode belongs to pages: going home or to the calendar ends it.
   useEffect(() => {
@@ -418,8 +550,6 @@ function App() {
   useEffect(() => {
     setOpenPage(null);
     if (selectedId === null) return;
-    setTrashedPage(null);
-    setCalendarOpen(false);
     let cancelled = false;
     (async () => {
       await autosaver.flush(selectedId);
@@ -457,7 +587,7 @@ function App() {
 
   const handleCreatePage = async (parentId: ParentId) => {
     const id = await addPage(parentId);
-    if (id !== null) setSelectedId(id);
+    if (id !== null) selectPage(id);
   };
 
   /** Creates a page at the root from a template and opens it. */
@@ -472,7 +602,7 @@ function App() {
         ...current,
         { id: page.id, parentId: null, title, icon: template.icon, position: page.position, favorite: false, labels: [] },
       ]);
-      setSelectedId(page.id);
+      selectPage(page.id);
     } catch (err) {
       showError(err);
       reloadPages();
@@ -520,8 +650,6 @@ function App() {
     async (id: number) => {
       try {
         const page = await getPage(id);
-        setSelectedId(null);
-        setCalendarOpen(false);
         setTrashedPage(page);
         setTrashOpen(false);
       } catch (err) {
@@ -536,8 +664,7 @@ function App() {
     try {
       await restorePage(id);
       reloadPages();
-      setTrashedPage(null);
-      setSelectedId(id);
+      selectPage(id);
       setNotice({ kind: "info", text: t("pageRestored") });
     } catch (err) {
       showError(err);
@@ -588,7 +715,6 @@ function App() {
     if (!confirmed) return;
     // Trashed pages keep their content, so write pending edits before trashing.
     await Promise.all([...removed].map((removedId) => autosaver.flush(removedId)));
-    if (selectedId !== null && removed.has(selectedId)) setSelectedId(null);
     try {
       await trashPage(id);
       setPages((current) => current.filter((p) => !removed.has(p.id)));
@@ -621,8 +747,7 @@ function App() {
         setNotice({ kind: "info", text: format("pageMoved", { title }) });
         return;
       }
-      // The page left this workspace: drop it from the tree and offer to follow it.
-      if (selectedId !== null && moved.has(selectedId)) setSelectedId(null);
+      // The page left this workspace: drop it from the tree (its tabs close) and offer to follow it.
       setPages((current) => current.filter((p) => !moved.has(p.id)));
       // Labels a move brought here go away once their last page leaves.
       reloadLabels();
@@ -634,7 +759,7 @@ function App() {
           label: t("goToPage"),
           icon: <ArrowRightIcon />,
           onAction: () => {
-            void switchWorkspace(targetWorkspaceId).then(() => setSelectedId(id));
+            void switchWorkspace(targetWorkspaceId).then(() => selectPage(id));
           },
         },
       });
@@ -644,13 +769,14 @@ function App() {
     }
   };
 
-  /** Saves pending edits, closes the open page and shows another workspace. */
+  /** Saves pending edits and shows another workspace, with its own tabs. */
   const switchWorkspace = async (id: number) => {
     if (id === workspaceId) return;
     await autosaver.flushAll();
-    setSelectedId(null);
+    setTabsState(loadTabs(id));
     setTrashedPage(null);
     setPages([]);
+    setPagesFor(null);
     setWorkspaceId(id);
   };
 
@@ -682,7 +808,7 @@ function App() {
       }
     }
     reloadPages();
-    if (lastId !== null) setSelectedId(lastId);
+    if (lastId !== null) selectPage(lastId);
     if (made > 1) setNotice({ kind: "info", text: format("filesDropped", { count: String(made) }) });
   };
 
@@ -691,8 +817,14 @@ function App() {
     try {
       const page = await getPage(id);
       if (page.deletedAt !== null) return;
-      if (page.workspaceId !== workspaceId) await switchWorkspace(page.workspaceId);
-      setSelectedId(id);
+      if (page.workspaceId !== workspaceId) {
+        await switchWorkspace(page.workspaceId);
+      } else if (!pagesRef.current.some((p) => p.id === id)) {
+        // Made elsewhere (e.g. a quick note): know it before its tab opens,
+        // or the tab would look like one of a page gone.
+        setPages(await listPages(page.workspaceId));
+      }
+      selectPage(id);
     } catch (err) {
       showError(err);
     }
@@ -750,12 +882,15 @@ function App() {
     if (id === workspaceId) {
       // Drop pending edits of pages that are about to disappear.
       for (const page of pages) autosaver.discard(page.id);
-      setSelectedId(null);
+      setTabsState(loadTabs(remaining[0].id));
+      setTrashedPage(null);
       setPages([]);
+      setPagesFor(null);
       setWorkspaceId(remaining[0].id);
     }
     try {
       await deleteWorkspace(id);
+      forgetTabs(id);
       setWorkspaces(remaining);
     } catch (err) {
       showError(err);
@@ -1015,7 +1150,7 @@ function App() {
         return;
       }
       reloadPages();
-      if (result.firstId !== null) setSelectedId(result.firstId);
+      if (result.firstId !== null) selectPage(result.firstId);
       setSettingsOpen(false);
       if (source === "files") {
         setNotice({
@@ -1064,10 +1199,20 @@ function App() {
   const movingPage = pages.find((p) => p.id === moveTargetId);
   const openPageFavorite = pages.some((p) => p.id === openPage?.id && p.favorite);
 
-  const goHome = () => {
-    setSelectedId(null);
-    setTrashedPage(null);
-    setCalendarOpen(false);
+  const goHome = () => selectPage(null);
+
+  const pagesById = useMemo(() => new Map(pages.map((page) => [page.id, page])), [pages]);
+
+  /** The title and icon a tab shows for where it is. */
+  const describeLocation = (target: TabLocation): TabLabel => {
+    if (target.kind === "home") return { title: t("home"), icon: null };
+    if (target.kind === "calendar") return { title: t("calendar"), icon: null };
+    const page = pagesById.get(target.pageId);
+    const loaded = openPage?.id === target.pageId ? openPage : null;
+    return {
+      title: (page?.title ?? loaded?.title) || t("untitledPage"),
+      icon: page?.icon ?? loaded?.icon ?? null,
+    };
   };
 
   /** The pages opened last that are still in this workspace. */
@@ -1093,7 +1238,7 @@ function App() {
           labels={labels}
           labelEditing={labelEditing}
           selectedId={selectedId}
-          onSelect={setSelectedId}
+          onSelect={selectPage}
           onCreate={handleCreatePage}
           onRename={handleRenamePage}
           onDelete={handleTrashPage}
@@ -1104,12 +1249,7 @@ function App() {
           onSearch={() => setSearchOpen(true)}
           onHome={goHome}
           calendarOpen={calendarOpen}
-          onCalendar={() => {
-            setSelectedId(null);
-            setTrashedPage(null);
-            setCalendarDay(null);
-            setCalendarOpen(true);
-          }}
+          onCalendar={() => changeTabs((state) => openCalendar(state, null))}
           onCollapse={() => setSidebarCollapsed(true)}
           header={
             <WorkspaceSwitcher
@@ -1140,7 +1280,7 @@ function App() {
         />
       )}
 
-      <main className="content">
+      <main className="main">
         {focused && (
           <button
             type="button"
@@ -1152,93 +1292,124 @@ function App() {
             {t("exitFocusMode")}
           </button>
         )}
-        {sidebarCollapsed && !focused && (
-          <button
-            type="button"
-            className="icon-button sidebar-expand"
-            onClick={() => setSidebarCollapsed(false)}
-            aria-label={t("expandSidebar")}
-            title={`${t("expandSidebar")} (${SIDEBAR_SHORTCUT_LABEL})`}
-          >
-            <PanelLeftIcon />
-          </button>
+        {!focused && tabsReady && (
+          <TabBar
+            tabs={tabsState.tabs}
+            activeId={trashedPage ? -1 : tabsState.activeId}
+            describe={describeLocation}
+            onActivate={(id) => changeTabs((state) => activate(state, id))}
+            onClose={(id) => changeTabs((state) => closeTab(state, id))}
+            onCloseOthers={(id) => changeTabs((state) => closeOtherTabs(state, id))}
+            onCloseToRight={(id) => changeTabs((state) => closeTabsToRight(state, id))}
+            onTogglePin={(id) => changeTabs((state) => togglePin(state, id))}
+            onReopenClosed={tabsState.closed.length > 0 ? () => changeTabs(reopenClosedTab) : null}
+            onNew={() => changeTabs((state) => openTab(state, HOME))}
+            onMove={(id, index) => changeTabs((state) => moveTab(state, id, index))}
+            leading={
+              sidebarCollapsed && (
+                <button
+                  type="button"
+                  className="icon-button sidebar-expand"
+                  onClick={() => setSidebarCollapsed(false)}
+                  aria-label={t("expandSidebar")}
+                  title={`${t("expandSidebar")} (${SIDEBAR_SHORTCUT_LABEL})`}
+                >
+                  <PanelLeftIcon />
+                </button>
+              )
+            }
+          />
         )}
-        {openPage && !focused && (
-          <div className="page-toolbar">
-            <div className="page-toolbar-group">
-              {/* PageEditor renders its undo and redo buttons here. */}
-              <div className="page-history" ref={setHistorySlot} />
-              <span className="page-toolbar-divider" aria-hidden="true" />
-              <PageMenu
-                loadInfo={loadPageInfo}
-                items={[
-                  {
-                    section: "menuSectionView",
-                    label: "favoritePage",
-                    icon: <StarIcon />,
-                    checked: openPageFavorite,
-                    onSelect: () => void handleToggleFavorite(openPage.id, !openPageFavorite),
-                  },
-                  {
-                    label: "fullWidth",
-                    icon: <FullWidthIcon />,
-                    checked: openPage.fullWidth,
-                    onSelect: () => void handleToggleFullWidth(),
-                  },
-                  {
-                    label: "focusMode",
-                    icon: <FocusIcon />,
-                    shortcut: FOCUS_SHORTCUT_LABEL,
-                    onSelect: () => setFocusMode(true),
-                  },
-                  {
-                    label: "pageHistory",
-                    icon: <HistoryIcon />,
-                    onSelect: () => setHistoryPageId(openPage.id),
-                  },
-                  {
-                    label: "useAsInbox",
-                    icon: <InboxIcon />,
-                    checked: inboxPageId === openPage.id,
-                    onSelect: () =>
-                      void setInboxPage(inboxPageId === openPage.id ? null : openPage.id).catch(showError),
-                  },
-                  {
-                    section: "menuSectionExport",
-                    label: "copyMarkdown",
-                    icon: <CopyIcon />,
-                    onSelect: () => void handleCopyMarkdown(),
-                  },
-                  {
-                    label: "exportPage",
-                    icon: <DownloadIcon />,
-                    onSelect: handleExportPage,
-                    disabled: busy,
-                  },
-                  {
-                    label: "exportPdf",
-                    icon: <FileTextIcon />,
-                    onSelect: () => void handleExportPdf(),
-                    disabled: busy,
-                  },
-                  {
-                    section: "menuSectionImport",
-                    label: "importSubpages",
-                    icon: <UploadIcon />,
-                    onSelect: () => void handleImport("files", openPage.id),
-                    disabled: busy,
-                  },
-                  {
-                    label: "moveToTrash",
-                    icon: <TrashIcon />,
-                    danger: true,
-                    onSelect: () => void handleTrashPage(openPage.id),
-                  },
-                ]}
-              />
-            </div>
-          </div>
+        {!focused && tabsReady && !trashedPage && (
+          <NavBar
+            location={location}
+            pagesById={pagesById}
+            canGoBack={canGoBack(tabsState)}
+            canGoForward={canGoForward(tabsState)}
+            onBack={() => changeTabs(goBack)}
+            onForward={() => changeTabs(goForward)}
+            onOpenPage={selectPage}
+            trailing={
+              openPage && (
+                <div className="page-toolbar">
+                  <div className="page-toolbar-group">
+                    {/* PageEditor renders its undo and redo buttons here. */}
+                    <div className="page-history" ref={setHistorySlot} />
+                    <span className="page-toolbar-divider" aria-hidden="true" />
+                    <PageMenu
+                      loadInfo={loadPageInfo}
+                      items={[
+                        {
+                          section: "menuSectionView",
+                          label: "favoritePage",
+                          icon: <StarIcon />,
+                          checked: openPageFavorite,
+                          onSelect: () => void handleToggleFavorite(openPage.id, !openPageFavorite),
+                        },
+                        {
+                          label: "fullWidth",
+                          icon: <FullWidthIcon />,
+                          checked: openPage.fullWidth,
+                          onSelect: () => void handleToggleFullWidth(),
+                        },
+                        {
+                          label: "focusMode",
+                          icon: <FocusIcon />,
+                          shortcut: FOCUS_SHORTCUT_LABEL,
+                          onSelect: () => setFocusMode(true),
+                        },
+                        {
+                          label: "pageHistory",
+                          icon: <HistoryIcon />,
+                          onSelect: () => setHistoryPageId(openPage.id),
+                        },
+                        {
+                          label: "useAsInbox",
+                          icon: <InboxIcon />,
+                          checked: inboxPageId === openPage.id,
+                          onSelect: () =>
+                            void setInboxPage(inboxPageId === openPage.id ? null : openPage.id).catch(showError),
+                        },
+                        {
+                          section: "menuSectionExport",
+                          label: "copyMarkdown",
+                          icon: <CopyIcon />,
+                          onSelect: () => void handleCopyMarkdown(),
+                        },
+                        {
+                          label: "exportPage",
+                          icon: <DownloadIcon />,
+                          onSelect: handleExportPage,
+                          disabled: busy,
+                        },
+                        {
+                          label: "exportPdf",
+                          icon: <FileTextIcon />,
+                          onSelect: () => void handleExportPdf(),
+                          disabled: busy,
+                        },
+                        {
+                          section: "menuSectionImport",
+                          label: "importSubpages",
+                          icon: <UploadIcon />,
+                          onSelect: () => void handleImport("files", openPage.id),
+                          disabled: busy,
+                        },
+                        {
+                          label: "moveToTrash",
+                          icon: <TrashIcon />,
+                          danger: true,
+                          onSelect: () => void handleTrashPage(openPage.id),
+                        },
+                      ]}
+                    />
+                  </div>
+                </div>
+              )
+            }
+          />
         )}
+        <div className="content">
         <ErrorBoundary
           // A new screen (another page, an external edit, the calendar) starts afresh.
           key={
@@ -1299,7 +1470,7 @@ function App() {
               theme={theme.resolved}
               historySlot={null}
               onCreateSubpage={async () => null}
-              onOpenPage={setSelectedId}
+              onOpenPage={selectPage}
               onCoverChange={() => {}}
               labels={labels}
               pageLabels={trashedPage.labels}
@@ -1318,7 +1489,7 @@ function App() {
             theme={theme.resolved}
             historySlot={historySlot}
             onCreateSubpage={(title) => addPage(openPage.id, title)}
-            onOpenPage={setSelectedId}
+            onOpenPage={selectPage}
             onCoverChange={handleCoverChange}
             labels={labels}
             pageLabels={pages.find((p) => p.id === openPage.id)?.labels ?? openPage.labels}
@@ -1347,12 +1518,9 @@ function App() {
                 searchShortcut={SEARCH_SHORTCUT_LABEL}
                 onCreatePage={() => void handleCreatePage(null)}
                 onSearch={() => setSearchOpen(true)}
-                onOpenPage={setSelectedId}
+                onOpenPage={selectPage}
                 onUseTemplate={(template) => void handleUseTemplate(template)}
-                onOpenCalendar={(day) => {
-                  setCalendarDay(day ?? null);
-                  setCalendarOpen(true);
-                }}
+                onOpenCalendar={(day) => changeTabs((state) => openCalendar(state, day ?? null))}
                 onError={showError}
                 onNotice={setNotice}
               />
@@ -1364,6 +1532,7 @@ function App() {
           )
         )}
         </ErrorBoundary>
+        </div>
       </main>
 
       {notice && <Toast notice={notice} onDismiss={dismissNotice} />}
@@ -1397,9 +1566,7 @@ function App() {
           onStartTour={() => {
             setSettingsOpen(false);
             // Start from the start screen, where every part of the tour is visible.
-            setSelectedId(null);
-            setTrashedPage(null);
-            setCalendarOpen(false);
+            goHome();
             setSidebarCollapsed(false);
             setTourOpen(true);
           }}
@@ -1453,7 +1620,7 @@ function App() {
           workspaceId={workspaceId}
           pages={pages}
           labels={labels}
-          onSelect={setSelectedId}
+          onSelect={selectPage}
           onClose={closeSearch}
           onError={showError}
         />

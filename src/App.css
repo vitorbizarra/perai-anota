@@ -740,11 +740,9 @@ body.is-resizing-sidebar {
   background: var(--border);
 }
 
+/* At the start of the tab bar while the sidebar is collapsed. */
 .sidebar-expand {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 5;
+  margin-left: 4px;
 }
 
 .sidebar {
@@ -1130,9 +1128,246 @@ body.is-resizing-sidebar {
   border-radius: var(--radius-sm);
 }
 
-.content {
-  overflow-y: auto;
+/* The tabs, the bar under them and the scrolling page. */
+.main {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Tabs (tabs/TabBar.tsx). The active tab has the page's color and no
+   border, and curves out at its base into the page under it; the others are
+   soft pills over the sidebar's color. */
+.tab-bar {
+  display: flex;
+  align-items: flex-end;
+  flex: none;
+  height: 42px;
+  padding: 0 8px 0 4px;
+  background: var(--bg-sidebar);
+}
+
+.tab-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  /* Room for the active tab's curves at both ends. */
+  padding: 0 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 200px;
+  min-width: 72px;
+  height: 28px;
+  margin-bottom: 4px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-size: 13px;
+  cursor: default;
+  user-select: none;
+  transition: background 0.12s, color 0.12s;
+}
+
+.tab:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.tab.active {
+  z-index: 1;
+  height: 34px;
+  margin-bottom: 0;
+  padding-bottom: 2px;
+  border-radius: 10px 10px 0 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* The curves where the active tab meets the page. */
+.tab.active::before,
+.tab.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+
+.tab.active::before {
+  left: -10px;
+  background: radial-gradient(circle at 0 0, transparent 9.5px, var(--bg) 10px);
+}
+
+.tab.active::after {
+  right: -10px;
+  background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--bg) 10px);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tab.pinned {
+  flex: none;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.tab.dragging {
+  opacity: 0.5;
+}
+
+/* Where a dragged tab would land. */
+.tab.drop-before {
+  box-shadow: -3px 0 0 -1px var(--accent);
+}
+
+.tab.drop-after {
+  box-shadow: 3px 0 0 -1px var(--accent);
+}
+
+.tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.tab:hover .tab-close,
+.tab.active .tab-close {
+  opacity: 1;
+}
+
+.tab-close:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.tab-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Centered on the tabs, which sit at the bottom of the bar. */
+.tab-new,
+.tab-bar .sidebar-expand {
+  align-self: flex-end;
+  margin-bottom: 6px;
+}
+
+.tab-new {
+  margin-left: 6px;
+}
+
+/* Back, forward and the page's path (tabs/NavBar.tsx), with the page's tools at the end. */
+.nav-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: 44px;
+  padding: 0 10px 0 8px;
+}
+
+.nav-bar > .icon-button {
+  width: 28px;
+  height: 28px;
+}
+
+.nav-path {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  margin-left: 6px;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.nav-path-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nav-path-separator {
+  padding: 0 2px;
+  opacity: 0.6;
+}
+
+.nav-path-link,
+.nav-path-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+
+.nav-path-link {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nav-path-link:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.nav-path-current {
+  color: var(--text);
+}
+
+.nav-path-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .page-editor {
@@ -5336,35 +5571,22 @@ kbd {
 }
 
 .page-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 6;
   display: flex;
-  justify-content: flex-end;
-  height: 0;
-  padding-right: 14px;
+  flex: none;
+  margin-left: 8px;
 }
 
-/* Undo, redo and the page menu, floating over the top right of the page in a
-   small bar of their own so they stand out from the text and the cover. */
+/* Undo, redo and the page menu, at the end of the bar under the tabs. */
 .page-toolbar-group {
   display: flex;
   align-items: center;
   gap: 2px;
-  height: max-content;
-  margin-top: 12px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  backdrop-filter: blur(8px);
 }
 
 /* Find and replace (editor/FindBar.tsx), under the page toolbar. */
 .find-bar-anchor {
   position: sticky;
-  top: 58px;
+  top: 8px;
   z-index: 6;
   display: flex;
   justify-content: flex-end;
@@ -8558,6 +8780,8 @@ kbd {
   .block-selection-highlight,
   .sidebar-expand,
   .page-toolbar,
+  .tab-bar,
+  .nav-bar,
   .find-bar-anchor,
   .page-outline-anchor,
   .page-footer,
@@ -8576,7 +8800,9 @@ kbd {
     height: auto;
   }
 
+  .main,
   .content {
+    display: block;
     overflow: visible;
   }
 
