@@ -26,7 +26,14 @@ import {
   type Label,
 } from "./api/labels";
 import { onAutoBackup } from "./api/autoBackup";
-import { cachedBackgroundSettings, getBackgroundSettings, quitApp, setTrayLabels } from "./api/background";
+import {
+  cachedBackgroundSettings,
+  getBackgroundSettings,
+  onBackgroundSettings,
+  quitApp,
+  setInboxPage,
+  setTrayLabels,
+} from "./api/background";
 import { showTrayHintOnce } from "./trayHint";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { formatRecentTime, formatShortDate, formatTrashDate } from "./dateFormats";
@@ -61,7 +68,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, HistoryIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { HistoryDialog } from "./history/HistoryDialog";
 import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
@@ -112,6 +119,8 @@ function App() {
   const [trashOpen, setTrashOpen] = useState(false);
   /** The page whose version history is open, if any. */
   const [historyPageId, setHistoryPageId] = useState<number | null>(null);
+  /** The page quick notes go to, for the page menu's switch. */
+  const [inboxPageId, setInboxPageId] = useState<number | null>(null);
   /** The calendar shows in the editor area while no page is open. */
   const [calendarOpen, setCalendarOpen] = useState(false);
   /** The day the calendar opens on, when it was opened on one (e.g. from the start screen). */
@@ -249,6 +258,7 @@ function App() {
     // A quick note goes through this app's own connection, which the data
     // version does not count: the quick capture window says so instead.
     const unlisten = listen<number>("pages-changed", () => {
+      getBackgroundSettings().catch(() => {});
       refresh().catch(() => {});
     });
     return () => {
@@ -266,6 +276,7 @@ function App() {
   }, [language]);
 
   useEffect(() => {
+    const stopSettings = onBackgroundSettings((settings) => setInboxPageId(settings.inboxPageId));
     getBackgroundSettings().catch((error: unknown) => console.error("Failed to read background settings", error));
     const unlistenQuit = listen("quit-requested", () => {
       void autosaver.flushAll().finally(() => void quitApp());
@@ -274,6 +285,7 @@ function App() {
       void openPageAnywhereRef.current(event.payload);
     });
     return () => {
+      stopSettings();
       void unlistenQuit.then((stop) => stop());
       void unlistenOpen.then((stop) => stop());
     };
@@ -1058,6 +1070,13 @@ function App() {
                     label: "pageHistory",
                     icon: <HistoryIcon />,
                     onSelect: () => setHistoryPageId(openPage.id),
+                  },
+                  {
+                    label: "useAsInbox",
+                    icon: <InboxIcon />,
+                    checked: inboxPageId === openPage.id,
+                    onSelect: () =>
+                      void setInboxPage(inboxPageId === openPage.id ? null : openPage.id).catch(showError),
                   },
                   {
                     section: "menuSectionExport",
