@@ -28,6 +28,7 @@ import {
   PlusIcon,
   SearchIcon,
   StarIcon,
+  TabIcon,
   TrashIcon,
 } from "./icons";
 import {
@@ -59,7 +60,8 @@ export interface SidebarProps {
   /** Edits and deletes labels from the filter menu. */
   labelEditing: LabelEditActions;
   selectedId: number | null;
-  onSelect: (id: number) => void;
+  /** Opens a page: in the active tab, or in a new one with Ctrl+click, the middle button or the menu. */
+  onSelect: (id: number, newTab?: boolean) => void;
   onCreate: (parentId: ParentId) => void;
   onRename: (id: number, title: string) => void;
   onDelete: (id: number) => void;
@@ -310,7 +312,7 @@ export function Sidebar(props: SidebarProps) {
         isSelected={page.id === selectedId}
         isRenaming={page.id === renamingId}
         onToggle={() => setExpandedFor(page.id, !expanded.has(page.id))}
-        onSelect={() => onSelect(page.id)}
+        onSelect={(newTab) => onSelect(page.id, newTab)}
         onCreateChild={() => handleCreateChild(page.id)}
         onStartRename={() => setRenamingId(page.id)}
         onRenameCommit={(title) => handleRenameCommit(page.id, title)}
@@ -425,6 +427,12 @@ export function Sidebar(props: SidebarProps) {
             onClose={closeRowMenu}
             entries={[
               {
+                label: t("openInNewTab"),
+                icon: <TabIcon />,
+                onSelect: () => onSelect(rowMenu.pageId, true),
+              },
+              "separator",
+              {
                 label: t("addSubpage"),
                 icon: <PlusIcon />,
                 onSelect: () => handleCreateChild(rowMenu.pageId),
@@ -474,7 +482,7 @@ interface TreeItemProps {
   isSelected: boolean;
   isRenaming: boolean;
   onToggle: () => void;
-  onSelect: () => void;
+  onSelect: (newTab: boolean) => void;
   onCreateChild: () => void;
   onStartRename: () => void;
   onRenameCommit: (title: string) => void;
@@ -549,13 +557,20 @@ function TreeItem(props: TreeItemProps) {
           <button
             type="button"
             className="tree-label"
-            onClick={props.onSelect}
+            onClick={(event) => props.onSelect(event.ctrlKey || event.metaKey)}
+            onAuxClick={(event) => {
+              if (event.button === 1) props.onSelect(true);
+            }}
             onDoubleClick={props.onStartRename}
             onMouseEnter={(event) => {
               if (labels.length > 0) hoverCard.show(event.currentTarget);
             }}
             onMouseLeave={hoverCard.hide}
-            onMouseDown={hoverCard.hide}
+            onMouseDown={(event) => {
+              hoverCard.hide();
+              // The middle button would start the webview's autoscroll.
+              if (event.button === 1) event.preventDefault();
+            }}
             title={labels.length > 0 ? undefined : label}
           >
             <PageGlyph icon={page.icon} />

@@ -406,6 +406,7 @@ export const ptBR = {
   pinTab: "Fixar aba",
   unpinTab: "Desafixar aba",
   reopenClosedTab: "Reabrir aba fechada",
+  openInNewTab: "Abrir em nova aba",
   navBack: "Voltar",
   navForward: "Avançar",
   pagePath: "Caminho da página",

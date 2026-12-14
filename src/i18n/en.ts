@@ -405,6 +405,7 @@ export const en: Record<MessageKey, string> = {
   pinTab: "Pin tab",
   unpinTab: "Unpin tab",
   reopenClosedTab: "Reopen closed tab",
+  openInNewTab: "Open in new tab",
   navBack: "Back",
   navForward: "Forward",
   pagePath: "Page path",
