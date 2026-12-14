@@ -43,6 +43,10 @@ live in a single SQLite file that you can back up or move whenever you want.
 
 - **Block editor**: headings, lists, to-dos, quotes, code with syntax highlighting, columns, and
   tables with merged and colored cells, with a `/` menu, Markdown shortcuts and undo/redo.
+- **For developers**: LaTeX formulas (`/formula`, in their own line or inside a sentence),
+  Mermaid diagrams from a `mermaid` code block, and a **focus mode**
+  (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) that leaves only the text. In Markdown they are
+  `$...$`, `$$...$$` and a ```` ```mermaid ```` block.
 - **Work with blocks** as in Notion: drag a box around them or press <kbd>Esc</kbd> to select
   them, then turn them into another type, duplicate, copy, cut or paste above and below.
 - **Find and replace** in a page with <kbd>Ctrl</kbd>+<kbd>F</kbd> and <kbd>Ctrl</kbd>+<kbd>H</kbd>,
@@ -366,6 +370,10 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Editor de blocos**: títulos, listas, tarefas, citações, código com destaque de sintaxe,
   colunas e tabelas com células mescladas e coloridas, com menu `/`, atalhos de Markdown e
   desfazer/refazer.
+- **Para devs**: fórmulas em LaTeX (`/fórmula`, em linha própria ou no meio da frase),
+  diagramas Mermaid a partir de um bloco de código `mermaid` e um **modo foco**
+  (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) que deixa só o texto. Em Markdown eles são
+  `$...$`, `$$...$$` e um bloco ```` ```mermaid ````.
 - **Trabalhe com blocos** como no Notion: arraste uma caixa em volta deles ou aperte
   <kbd>Esc</kbd> para selecioná-los, e mude o tipo, duplique, copie, recorte ou cole acima e abaixo.
 - **Buscar e substituir** na página com <kbd>Ctrl</kbd>+<kbd>F</kbd> e <kbd>Ctrl</kbd>+<kbd>H</kbd>,
