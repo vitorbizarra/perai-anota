@@ -6,6 +6,9 @@ use std::fs::{self, File};
 use std::io::{self, BufReader, Read};
 use std::path::{Path, PathBuf};
 
+use super::ImportedPage;
+use super::resolve::{path_key, percent_decode};
+
 /// Most bytes and files one export may unpack to, so a zip bomb cannot fill the disk.
 const MAX_UNPACKED_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_UNPACKED_FILES: usize = 200_000;
@@ -174,6 +177,72 @@ pub fn table_markdown(csv: &[u8], row_titles: &[&str]) -> String {
     out
 }
 
+/// The target of a line that holds only a link, `[Title](Title%20<id>.md)`:
+/// how Notion writes a subpage block.
+fn link_line_target(line: &str) -> Option<String> {
+    let line = line.trim();
+    let inner = line.strip_prefix('[')?.strip_suffix(')')?;
+    let (_, target) = inner.rsplit_once("](")?;
+    (!target.contains(char::is_whitespace) && !target.contains("://"))
+        .then(|| percent_decode(target))
+}
+
+/// Exported without "Create folders for subpages", a Notion page and its
+/// subpages sit side by side, and only the subpage block (a line with just a
+/// link to the subpage's file) tells them apart. Each page linked that way by
+/// a page next to it moves under that page, in the order of the links; the
+/// link stays, as a link to the subpage.
+pub fn nest_linked_subpages(pages: Vec<ImportedPage>) -> Vec<ImportedPage> {
+    let keys: Vec<Option<String>> = pages
+        .iter()
+        .map(|p| p.source.as_deref().map(path_key))
+        .collect();
+    let mut parent: Vec<Option<usize>> = vec![None; pages.len()];
+    let mut order: Vec<Vec<usize>> = vec![Vec::new(); pages.len()];
+    for (i, page) in pages.iter().enumerate() {
+        let Some(dir) = page.source.as_deref().and_then(Path::parent) else {
+            continue;
+        };
+        for target in page.markdown.lines().filter_map(link_line_target) {
+            let key = path_key(&dir.join(target.split('#').next().unwrap_or_default()));
+            let Some(child) = keys.iter().position(|k| k.as_deref() == Some(&key)) else {
+                continue;
+            };
+            // A page is nested once, never under itself or a page under it.
+            let mut ancestor = Some(i);
+            let mut cycle = false;
+            while let Some(a) = ancestor {
+                cycle |= a == child;
+                ancestor = parent[a];
+            }
+            if parent[child].is_none() && !cycle {
+                parent[child] = Some(i);
+                order[i].push(child);
+            }
+        }
+    }
+    let mut slots: Vec<Option<ImportedPage>> = pages.into_iter().map(Some).collect();
+    fn build(
+        i: usize,
+        slots: &mut Vec<Option<ImportedPage>>,
+        order: &[Vec<usize>],
+    ) -> Option<ImportedPage> {
+        let mut page = slots[i].take()?;
+        for &child in &order[i] {
+            if let Some(child) = build(child, slots, order) {
+                page.children.push(child);
+            }
+        }
+        Some(page)
+    }
+    (0..slots.len())
+        .filter(|&i| parent[i].is_none())
+        .collect::<Vec<_>>()
+        .into_iter()
+        .filter_map(|i| build(i, &mut slots, &order))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,6 +283,41 @@ mod tests {
         assert_eq!(
             table,
             "| Name | Status |\n| --- | --- |\n| [[Tarefa]] | Feito |\n| Outra \\| x |  |\n"
+        );
+    }
+
+    #[test]
+    fn nests_subpages_exported_without_folders() {
+        let dir = std::env::temp_dir().join("flat-export");
+        let page = |title: &str, file: &str, markdown: &str| ImportedPage {
+            title: title.into(),
+            markdown: markdown.into(),
+            source: Some(dir.join(file)),
+            ..Default::default()
+        };
+        let pages = vec![
+            page("A", "A 1.md", "Texto\n\n[C](C%203.md)\n\n[B](B%202.md)"),
+            page(
+                "B",
+                "B 2.md",
+                "Menciona [A](A%201.md) no meio do texto\n\n[D](D%204.md)",
+            ),
+            page("C", "C 3.md", ""),
+            page("D", "D 4.md", "[A](A%201.md)"),
+        ];
+        let tree = nest_linked_subpages(pages);
+        assert_eq!(tree.len(), 1);
+        let titles = |p: &ImportedPage| {
+            p.children
+                .iter()
+                .map(|c| c.title.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(titles(&tree[0]), vec!["C", "B"]);
+        assert_eq!(titles(&tree[0].children[1]), vec!["D"]);
+        assert!(
+            tree[0].children[1].children[0].children.is_empty(),
+            "no cycle"
         );
     }
 

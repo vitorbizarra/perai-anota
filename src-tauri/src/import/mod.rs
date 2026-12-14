@@ -330,6 +330,9 @@ fn read_folder_at(dir: &Path, depth: usize, flavor: Flavor) -> io::Result<Vec<Im
         }
     }
     pages.sort_by_key(|p| p.title.to_lowercase());
+    if flavor == Flavor::Notion {
+        pages = notion::nest_linked_subpages(pages);
+    }
     Ok(pages)
 }
 

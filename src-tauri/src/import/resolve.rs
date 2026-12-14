@@ -67,7 +67,7 @@ fn normalize(path: &Path) -> PathBuf {
 }
 
 /// A key for finding a path in the indexes: case and separators do not count.
-fn path_key(path: &Path) -> String {
+pub(super) fn path_key(path: &Path) -> String {
     normalize(path)
         .to_string_lossy()
         .replace('\\', "/")
@@ -75,7 +75,7 @@ fn path_key(path: &Path) -> String {
 }
 
 /// `%XX` escapes decoded, as Notion and most editors write link targets.
-fn percent_decode(text: &str) -> String {
+pub(super) fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
