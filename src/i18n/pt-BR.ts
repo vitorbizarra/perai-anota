@@ -294,7 +294,7 @@ export const ptBR = {
   quickCaptureEnabled: "Atalho de anotação rápida",
   quickCaptureEnabledDescription: "Funciona de qualquer app, enquanto o Peraí, Anota! estiver aberto ou na bandeja.",
   quickCaptureShortcut: "Atalho",
-  quickCaptureShortcutDescription: "Use Ctrl ou Alt com uma letra, um número ou uma tecla F.",
+  quickCaptureShortcutDescription: "Combine Ctrl ou Alt com uma letra ou um número, como Ctrl+Alt+N.",
   quickCaptureRecording: "Pressione as teclas do novo atalho. Esc cancela.",
   quickCaptureChange: "Alterar",
   inboxPage: "Página de entrada",

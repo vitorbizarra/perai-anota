@@ -293,7 +293,7 @@ export const en: Record<MessageKey, string> = {
   quickCaptureEnabled: "Quick note shortcut",
   quickCaptureEnabledDescription: "Works from any app, while Peraí, Anota! is open or in the tray.",
   quickCaptureShortcut: "Shortcut",
-  quickCaptureShortcutDescription: "Use Ctrl or Alt with a letter, a number or an F key.",
+  quickCaptureShortcutDescription: "Combine Ctrl or Alt with a letter or a number, such as Ctrl+Alt+N.",
   quickCaptureRecording: "Press the keys of the new shortcut. Esc cancels.",
   quickCaptureChange: "Change",
   inboxPage: "Inbox page",
