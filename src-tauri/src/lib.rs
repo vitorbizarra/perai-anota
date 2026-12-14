@@ -189,6 +189,7 @@ pub fn run() {
             commands::export_all_markdown,
             commands::import_markdown_files,
             commands::import_markdown_folder,
+            commands::import_markdown_text,
             commands::backup_database,
             commands::get_auto_backup,
             commands::choose_auto_backup_folder,

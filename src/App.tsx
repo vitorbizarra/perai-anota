@@ -37,7 +37,7 @@ import {
 import { showTrayHintOnce } from "./trayHint";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { formatRecentTime, formatShortDate, formatTrashDate } from "./dateFormats";
-import { importMarkdownFiles, importMarkdownFolder, type ImportResult } from "./api/imports";
+import { importMarkdownFiles, importMarkdownFolder, importMarkdownText, type ImportResult } from "./api/imports";
 import { deleteFromTrash, restorePage, trashPage } from "./api/trash";
 import {
   createWorkspace,
@@ -84,7 +84,7 @@ import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
 import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import { acknowledgeClose, dataVersion } from "./api/app";
-import { cleanUpUnusedMedia } from "./api/media";
+import { cleanUpUnusedMedia, saveMedia } from "./api/media";
 import { printWithTitle } from "./print";
 import { useTheme } from "./theme";
 import { useConfirm } from "./ui/confirm";
@@ -101,6 +101,14 @@ const WORKSPACE_KEY = "perai-anota.workspace";
 function releaseImage(previous: string | null | undefined, next: string | null): void {
   if (!isImageIcon(previous) || previous === next) return;
   cleanUpUnusedMedia([previous]).catch((err: unknown) => console.error("Media cleanup failed", err));
+}
+
+/** The block that shows a dropped file: an image, video or audio player, or a file link. */
+function fileBlockType(file: File): "image" | "video" | "audio" | "file" {
+  if (file.type.startsWith("image/")) return "image";
+  if (file.type.startsWith("video/")) return "video";
+  if (file.type.startsWith("audio/")) return "audio";
+  return "file";
 }
 
 function App() {
@@ -598,6 +606,38 @@ function App() {
     setWorkspaceId(id);
   };
 
+  /**
+   * Files dropped on the sidebar: a Markdown file becomes a page with its
+   * text, any other file a page holding it (an image, video or audio shows
+   * as such), titled with the file's name. Opens the last page made.
+   */
+  const handleDropFiles = async (files: File[], parentId: number | null) => {
+    if (workspaceId === null || files.length === 0) return;
+    let lastId: number | null = null;
+    let made = 0;
+    for (const file of files) {
+      try {
+        if (/\.(md|markdown)$/i.test(file.name)) {
+          const result = await importMarkdownText(workspaceId, parentId, file.name, await file.text());
+          lastId = result.firstId ?? lastId;
+        } else {
+          const url = await saveMedia(file);
+          const title = file.name.replace(/\.[^.]+$/, "") || file.name;
+          const page = await createPage(workspaceId, parentId, title);
+          const block = { type: fileBlockType(file), props: { url, name: file.name } };
+          await savePage(page.id, title, JSON.stringify([block]), file.name);
+          lastId = page.id;
+        }
+        made++;
+      } catch (err) {
+        showError(err);
+      }
+    }
+    reloadPages();
+    if (lastId !== null) setSelectedId(lastId);
+    if (made > 1) setNotice({ kind: "info", text: format("filesDropped", { count: String(made) }) });
+  };
+
   /** Opens a page of any workspace, switching to its workspace if needed. */
   const openPageAnywhere = async (id: number) => {
     try {
@@ -991,6 +1031,7 @@ function App() {
           onRename={handleRenamePage}
           onDelete={handleTrashPage}
           onMove={handleMovePage}
+          onDropFiles={(files, parentId) => void handleDropFiles(files, parentId)}
           onMoveTo={setMoveTargetId}
           onToggleFavorite={(id, favorite) => void handleToggleFavorite(id, favorite)}
           onSearch={() => setSearchOpen(true)}

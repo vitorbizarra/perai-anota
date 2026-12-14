@@ -302,6 +302,7 @@ export const ptBR = {
   inboxPageNone: "Uma página “Entrada” é criada na primeira anotação. Para usar outra, abra-a e use ⋯ › Usar como página de entrada.",
   inboxPageOpen: "Abrir",
   useAsInbox: "Usar como página de entrada",
+  filesDropped: "{count} páginas criadas com os arquivos.",
   inboxDefaultTitle: "Entrada",
   capturePlaceholder: "Anote algo… Markdown funciona: - [ ] vira tarefa.",
   captureSave: "Salvar",

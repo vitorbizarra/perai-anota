@@ -64,6 +64,8 @@ export interface SidebarProps {
   onRename: (id: number, title: string) => void;
   onDelete: (id: number) => void;
   onMove: (id: number, parentId: ParentId, position: number) => void;
+  /** Files dropped from outside the app: each becomes a page under `parentId`. */
+  onDropFiles: (files: File[], parentId: ParentId) => void;
   /** Opens the "move to" picker for a page. */
   onMoveTo: (id: number) => void;
   /** Adds a page to the favorites, or takes it out. */
@@ -111,6 +113,7 @@ export function Sidebar(props: SidebarProps) {
     onRename,
     onDelete,
     onMove,
+    onDropFiles,
     onMoveTo,
     onToggleFavorite,
     onSearch,
@@ -233,7 +236,19 @@ export function Sidebar(props: SidebarProps) {
   const canDropOn = (targetId: number) =>
     draggedId !== null && !isInSubtree(pagesById, draggedId, targetId);
 
+  /** Files dragged from outside the app, such as from the file explorer. */
+  const isFileDrag = (event: DragEvent<HTMLElement>) =>
+    draggedId === null && event.dataTransfer.types.includes("Files");
+
   const handleRowDragOver = (event: DragEvent<HTMLElement>, page: PageSummary) => {
+    // Files dropped on a page become its subpages.
+    if (isFileDrag(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.dataTransfer.dropEffect = "copy";
+      if (dropHint?.id !== page.id || dropHint.zone !== "inside") setDropHint({ id: page.id, zone: "inside" });
+      return;
+    }
     if (!canDropOn(page.id)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -245,6 +260,12 @@ export function Sidebar(props: SidebarProps) {
   const handleRowDrop = (event: DragEvent<HTMLElement>, page: PageSummary) => {
     event.preventDefault();
     event.stopPropagation();
+    if (isFileDrag(event)) {
+      setExpandedFor(page.id, true);
+      onDropFiles([...event.dataTransfer.files], page.id);
+      endDrag();
+      return;
+    }
     if (draggedId !== null && canDropOn(page.id)) {
       const zone = zoneFromPointer(event);
       if (zone === "inside") setExpandedFor(page.id, true);
@@ -254,16 +275,20 @@ export function Sidebar(props: SidebarProps) {
   };
 
   // Dropping on empty space below the tree moves the page to the end of the root level.
+  // Files dropped there become pages at the root level.
   const handleTreeDragOver = (event: DragEvent<HTMLElement>) => {
-    if (draggedId === null) return;
+    const files = isFileDrag(event);
+    if (draggedId === null && !files) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
+    event.dataTransfer.dropEffect = files ? "copy" : "move";
     if (dropHint?.id !== null) setDropHint({ id: null, zone: "after" });
   };
 
   const handleTreeDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
-    if (draggedId !== null) {
+    if (isFileDrag(event)) {
+      onDropFiles([...event.dataTransfer.files], null);
+    } else if (draggedId !== null) {
       commitMove(draggedId, { parentId: null, position: endPosition(children, null, draggedId) });
     }
     endDrag();
@@ -383,6 +408,12 @@ export function Sidebar(props: SidebarProps) {
           role="tree"
           onDragOver={handleTreeDragOver}
           onDrop={handleTreeDrop}
+          onDragLeave={(event) => {
+            // Files dragged out of the sidebar: forget where they would go.
+            if (draggedId === null && !event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              setDropHint(null);
+            }
+          }}
         >
           {renderLevel(null, 0)}
         </ul>

@@ -301,6 +301,7 @@ export const en: Record<MessageKey, string> = {
   inboxPageNone: "An “Inbox” page is created with the first note. To use another, open it and use ⋯ › Use as inbox page.",
   inboxPageOpen: "Open",
   useAsInbox: "Use as inbox page",
+  filesDropped: "{count} pages made from the files.",
   inboxDefaultTitle: "Inbox",
   capturePlaceholder: "Jot something down… Markdown works: - [ ] makes a task.",
   captureSave: "Save",

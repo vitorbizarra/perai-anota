@@ -479,6 +479,24 @@ pub async fn import_markdown_files(
     store_import(&db, workspace_id, parent_id, &pages).map(Some)
 }
 
+/// Imports one Markdown file dropped on the sidebar: its text, read by the
+/// page, and its name, which titles the page when the text has no heading.
+#[tauri::command]
+pub async fn import_markdown_text(
+    db: State<'_, Db>,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+    file_name: String,
+    text: String,
+) -> Result<ImportResult, String> {
+    let stem = Path::new(&file_name)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let page = import::parse_page(&text, &stem);
+    store_import(&db, workspace_id, parent_id, &[page])
+}
+
 /// Asks for a folder, such as one made by "Export all", and imports its pages
 /// with their subpages under `parent_id`, or at the top level.
 #[tauri::command]
