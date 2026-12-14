@@ -379,6 +379,8 @@ export const en: Record<MessageKey, string> = {
   mermaidShowDiagram: "Diagram",
   mermaidEmpty: "Write the Mermaid diagram's code",
   mermaidError: "Could not draw the diagram:",
+  focusMode: "Focus mode",
+  exitFocusMode: "Exit focus mode",
   openPage: "Open page",
   pageLinkCreate: "No such page yet: click to create it",
   pageLinkMissing: "This page was moved or is in the trash",

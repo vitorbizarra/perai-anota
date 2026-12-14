@@ -87,6 +87,7 @@ export interface SidebarProps {
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
 export const SEARCH_SHORTCUT_LABEL = IS_MAC ? "⌘K" : "Ctrl+K";
 export const SIDEBAR_SHORTCUT_LABEL = IS_MAC ? "⌘\\" : "Ctrl+\\";
+export const FOCUS_SHORTCUT_LABEL = IS_MAC ? "⇧⌘F" : "Ctrl+Shift+F";
 
 /** Where the dragged page would land; `id: null` means the end of the root level. */
 interface DropHint {

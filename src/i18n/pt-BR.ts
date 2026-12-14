@@ -380,6 +380,8 @@ export const ptBR = {
   mermaidShowDiagram: "Diagrama",
   mermaidEmpty: "Escreva o código do diagrama Mermaid",
   mermaidError: "Não deu para desenhar o diagrama:",
+  focusMode: "Modo foco",
+  exitFocusMode: "Sair do modo foco",
   openPage: "Abrir página",
   pageLinkCreate: "Página ainda não criada: clique para criar",
   pageLinkMissing: "Esta página foi movida ou está na lixeira",

@@ -355,6 +355,48 @@ body.is-resizing-sidebar {
   grid-template-columns: 1fr;
 }
 
+/* Focus mode: only the page's text, centered, with room above it. The page
+   outline is hidden too; a faint button in the corner leaves the mode. */
+.app.focus-mode {
+  grid-template-columns: 1fr;
+}
+
+.app.focus-mode .page-outline-anchor {
+  display: none;
+}
+
+.app.focus-mode .page-editor {
+  padding-top: 12vh;
+}
+
+.focus-exit {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.25;
+  transition: opacity 0.2s, background 0.15s, border-color 0.15s;
+}
+
+.focus-exit:hover,
+.focus-exit:focus-visible {
+  opacity: 1;
+  border-color: var(--border);
+  background: var(--bg-sidebar);
+}
+
 /* Positioning context for the workspace menu, so it spans the sidebar width. */
 .sidebar-top {
   position: relative;
@@ -1770,6 +1812,14 @@ body.is-selecting-blocks {
 }
 
 .math-editor-hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* A menu item's keyboard shortcut (editor/PageMenu.tsx). */
+.menu-item-shortcut {
+  margin-left: auto;
+  padding-left: 12px;
   color: var(--text-muted);
   font-size: 12px;
 }

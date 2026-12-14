@@ -14,6 +14,8 @@ export interface PageMenuItem {
   disabled?: boolean;
   /** An option that is on or off: shown with a switch. */
   checked?: boolean;
+  /** Its keyboard shortcut, shown at the right. */
+  shortcut?: string;
 }
 
 interface PageMenuProps {
@@ -94,6 +96,7 @@ export function PageMenu({ items, loadInfo }: PageMenuProps) {
               >
                 {item.icon}
                 <span className="menu-item-text">{t(item.label)}</span>
+                {item.shortcut && <span className="menu-item-shortcut">{item.shortcut}</span>}
                 {item.checked !== undefined && (
                   <span className={item.checked ? "menu-switch on" : "menu-switch"} aria-hidden="true" />
                 )}
