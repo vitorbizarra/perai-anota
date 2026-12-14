@@ -837,6 +837,7 @@ export const ptBR = {
   crashReload: "Recarregar o app",
 
   errorPageNotFound: "A página não foi encontrada.",
+  errorVersionNotFound: "Essa versão da página não foi encontrada.",
   errorParentNotFound: "A página de destino não foi encontrada.",
   errorWorkspaceNotFound: "O workspace não foi encontrado.",
   errorNotInTrash: "Esta página não está na lixeira.",

@@ -6,6 +6,7 @@ use std::fmt;
 #[derive(Debug)]
 pub enum Error {
     PageNotFound,
+    VersionNotFound,
     ParentNotFound,
     WorkspaceNotFound,
     LastWorkspace,
@@ -35,6 +36,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::PageNotFound => write!(f, "page not found"),
+            Error::VersionNotFound => write!(f, "version not found"),
             Error::ParentNotFound => write!(f, "parent page not found"),
             Error::WorkspaceNotFound => write!(f, "workspace not found"),
             Error::LastWorkspace => write!(f, "cannot delete the last workspace"),

@@ -13,6 +13,7 @@ use crate::db::pages::{self, Page, PageSummary};
 use crate::db::recurrence::{Frequency, Recurrence};
 use crate::db::search::{self, MATCH_END, MATCH_START};
 use crate::db::trash;
+use crate::db::versions::Keep;
 use crate::db::workspaces::{self, WORKSPACE_COLORS, Workspace};
 use crate::markdown::{
     blocks_to_markdown, markdown_to_blocks, plain_text, refresh_page_link_titles,
@@ -431,7 +432,9 @@ fn save_blocks(
     blocks: &[Value],
 ) -> Result<(), String> {
     let content = serde_json::to_string(blocks).map_err(|e| e.to_string())?;
-    pages::save_page(conn, id, title, &content, &plain_text(blocks)).map_err(db_error)
+    // The page's state before an assistant's edit is always kept, to undo it.
+    pages::save_page_as(conn, id, title, &content, &plain_text(blocks), Keep::Always)
+        .map_err(db_error)
 }
 
 // --- Tools ---------------------------------------------------------------------

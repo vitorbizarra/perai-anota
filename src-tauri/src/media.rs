@@ -167,12 +167,14 @@ pub fn save(dir: &Path, original_name: &str, bytes: &[u8]) -> io::Result<String>
 }
 
 /// Every stored file name used by a page (in its content, as its icon or as
-/// its cover, including pages in the trash) or as a workspace icon.
+/// its cover, including pages in the trash), by a page's earlier version (so
+/// restoring it brings its images back) or as a workspace icon.
 pub fn referenced_names(conn: &Connection) -> rusqlite::Result<HashSet<String>> {
     let mut stmt = conn.prepare(
         "SELECT content FROM pages WHERE instr(content, ?1) > 0
          UNION ALL SELECT icon FROM pages WHERE instr(icon, ?1) = 1
          UNION ALL SELECT cover FROM pages WHERE instr(cover, ?1) = 1
+         UNION ALL SELECT content FROM page_versions WHERE instr(content, ?1) > 0
          UNION ALL SELECT icon FROM workspaces WHERE instr(icon, ?1) = 1",
     )?;
     let mut names = HashSet::new();

@@ -1,6 +1,7 @@
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde::Serialize;
 
+use super::versions::Keep;
 use super::workspaces::workspace_exists;
 use super::{Error, Result};
 
@@ -182,13 +183,25 @@ pub fn create_page(
 
 /// Saves the title and document of a page and refreshes its search index entry
 /// in the same transaction. `plain_text` is the text of all blocks, extracted
-/// by the frontend.
+/// by the frontend. The state it replaces is kept as a version when one is due.
 pub fn save_page(
     conn: &mut Connection,
     id: i64,
     title: &str,
     content: &str,
     plain_text: &str,
+) -> Result<()> {
+    save_page_as(conn, id, title, content, plain_text, Keep::WhenDue)
+}
+
+/// Like `save_page`, choosing when the state it replaces is kept as a version.
+pub fn save_page_as(
+    conn: &mut Connection,
+    id: i64,
+    title: &str,
+    content: &str,
+    plain_text: &str,
+    keep: Keep,
 ) -> Result<()> {
     let Ok(mut document) = serde_json::from_str::<serde_json::Value>(content) else {
         return Err(Error::InvalidContent);
@@ -210,6 +223,7 @@ pub fn save_page(
     } else {
         content
     };
+    super::versions::before_save(&tx, id, title, content, keep, super::versions::now_ms())?;
     let updated = tx.execute(
         "UPDATE pages
          SET title = ?2,

@@ -4,6 +4,7 @@ import { t, type MessageKey } from ".";
 // (see `db::Error`'s Display impl). Map them to translated UI messages.
 const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["page not found", "errorPageNotFound"],
+  ["version not found", "errorVersionNotFound"],
   ["parent page not found", "errorParentNotFound"],
   ["workspace not found", "errorWorkspaceNotFound"],
   ["cannot delete the last workspace", "errorLastWorkspace"],

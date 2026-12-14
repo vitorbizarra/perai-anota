@@ -834,6 +834,7 @@ export const en: Record<MessageKey, string> = {
   crashReload: "Reload the app",
 
   errorPageNotFound: "The page was not found.",
+  errorVersionNotFound: "That version of the page was not found.",
   errorParentNotFound: "The target page was not found.",
   errorWorkspaceNotFound: "The workspace was not found.",
   errorNotInTrash: "This page is not in the trash.",
