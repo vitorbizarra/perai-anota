@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
@@ -25,6 +26,8 @@ import {
   type Label,
 } from "./api/labels";
 import { onAutoBackup } from "./api/autoBackup";
+import { cachedBackgroundSettings, getBackgroundSettings, quitApp, setTrayLabels } from "./api/background";
+import { showTrayHintOnce } from "./trayHint";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { formatRecentTime, formatShortDate, formatTrashDate } from "./dateFormats";
 import { importMarkdownFiles, importMarkdownFolder, type ImportResult } from "./api/imports";
@@ -210,39 +213,71 @@ function App() {
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
   useEffect(() => {
+    const refresh = async () => {
+      setExternalRevision((revision) => revision + 1);
+      reloadPages();
+      reloadLabels();
+      listWorkspaces().then(setWorkspaces).catch(showError);
+      const current = openPageRef.current;
+      if (!current || autosaver.hasPending(current.id)) return;
+      const fresh = await getPage(current.id);
+      if (fresh.deletedAt !== null) {
+        setSelectedId(null);
+        return;
+      }
+      // Our own saves also change the page; only remount the editor when the
+      // stored content differs from what this app last wrote or loaded.
+      const known = autosaver.lastWrittenContent(current.id) ?? current.content;
+      if (fresh.content !== known) {
+        autosaver.rememberContent(fresh.id, fresh.content);
+        setOpenPage(fresh);
+        setEditorRevision((revision) => revision + 1);
+      }
+    };
     let lastVersion: number | null = null;
     const timer = setInterval(() => {
       dataVersion()
         .then(async (version) => {
           const changed = lastVersion !== null && version !== lastVersion;
           lastVersion = version;
-          if (!changed) return;
-          setExternalRevision((revision) => revision + 1);
-          reloadPages();
-          reloadLabels();
-          listWorkspaces().then(setWorkspaces).catch(showError);
-          const current = openPageRef.current;
-          if (!current || autosaver.hasPending(current.id)) return;
-          const fresh = await getPage(current.id);
-          if (fresh.deletedAt !== null) {
-            setSelectedId(null);
-            return;
-          }
-          // Our own saves also change the page; only remount the editor when the
-          // stored content differs from what this app last wrote or loaded.
-          const known = autosaver.lastWrittenContent(current.id) ?? current.content;
-          if (fresh.content !== known) {
-            autosaver.rememberContent(fresh.id, fresh.content);
-            setOpenPage(fresh);
-            setEditorRevision((revision) => revision + 1);
-          }
+          if (changed) await refresh();
         })
         .catch(() => {
           // The page may have been deleted meanwhile; the next tick retries.
         });
     }, EXTERNAL_CHANGES_POLL_MS);
-    return () => clearInterval(timer);
+    // A quick note goes through this app's own connection, which the data
+    // version does not count: the quick capture window says so instead.
+    const unlisten = listen<number>("pages-changed", () => {
+      refresh().catch(() => {});
+    });
+    return () => {
+      clearInterval(timer);
+      void unlisten.then((stop) => stop());
+    };
   }, [reloadPages, reloadLabels, showError]);
+
+  // Running in the background: the tray menu in the app's language, quitting
+  // from the tray, and opening a page asked for by the quick capture window.
+  useEffect(() => {
+    setTrayLabels({ open: t("trayOpen"), capture: t("trayCapture"), quit: t("trayQuit") }).catch(
+      (error: unknown) => console.error("Failed to set the tray menu", error),
+    );
+  }, [language]);
+
+  useEffect(() => {
+    getBackgroundSettings().catch((error: unknown) => console.error("Failed to read background settings", error));
+    const unlistenQuit = listen("quit-requested", () => {
+      void autosaver.flushAll().finally(() => void quitApp());
+    });
+    const unlistenOpen = listen<number>("open-page", (event) => {
+      void openPageAnywhereRef.current(event.payload);
+    });
+    return () => {
+      void unlistenQuit.then((stop) => stop());
+      void unlistenOpen.then((stop) => stop());
+    };
+  }, []);
 
   useEffect(
     () =>
@@ -283,6 +318,14 @@ function App() {
       const saved = await autosaver.flushAll();
       // Answer before asking anything, since the user may take a while.
       void acknowledgeClose();
+      // Kept running in the tray: hide instead. Edits not saved stay in memory
+      // and are retried, so there is nothing to ask.
+      if (cachedBackgroundSettings()?.closeToTray) {
+        event.preventDefault();
+        await getCurrentWindow().hide();
+        showTrayHintOnce();
+        return;
+      }
       if (
         !saved &&
         !(await confirm({
@@ -542,6 +585,20 @@ function App() {
     setPages([]);
     setWorkspaceId(id);
   };
+
+  /** Opens a page of any workspace, switching to its workspace if needed. */
+  const openPageAnywhere = async (id: number) => {
+    try {
+      const page = await getPage(id);
+      if (page.deletedAt !== null) return;
+      if (page.workspaceId !== workspaceId) await switchWorkspace(page.workspaceId);
+      setSelectedId(id);
+    } catch (err) {
+      showError(err);
+    }
+  };
+  const openPageAnywhereRef = useRef(openPageAnywhere);
+  openPageAnywhereRef.current = openPageAnywhere;
 
   const handleCreateWorkspace = async (fields: WorkspaceFields) => {
     try {
@@ -1199,6 +1256,10 @@ function App() {
             setCalendarOpen(false);
             setSidebarCollapsed(false);
             setTourOpen(true);
+          }}
+          onOpenPage={(id) => {
+            setSettingsOpen(false);
+            void openPageAnywhere(id);
           }}
           onClose={closeSettings}
         />

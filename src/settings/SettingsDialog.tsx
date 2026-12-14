@@ -28,6 +28,7 @@ import {
   BellIcon,
   CheckIcon,
   CalendarIcon,
+  TrayIcon,
   ChevronIcon,
   DensityIcon,
   ClockIcon,
@@ -94,6 +95,8 @@ import { WORKSPACE_COLORS } from "../api/workspaces";
 import { HOLIDAY_REGIONS, holidaysOfYear, type HolidayRegion } from "../calendar/holidays";
 import { customPreviewStyle, MODE_OPTIONS, PALETTE_OPTIONS, themeName, ThemeSwatch } from "./themeOptions";
 import { LayoutSection, TextSection } from "./TextLayoutSections";
+import { BackgroundSection } from "./BackgroundSection";
+import { Switch } from "../ui/Switch";
 import { IntegrationsSection } from "./IntegrationsSection";
 import { UpdateSettings } from "../updates/UpdateSettings";
 // The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
@@ -105,6 +108,7 @@ type SectionId =
   | "appearance-text"
   | "appearance-layout"
   | "calendar"
+  | "background"
   | "data"
   | "integrations"
   | "about";
@@ -130,6 +134,7 @@ const NAV: NavEntry[] = [
     ],
   },
   { id: "calendar", label: "calendar", icon: <CalendarIcon /> },
+  { id: "background", label: "backgroundSection", icon: <TrayIcon /> },
   { id: "integrations", label: "integrations", icon: <PlugIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
   { id: "about", label: "about", icon: <InfoIcon /> },
@@ -158,6 +163,8 @@ interface SettingsDialogProps {
   onImportFiles: () => void;
   onImportFolder: () => void;
   onStartTour: () => void;
+  /** Opens a page, such as the quick notes' inbox, closing the settings. */
+  onOpenPage: (id: number) => void;
   onClose: () => void;
 }
 
@@ -248,6 +255,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {section === "appearance-text" && <TextSection />}
             {section === "appearance-layout" && <LayoutSection />}
             {section === "calendar" && <CalendarGroup />}
+            {section === "background" && <BackgroundSection onOpenPage={props.onOpenPage} />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
             {section === "about" && <AboutSection info={info} onStartTour={props.onStartTour} />}
@@ -741,20 +749,6 @@ function SelectRow<T extends string>({
           <ChevronIcon expanded />
         </span>
       }
-    />
-  );
-}
-
-/** An on/off switch for the action of a settings row. */
-function Switch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      className="switch"
-      aria-label={label}
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
     />
   );
 }

@@ -31,6 +31,11 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["print error", "errorPrint"],
   ["database lock poisoned", "errorDatabase"],
   ["update error", "errorUpdate"],
+  ["invalid shortcut", "errorInvalidShortcut"],
+  ["shortcut taken", "errorShortcutTaken"],
+  ["shortcut error", "errorShortcutTaken"],
+  ["autostart error", "errorAutostart"],
+  ["tray error", "errorTray"],
 ];
 
 export function translateError(error: unknown): string {

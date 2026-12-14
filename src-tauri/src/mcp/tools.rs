@@ -16,7 +16,7 @@ use crate::db::trash;
 use crate::db::versions::Keep;
 use crate::db::workspaces::{self, WORKSPACE_COLORS, Workspace};
 use crate::markdown::{
-    blocks_to_markdown, markdown_to_blocks, plain_text, refresh_page_link_titles,
+    blocks_to_markdown, is_blank, markdown_to_blocks, plain_text, refresh_page_link_titles,
 };
 use crate::media;
 
@@ -385,15 +385,6 @@ fn page_blocks(page: &Page) -> Vec<Value> {
         .ok()
         .and_then(|v| v.as_array().cloned())
         .unwrap_or_default()
-}
-
-/// True for a document with no text: `[]` or a single empty paragraph.
-fn is_blank(blocks: &[Value]) -> bool {
-    blocks.iter().all(|b| {
-        b["type"] == "paragraph"
-            && b["content"].as_array().is_none_or(Vec::is_empty)
-            && b["children"].as_array().is_none_or(Vec::is_empty)
-    })
 }
 
 /// The `labels` argument: absent is `None` (keep the labels), a list of names

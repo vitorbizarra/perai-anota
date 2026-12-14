@@ -7381,6 +7381,13 @@ kbd {
   background: var(--bg-sidebar);
 }
 
+/* The quick note shortcut and the button that changes it (Settings › Background). */
+.shortcut-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 /* --- Version history ------------------------------------------------------ */
 
 .history-modal {

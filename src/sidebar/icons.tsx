@@ -745,3 +745,44 @@ export function TagIcon() {
     </svg>
   );
 }
+
+/** The system tray: a screen with a small icon at its bottom right corner. */
+export function TrayIcon() {
+  return (
+    <svg {...common}>
+      <rect x="1.8" y="2.5" width="12.4" height="9" rx="1.4" />
+      <path d="M5.5 14h5" />
+      <rect x="9.6" y="7.8" width="2.4" height="1.9" rx="0.4" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+/** A power symbol, for starting with the system. */
+export function PowerIcon() {
+  return (
+    <svg {...common}>
+      <path d="M8 2v5.5" />
+      <path d="M4.6 4.3a5 5 0 1 0 6.8 0" />
+    </svg>
+  );
+}
+
+/** A keyboard, for a shortcut. */
+export function KeyboardIcon() {
+  return (
+    <svg {...common}>
+      <rect x="1.5" y="4" width="13" height="8.5" rx="1.4" />
+      <path d="M4.3 6.9h.01M6.8 6.9h.01M9.3 6.9h.01M11.8 6.9h.01M5.2 9.8h5.6" />
+    </svg>
+  );
+}
+
+/** An inbox tray, where quick notes land. */
+export function InboxIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2 9.2 3.9 3.6a1 1 0 0 1 .9-.6h6.4a1 1 0 0 1 .9.6L14 9.2V12a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 12Z" />
+      <path d="M2 9.2h3.3l.9 1.6h3.6l.9-1.6H14" />
+    </svg>
+  );
+}

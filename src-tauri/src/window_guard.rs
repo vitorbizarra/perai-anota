@@ -30,7 +30,17 @@ pub fn acknowledge_close(ack: State<'_, CloseAck>) {
 }
 
 /// Closes the window if the page leaves a close request unanswered.
+/// Only the main window: the quick capture window closes without asking.
+/// Closing the main window for good quits the app, even while the quick
+/// capture window, hidden, is still open.
 pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
+    if window.label() != "main" {
+        return;
+    }
+    if matches!(event, WindowEvent::Destroyed) {
+        window.app_handle().exit(0);
+        return;
+    }
     if !matches!(event, WindowEvent::CloseRequested { .. }) {
         return;
     }

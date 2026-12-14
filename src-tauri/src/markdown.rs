@@ -904,6 +904,15 @@ fn collect_plain_text(blocks: &[Value], lines: &mut Vec<String>) {
     }
 }
 
+/// True for a document with no text: `[]` or only empty paragraphs.
+pub fn is_blank(blocks: &[Value]) -> bool {
+    blocks.iter().all(|b| {
+        b["type"] == "paragraph"
+            && b["content"].as_array().is_none_or(Vec::is_empty)
+            && b["children"].as_array().is_none_or(Vec::is_empty)
+    })
+}
+
 /// The text of all blocks, one line per block, for the search index. Mirrors
 /// `extractPlainText` in the frontend.
 pub fn plain_text(blocks: &[Value]) -> String {
