@@ -1598,6 +1598,82 @@ body.is-selecting-blocks {
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
+/* A Mermaid code block's switch between diagram and code, left of the copy
+   button (editor/mermaidPreview.ts). */
+.code-view-button {
+  position: absolute;
+  top: 6px;
+  right: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.3s 1s;
+}
+
+.bn-block-content[data-content-type="codeBlock"]:hover .code-view-button,
+.code-view-button:focus-visible {
+  opacity: 0.6;
+  transition-delay: 0.1s;
+}
+
+.bn-block-content[data-content-type="codeBlock"] .code-view-button:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* The diagram, centered in the code block's box, under its controls. */
+.mermaid-preview {
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 38px 20px 18px;
+  overflow-x: auto;
+  cursor: default;
+  user-select: none;
+  transition: opacity 0.15s;
+}
+
+.mermaid-preview.is-loading {
+  opacity: 0.5;
+}
+
+.mermaid-preview svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.mermaid-empty,
+.mermaid-error {
+  width: 100%;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.mermaid-error {
+  color: var(--danger);
+  opacity: 1;
+}
+
+.mermaid-error pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  font-size: 12px;
+  color: inherit;
+  opacity: 0.85;
+}
+
 /* Formulas (editor/math.tsx): a block centered on its line, inline ones in
    the text. Both open their editor on click. */
 .math-block {

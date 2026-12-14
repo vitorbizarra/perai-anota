@@ -1067,6 +1067,18 @@ mod tests {
     }
 
     #[test]
+    fn mermaid_code_blocks_keep_their_language() {
+        let blocks =
+            markdown_to_blocks("```mermaid\ngraph TD\n  A --> B\n```\n\n```mmd\npie\n```\n");
+        let languages: Vec<_> = blocks.iter().map(|b| &b["props"]["language"]).collect();
+        assert_eq!(languages, ["mermaid", "mermaid"]);
+        assert_eq!(
+            blocks_to_markdown(&blocks[..1]),
+            "```mermaid\ngraph TD\n  A --> B\n```"
+        );
+    }
+
+    #[test]
     fn parses_inline_and_block_formulas() {
         let blocks = markdown_to_blocks(
             "Euler: $e^{i\\pi} + 1 = 0$ e mais.\n\n$$\n\\int_0^1 x^2\\,dx\n$$\n\nNo meio $$a+b$$ do texto.",
