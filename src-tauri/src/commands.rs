@@ -421,22 +421,20 @@ pub async fn export_all_markdown(
     Ok(Some(display_path(&dir)))
 }
 
-/// What an import created: how many pages, and the first top-level one to open.
+/// What an import created: how many pages, the first top-level one to open,
+/// and, for folders, the files copied and the links that led nowhere.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImportResult {
     count: usize,
     first_id: Option<i64>,
+    #[serde(flatten)]
+    report: import::Report,
 }
 
-/// Stores imported pages under `parent_id`, refusing imports too large to be
-/// what the user meant (a whole drive picked by mistake, for example).
-fn store_import(
-    db: &Db,
-    workspace_id: i64,
-    parent_id: Option<i64>,
-    pages: &[ImportedPage],
-) -> Result<ImportResult, String> {
+/// Refuses imports too large to be what the user meant (a whole drive picked
+/// by mistake, for example).
+fn check_import_size(pages: &[ImportedPage]) -> Result<usize, String> {
     let count = import::count(pages);
     if count > import::MAX_PAGES {
         return Err(format!(
@@ -444,12 +442,53 @@ fn store_import(
             import::MAX_PAGES
         ));
     }
+    Ok(count)
+}
+
+/// Stores imported pages under `parent_id`.
+fn store_import(
+    db: &Db,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+    pages: &[ImportedPage],
+    report: import::Report,
+) -> Result<ImportResult, String> {
+    let count = check_import_size(pages)?;
     let ids =
         import::store(&mut *db.lock()?, workspace_id, parent_id, pages).map_err(to_message)?;
     Ok(ImportResult {
         count,
         first_id: ids.first().copied(),
+        report,
     })
+}
+
+/// Reads the folder `root` as `flavor`, brings its links and files along and
+/// stores its pages under `parent_id`.
+fn import_folder(
+    db: &Db,
+    media: &MediaDir,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+    root: &Path,
+    flavor: import::Flavor,
+) -> Result<ImportResult, String> {
+    let mut pages = import::read_folder_as(root, flavor).map_err(|e| format!("file error: {e}"))?;
+    // Checked before copying any file, so a refused import leaves nothing behind.
+    check_import_size(&pages)?;
+    let report = import::prepare(&mut pages, root, flavor, &media.0);
+    store_import(db, workspace_id, parent_id, &pages, report)
+}
+
+/// Asks for a folder and returns its path, or `None` if the user cancelled.
+fn pick_folder(app: &AppHandle, title: String) -> Result<Option<PathBuf>, String> {
+    let Some(folder) = app.dialog().file().set_title(title).blocking_pick_folder() else {
+        return Ok(None);
+    };
+    folder
+        .into_path()
+        .map(Some)
+        .map_err(|e| format!("invalid path: {e}"))
 }
 
 /// Asks for Markdown files and imports each as a page under `parent_id`, or at
@@ -476,7 +515,14 @@ pub async fn import_markdown_files(
         let path = file.into_path().map_err(|e| format!("invalid path: {e}"))?;
         pages.push(import::read_file(&path).map_err(|e| format!("file error: {e}"))?);
     }
-    store_import(&db, workspace_id, parent_id, &pages).map(Some)
+    store_import(
+        &db,
+        workspace_id,
+        parent_id,
+        &pages,
+        import::Report::default(),
+    )
+    .map(Some)
 }
 
 /// Imports one Markdown file dropped on the sidebar: its text, read by the
@@ -494,7 +540,13 @@ pub async fn import_markdown_text(
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
     let page = import::parse_page(&text, &stem);
-    store_import(&db, workspace_id, parent_id, &[page])
+    store_import(
+        &db,
+        workspace_id,
+        parent_id,
+        &[page],
+        import::Report::default(),
+    )
 }
 
 /// Asks for a folder, such as one made by "Export all", and imports its pages
@@ -503,23 +555,90 @@ pub async fn import_markdown_text(
 pub async fn import_markdown_folder(
     app: AppHandle,
     db: State<'_, Db>,
+    media: State<'_, MediaDir>,
     dialog_title: String,
     workspace_id: i64,
     parent_id: Option<i64>,
 ) -> Result<Option<ImportResult>, String> {
-    let Some(folder) = app
+    let Some(folder) = pick_folder(&app, dialog_title)? else {
+        return Ok(None);
+    };
+    import_folder(
+        &db,
+        &media,
+        workspace_id,
+        parent_id,
+        &folder,
+        import::Flavor::Markdown,
+    )
+    .map(Some)
+}
+
+/// Asks for an Obsidian vault and imports its notes, subfolders as subpages.
+#[tauri::command]
+pub async fn import_obsidian_vault(
+    app: AppHandle,
+    db: State<'_, Db>,
+    media: State<'_, MediaDir>,
+    dialog_title: String,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+) -> Result<Option<ImportResult>, String> {
+    let Some(folder) = pick_folder(&app, dialog_title)? else {
+        return Ok(None);
+    };
+    import_folder(
+        &db,
+        &media,
+        workspace_id,
+        parent_id,
+        &folder,
+        import::Flavor::Obsidian,
+    )
+    .map(Some)
+}
+
+/// Asks for the zip of a Notion export ("Markdown & CSV") and imports its pages.
+/// The zip is unpacked into a temporary folder, removed afterwards.
+#[tauri::command]
+pub async fn import_notion_export(
+    app: AppHandle,
+    db: State<'_, Db>,
+    media: State<'_, MediaDir>,
+    dialog_title: String,
+    workspace_id: i64,
+    parent_id: Option<i64>,
+) -> Result<Option<ImportResult>, String> {
+    let Some(file) = app
         .dialog()
         .file()
         .set_title(dialog_title)
-        .blocking_pick_folder()
+        .add_filter("Notion (zip)", &["zip"])
+        .blocking_pick_file()
     else {
         return Ok(None);
     };
-    let folder = folder
-        .into_path()
-        .map_err(|e| format!("invalid path: {e}"))?;
-    let pages = import::read_folder(&folder).map_err(|e| format!("file error: {e}"))?;
-    store_import(&db, workspace_id, parent_id, &pages).map(Some)
+    let zip = file.into_path().map_err(|e| format!("invalid path: {e}"))?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let temp =
+        std::env::temp_dir().join(format!("perai-anota-notion-{}-{stamp}", std::process::id()));
+    let result = import::extract_zip(&zip, &temp)
+        .and_then(|()| import::export_root(&temp))
+        .map_err(|e| format!("file error: {e}"))
+        .and_then(|root| {
+            import_folder(
+                &db,
+                &media,
+                workspace_id,
+                parent_id,
+                &root,
+                import::Flavor::Notion,
+            )
+        });
+    let _ = fs::remove_dir_all(&temp);
+    result.map(Some)
 }
 
 /// Asks where to save and writes a backup copy of the whole database. Files

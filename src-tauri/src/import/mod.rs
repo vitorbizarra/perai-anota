@@ -1,15 +1,36 @@
 //! Markdown import, the reverse of `export`: `.md` files become pages, and a
 //! folder laid out like an export (`Title.md` plus a `Title/` folder holding its
-//! subpages) becomes the same page tree.
+//! subpages) becomes the same page tree. Notion exports and Obsidian vaults are
+//! folders of the same kind, with a few habits of their own (see `Flavor`).
+
+mod notion;
+mod obsidian;
+mod resolve;
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
+use serde_json::Value;
 
 use crate::db::{labels, pages};
 use crate::markdown::{markdown_to_blocks, plain_text};
+
+pub use notion::{export_root, extract_zip};
+pub use resolve::{Missing, Report, prepare};
+
+/// Where a folder comes from, which decides how its files are read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Flavor {
+    /// Any folder of Markdown files, such as one made by "Export all".
+    Markdown,
+    /// An unzipped Notion export: names end in an id, databases are CSV files.
+    Notion,
+    /// An Obsidian vault: `![[embeds]]` find files anywhere in it, and `#tags`
+    /// in the text are labels.
+    Obsidian,
+}
 
 /// A page read from disk, not yet stored.
 #[derive(Debug, Default, PartialEq)]
@@ -20,6 +41,11 @@ pub struct ImportedPage {
     pub labels: Vec<String>,
     pub markdown: String,
     pub children: Vec<ImportedPage>,
+    /// The file the page was read from; relative links are resolved from it.
+    pub source: Option<PathBuf>,
+    /// The content, once `prepare` has resolved its links and attachments.
+    /// Without it, `store` converts `markdown`.
+    pub blocks: Option<Vec<Value>>,
 }
 
 /// Folders nested deeper than this are left out, so a link loop cannot recurse forever.
@@ -63,6 +89,16 @@ fn unquote(value: &str) -> String {
     value.to_string()
 }
 
+/// Adds `names` to `labels`, skipping blanks and names already there in any case.
+fn add_labels(labels: &mut Vec<String>, names: impl IntoIterator<Item = String>) {
+    for name in names {
+        let name = name.trim().trim_start_matches('#').trim().to_string();
+        if !name.is_empty() && !labels.iter().any(|u| u.eq_ignore_ascii_case(&name)) {
+            labels.push(name);
+        }
+    }
+}
+
 /// Label names in a front matter block: the `labels:` or `tags:` key, as a
 /// list of `- name` lines, a `[a, b]` list or a single value. Other keys are
 /// ignored. Obsidian-style `#tag` names lose the `#`.
@@ -97,13 +133,8 @@ fn front_matter_labels(block: &str) -> Vec<String> {
             names.push(unquote(value));
         }
     }
-    let mut unique: Vec<String> = Vec::new();
-    for name in names {
-        let name = name.trim().trim_start_matches('#').trim().to_string();
-        if !name.is_empty() && !unique.iter().any(|u| u.eq_ignore_ascii_case(&name)) {
-            unique.push(name);
-        }
-    }
+    let mut unique = Vec::new();
+    add_labels(&mut unique, names);
     unique
 }
 
@@ -155,14 +186,18 @@ pub fn parse_page(markdown: &str, file_title: &str) -> ImportedPage {
         icon,
         labels,
         markdown: rest.trim_start_matches(['\n', '\r']).to_string(),
-        children: Vec::new(),
+        ..Default::default()
     }
 }
 
-fn is_markdown(path: &Path) -> bool {
+fn has_extension(path: &Path, extensions: &[&str]) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown"))
+        .is_some_and(|e| extensions.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+fn is_markdown(path: &Path) -> bool {
+    has_extension(path, &["md", "markdown"])
 }
 
 fn stem(path: &Path) -> String {
@@ -171,10 +206,37 @@ fn stem(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// The page title a file or folder name gives: as is, or without the id a
+/// Notion export adds.
+fn title_from_name(name: &str, flavor: Flavor) -> String {
+    match flavor {
+        Flavor::Notion => notion::strip_id(name).to_string(),
+        _ => name.to_string(),
+    }
+}
+
 /// Reads one Markdown file as a page; text that is not UTF-8 is read lossily.
 pub fn read_file(path: &Path) -> io::Result<ImportedPage> {
+    read_file_as(path, Flavor::Markdown)
+}
+
+fn read_file_as(path: &Path, flavor: Flavor) -> io::Result<ImportedPage> {
     let bytes = fs::read(path)?;
-    Ok(parse_page(&String::from_utf8_lossy(&bytes), &stem(path)))
+    let mut page = parse_page(
+        &String::from_utf8_lossy(&bytes),
+        &title_from_name(&stem(path), flavor),
+    );
+    if flavor == Flavor::Obsidian {
+        add_labels(&mut page.labels, obsidian::inline_tags(&page.markdown));
+    }
+    page.source = Some(path.to_path_buf());
+    Ok(page)
 }
 
 /// Reads a folder as a list of pages, in name order. `Title.md` takes the
@@ -182,57 +244,86 @@ pub fn read_file(path: &Path) -> io::Result<ImportedPage> {
 /// becomes a page of its own named after it. Folders without any Markdown
 /// inside (images, for example) and hidden entries are left out.
 pub fn read_folder(dir: &Path) -> io::Result<Vec<ImportedPage>> {
-    read_folder_at(dir, 0)
+    read_folder_as(dir, Flavor::Markdown)
 }
 
-fn read_folder_at(dir: &Path, depth: usize) -> io::Result<Vec<ImportedPage>> {
+/// Like `read_folder`, reading the files as `flavor` has them.
+pub fn read_folder_as(dir: &Path, flavor: Flavor) -> io::Result<Vec<ImportedPage>> {
+    read_folder_at(dir, 0, flavor)
+}
+
+fn read_folder_at(dir: &Path, depth: usize, flavor: Flavor) -> io::Result<Vec<ImportedPage>> {
     if depth > MAX_DEPTH {
         return Ok(Vec::new());
     }
     let mut files = Vec::new();
+    let mut tables = Vec::new();
     let mut folders = Vec::new();
     for entry in fs::read_dir(dir)? {
         let path = entry?.path();
-        let hidden = path
-            .file_name()
-            .is_some_and(|n| n.to_string_lossy().starts_with('.'));
-        if hidden {
+        if file_name(&path).starts_with('.') {
             continue;
         }
         if path.is_dir() {
             folders.push(path);
         } else if is_markdown(&path) {
             files.push(path);
+        } else if flavor == Flavor::Notion && has_extension(&path, &["csv"]) {
+            tables.push(path);
         }
     }
-    let by_name = |a: &std::path::PathBuf, b: &std::path::PathBuf| {
-        stem(a).to_lowercase().cmp(&stem(b).to_lowercase())
-    };
+    let by_name = |a: &PathBuf, b: &PathBuf| stem(a).to_lowercase().cmp(&stem(b).to_lowercase());
     files.sort_by(by_name);
     folders.sort_by(by_name);
+    // A database comes as `Name.csv` (the rows its view shows) and, in newer
+    // exports, `Name_all.csv` (every row): the second one wins.
+    let table_names: Vec<String> = tables.iter().map(|t| stem(t).to_lowercase()).collect();
+    tables.retain(|t| !table_names.contains(&format!("{}_all", stem(t).to_lowercase())));
+
+    let mut used_folders: Vec<PathBuf> = Vec::new();
+    let mut take_folder = |name: &str| -> Option<PathBuf> {
+        let folder = folders
+            .iter()
+            .find(|f| file_name(f).eq_ignore_ascii_case(name) && !used_folders.contains(f))?;
+        used_folders.push(folder.clone());
+        Some(folder.clone())
+    };
 
     let mut pages = Vec::new();
-    let mut used_folders = Vec::new();
     for file in &files {
-        let mut page = read_file(file)?;
-        let name = stem(file);
-        if let Some(folder) = folders.iter().find(|f| {
-            f.file_name()
-                .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(&name))
-        }) {
-            page.children = read_folder_at(folder, depth + 1)?;
-            used_folders.push(folder.clone());
+        let mut page = read_file_as(file, flavor)?;
+        if let Some(folder) = take_folder(&stem(file)) {
+            page.children = read_folder_at(&folder, depth + 1, flavor)?;
         }
         pages.push(page);
     }
-    for folder in folders.iter().filter(|f| !used_folders.contains(f)) {
-        let children = read_folder_at(folder, depth + 1)?;
+    for table in &tables {
+        let name = stem(table);
+        let name = name.strip_suffix("_all").unwrap_or(&name).to_string();
+        let children = match take_folder(&name) {
+            Some(folder) => read_folder_at(&folder, depth + 1, flavor)?,
+            None => Vec::new(),
+        };
+        let child_titles: Vec<&str> = children.iter().map(|c| c.title.as_str()).collect();
+        let markdown = notion::table_markdown(&fs::read(table)?, &child_titles);
+        pages.push(ImportedPage {
+            title: title_from_name(&name, flavor),
+            markdown,
+            source: Some(table.clone()),
+            children,
+            ..Default::default()
+        });
+    }
+    let unused: Vec<PathBuf> = folders
+        .iter()
+        .filter(|f| !used_folders.contains(f))
+        .cloned()
+        .collect();
+    for folder in unused {
+        let children = read_folder_at(&folder, depth + 1, flavor)?;
         if !children.is_empty() {
             pages.push(ImportedPage {
-                title: folder
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
+                title: title_from_name(&file_name(&folder), flavor),
                 children,
                 ..Default::default()
             });
@@ -247,6 +338,40 @@ pub fn count(pages: &[ImportedPage]) -> usize {
     pages.iter().map(|p| 1 + count(&p.children)).sum()
 }
 
+/// Calls `f` on every page, parents before their subpages, in order. `prepare`
+/// numbers pages in this order, and `store` creates them in it.
+fn visit<'a>(pages: &'a [ImportedPage], f: &mut impl FnMut(&'a ImportedPage)) {
+    for page in pages {
+        f(page);
+        visit(&page.children, f);
+    }
+}
+
+/// The placeholder id `prepare` gives a link to the `index`-th imported page
+/// (in `visit` order), which `store` replaces with the page's id.
+fn placeholder_id(index: usize) -> i64 {
+    -(index as i64) - 1
+}
+
+/// Points links with placeholder ids at the pages created, in `visit` order.
+/// A placeholder with no page becomes a link by title.
+fn replace_placeholders(value: &mut Value, ids: &[i64]) {
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(|v| replace_placeholders(v, ids)),
+        Value::Object(map) => {
+            if map.get("type").and_then(Value::as_str) == Some("pageLink")
+                && let Some(id) = map.get_mut("props").and_then(|p| p.get_mut("pageId"))
+                && let Some(placeholder) = id.as_i64().filter(|id| *id < 0)
+            {
+                let index = usize::try_from(-placeholder - 1).ok();
+                *id = index.and_then(|i| ids.get(i)).copied().unwrap_or(0).into();
+            }
+            map.values_mut().for_each(|v| replace_placeholders(v, ids));
+        }
+        _ => {}
+    }
+}
+
 /// Stores `pages` (and their subpages) under `parent_id` in the workspace.
 /// Returns the ids of the top-level pages created, in order.
 pub fn store(
@@ -255,27 +380,46 @@ pub fn store(
     parent_id: Option<i64>,
     pages: &[ImportedPage],
 ) -> crate::db::Result<Vec<i64>> {
+    // Every page is created first, so links between them can get their ids.
+    let mut all_ids = Vec::new();
+    let ids = create_tree(conn, workspace_id, parent_id, pages, &mut all_ids)?;
     let mut created = Vec::new();
-    let ids = store_tree(conn, workspace_id, parent_id, pages, &mut created)?;
+    visit(pages, &mut |page| created.push(page));
+    for (page, &id) in created.iter().zip(&all_ids) {
+        let mut blocks = Value::Array(match &page.blocks {
+            Some(blocks) => blocks.clone(),
+            None => markdown_to_blocks(&page.markdown),
+        });
+        replace_placeholders(&mut blocks, &all_ids);
+        let Value::Array(blocks) = blocks else {
+            continue;
+        };
+        if blocks.is_empty() {
+            continue;
+        }
+        let content = serde_json::to_string(&blocks).unwrap_or_else(|_| "[]".into());
+        pages::save_page(conn, id, &page.title, &content, &plain_text(&blocks))?;
+    }
     // `[[Title]]` links to pages imported after the page that has them.
-    for id in created {
+    for id in all_ids {
         crate::db::links::resolve_page(conn, id)?;
     }
     Ok(ids)
 }
 
-/// Stores `pages` like `store`, adding every page created to `created`.
-fn store_tree(
+/// Creates `pages` and their subpages, with icons and labels but no content
+/// yet. Adds every id to `all_ids` in `visit` order; returns the top-level ones.
+fn create_tree(
     conn: &mut Connection,
     workspace_id: i64,
     parent_id: Option<i64>,
     pages: &[ImportedPage],
-    created_ids: &mut Vec<i64>,
+    all_ids: &mut Vec<i64>,
 ) -> crate::db::Result<Vec<i64>> {
     let mut ids = Vec::with_capacity(pages.len());
     for page in pages {
         let created = pages::create_page(conn, workspace_id, parent_id, &page.title)?;
-        created_ids.push(created.id);
+        all_ids.push(created.id);
         // An icon the app would refuse is dropped rather than failing the import.
         if let Ok(Some(icon)) = pages::normalize_icon(page.icon.as_deref()) {
             pages::set_page_icon(conn, created.id, Some(icon))?;
@@ -291,23 +435,12 @@ fn store_tree(
         if !label_ids.is_empty() {
             labels::set_page_labels(conn, created.id, &label_ids)?;
         }
-        let blocks = markdown_to_blocks(&page.markdown);
-        if !blocks.is_empty() {
-            let content = serde_json::to_string(&blocks).unwrap_or_else(|_| "[]".into());
-            pages::save_page(
-                conn,
-                created.id,
-                &page.title,
-                &content,
-                &plain_text(&blocks),
-            )?;
-        }
-        store_tree(
+        create_tree(
             conn,
             workspace_id,
             Some(created.id),
             &page.children,
-            created_ids,
+            all_ids,
         )?;
         ids.push(created.id);
     }
@@ -483,5 +616,147 @@ mod tests {
         );
         let backlinks = crate::db::links::backlinks(&conn, ids[1]).unwrap();
         assert_eq!(backlinks[0].id, ids[0]);
+    }
+
+    /// A fresh, empty folder for a test.
+    fn test_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("perai-anota-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn page_titled(conn: &Connection, title: &str) -> pages::Page {
+        let summary = pages::list_pages(conn, 1)
+            .unwrap()
+            .into_iter()
+            .find(|p| p.title == title)
+            .unwrap_or_else(|| panic!("no page {title}"));
+        pages::get_page(conn, summary.id).unwrap()
+    }
+
+    #[test]
+    fn imports_a_notion_export() {
+        let root = test_dir("notion");
+        let id = |n: u8| format!("{n:032x}");
+        let export = root.join(format!("Export-{}", id(9)));
+        let home = format!("Casa {}", id(1));
+        fs::create_dir_all(export.join(&home).join(format!("Tarefas {}", id(3)))).unwrap();
+        fs::write(
+            export.join(format!("{home}.md")),
+            format!(
+                "# Casa\n\nVer [Notas](Casa%20{0}/Notas%20{1}.md) e [Tarefas](Casa%20{0}/Tarefas%20{2}.csv).\n\n![planta.png](Casa%20{0}/planta.png)\n\n![sumiu](Casa%20{0}/sumiu.png)\n",
+                id(1),
+                id(2),
+                id(3)
+            ),
+        )
+        .unwrap();
+        fs::write(export.join(&home).join("planta.png"), b"png").unwrap();
+        fs::write(
+            export.join(&home).join(format!("Notas {}.md", id(2))),
+            format!("# Notas\n\nVolta para [Casa](../Casa%20{}.md)\n", id(1)),
+        )
+        .unwrap();
+        fs::write(
+            export.join(&home).join(format!("Tarefas {}.csv", id(3))),
+            "Name,Status\nPintar,Feito\n",
+        )
+        .unwrap();
+        fs::write(
+            export
+                .join(&home)
+                .join(format!("Tarefas {}_all.csv", id(3))),
+            "Name,Status\nPintar,Feito\nLavar,A fazer\n",
+        )
+        .unwrap();
+        fs::write(
+            export
+                .join(&home)
+                .join(format!("Tarefas {}", id(3)))
+                .join(format!("Pintar {}.md", id(4))),
+            "# Pintar\n\nStatus: Feito\n",
+        )
+        .unwrap();
+
+        let dir = export_root(&root).unwrap();
+        let mut pages = read_folder_as(&dir, Flavor::Notion).unwrap();
+        assert_eq!(pages.len(), 1);
+        let titles: Vec<&str> = pages[0].children.iter().map(|p| p.title.as_str()).collect();
+        assert_eq!(titles, vec!["Notas", "Tarefas"]);
+        assert_eq!(pages[0].children[1].children[0].title, "Pintar");
+
+        let media_dir = root.join("media");
+        let report = prepare(&mut pages, &dir, Flavor::Notion, &media_dir);
+        assert_eq!(report.attachments, 1);
+        assert_eq!(report.missing_count, 1);
+        assert_eq!(report.missing[0].page, "Casa");
+        assert!(report.missing[0].target.ends_with("sumiu.png"));
+
+        let mut conn = crate::db::open_in_memory().unwrap();
+        store(&mut conn, 1, None, &pages).unwrap();
+        let notas = page_titled(&conn, "Notas");
+        let tarefas = page_titled(&conn, "Tarefas");
+        let pintar = page_titled(&conn, "Pintar");
+        let casa = page_titled(&conn, "Casa");
+        assert!(casa.content.contains(&format!(r#""pageId":{}"#, notas.id)));
+        assert!(
+            casa.content
+                .contains(&format!(r#""pageId":{}"#, tarefas.id))
+        );
+        assert!(casa.content.contains("perai-media://"));
+        assert!(notas.content.contains(&format!(r#""pageId":{}"#, casa.id)));
+        assert!(tarefas.content.contains("Lavar"), "{}", tarefas.content);
+        assert!(
+            tarefas
+                .content
+                .contains(&format!(r#""pageId":{}"#, pintar.id))
+        );
+        assert_eq!(fs::read_dir(&media_dir).unwrap().count(), 1);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn imports_an_obsidian_vault() {
+        let root = test_dir("obsidian");
+        fs::create_dir_all(root.join(".obsidian")).unwrap();
+        fs::create_dir_all(root.join("Projetos")).unwrap();
+        fs::create_dir_all(root.join("anexos")).unwrap();
+        fs::write(root.join(".obsidian/app.json"), "{}").unwrap();
+        fs::write(root.join("anexos/foto.png"), b"png").unwrap();
+        fs::write(root.join("anexos/manual.pdf"), b"pdf").unwrap();
+        fs::write(
+            root.join("Início.md"),
+            "---\ntags: [diário]\n---\nOi #ideia. Ver [[Casa#Planta|a casa]], [[Projetos/Casa]] e [[Ainda não]].\n\n![[foto.png|300]]\n\n![[manual.pdf]]\n\n![[Casa]]\n\n![[perdida.png]]\n",
+        )
+        .unwrap();
+        fs::write(root.join("Projetos/Casa.md"), "Tarefas #projeto/casa\n").unwrap();
+
+        let mut pages = read_folder_as(&root, Flavor::Obsidian).unwrap();
+        let titles: Vec<&str> = pages.iter().map(|p| p.title.as_str()).collect();
+        assert_eq!(titles, vec!["Início", "Projetos"]);
+        assert_eq!(pages[0].labels, vec!["diário", "ideia"]);
+        assert_eq!(pages[1].children[0].labels, vec!["projeto/casa"]);
+
+        let report = prepare(&mut pages, &root, Flavor::Obsidian, &root.join(".media"));
+        assert_eq!(report.attachments, 2);
+        assert_eq!(report.missing_count, 1);
+        assert_eq!(report.missing[0].target, "perdida.png");
+
+        let mut conn = crate::db::open_in_memory().unwrap();
+        store(&mut conn, 1, None, &pages).unwrap();
+        let casa = page_titled(&conn, "Casa");
+        let inicio = page_titled(&conn, "Início");
+        let link = format!(r#""pageId":{}"#, casa.id);
+        assert_eq!(
+            inicio.content.matches(&link).count(),
+            3,
+            "{}",
+            inicio.content
+        );
+        assert!(inicio.content.contains(r#""title":"Ainda não""#));
+        assert!(inicio.content.contains(r#""type":"image""#));
+        assert!(inicio.content.contains(r#""type":"file""#));
+        fs::remove_dir_all(&root).unwrap();
     }
 }
