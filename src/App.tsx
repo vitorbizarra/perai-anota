@@ -58,8 +58,9 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, HistoryIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
+import { HistoryDialog } from "./history/HistoryDialog";
 import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
 import { hideSplash } from "./splash";
 import { Tour } from "./tour/Tour";
@@ -106,6 +107,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  /** The page whose version history is open, if any. */
+  const [historyPageId, setHistoryPageId] = useState<number | null>(null);
   /** The calendar shows in the editor area while no page is open. */
   const [calendarOpen, setCalendarOpen] = useState(false);
   /** The day the calendar opens on, when it was opened on one (e.g. from the start screen). */
@@ -270,6 +273,7 @@ function App() {
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const closeTrash = useCallback(() => setTrashOpen(false), []);
+  const closeHistory = useCallback(() => setHistoryPageId(null), []);
   const closeMoveTo = useCallback(() => setMoveTargetId(null), []);
   const dismissNotice = useCallback(() => setNotice(null), []);
 
@@ -787,6 +791,22 @@ function App() {
     ];
   }, [openPageId]);
 
+  /** Shows the page again after one of its versions was restored. */
+  const handleVersionRestored = useCallback(async () => {
+    const current = openPageRef.current;
+    if (!current) return;
+    try {
+      const fresh = await getPage(current.id);
+      autosaver.rememberContent(fresh.id, fresh.content);
+      setOpenPage(fresh);
+      setEditorRevision((revision) => revision + 1);
+      reloadPages();
+      setNotice({ kind: "info", text: t("historyRestored") });
+    } catch (err) {
+      showError(err);
+    }
+  }, [reloadPages, showError]);
+
   const handleExportAll = () =>
     runFileTask(async () => {
       await autosaver.flushAll();
@@ -976,6 +996,11 @@ function App() {
                     icon: <FullWidthIcon />,
                     checked: openPage.fullWidth,
                     onSelect: () => void handleToggleFullWidth(),
+                  },
+                  {
+                    label: "pageHistory",
+                    icon: <HistoryIcon />,
+                    onSelect: () => setHistoryPageId(openPage.id),
                   },
                   {
                     section: "menuSectionExport",
@@ -1200,6 +1225,15 @@ function App() {
           onOpen={(id) => void handleOpenTrashedPage(id)}
           onError={showError}
           onClose={closeTrash}
+        />
+      )}
+
+      {historyPageId !== null && historyPageId === openPage?.id && (
+        <HistoryDialog
+          pageId={historyPageId}
+          onRestored={() => void handleVersionRestored()}
+          onError={showError}
+          onClose={closeHistory}
         />
       )}
 

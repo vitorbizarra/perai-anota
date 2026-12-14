@@ -8,6 +8,7 @@ pub mod pages;
 pub mod recurrence;
 pub mod search;
 pub mod trash;
+pub mod versions;
 pub mod workspaces;
 
 use std::path::Path;
@@ -37,6 +38,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0015_label_carried.sql"),
     include_str!("../../migrations/0016_event_reminder.sql"),
     include_str!("../../migrations/0017_page_links.sql"),
+    include_str!("../../migrations/0018_page_versions.sql"),
 ];
 
 /// Opens (or creates) the database file and brings the schema up to date.

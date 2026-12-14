@@ -19,6 +19,7 @@ use crate::db::links::{self, Backlink};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
+use crate::db::versions::{self, PageVersion, VersionSummary};
 use crate::db::workspaces::{self, Workspace};
 use crate::export::{self, ExportPage};
 use crate::import::{self, ImportedPage};
@@ -315,6 +316,23 @@ pub async fn delete_page(
 #[tauri::command]
 pub async fn list_backlinks(db: State<'_, Db>, id: i64) -> Result<Vec<Backlink>, String> {
     links::backlinks(&*db.lock()?, id).map_err(to_message)
+}
+
+/// The earlier versions of page `id`, newest first.
+#[tauri::command]
+pub async fn list_page_versions(db: State<'_, Db>, id: i64) -> Result<Vec<VersionSummary>, String> {
+    versions::list_versions(&*db.lock()?, id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn get_page_version(db: State<'_, Db>, id: i64) -> Result<PageVersion, String> {
+    versions::get_version(&*db.lock()?, id).map_err(to_message)
+}
+
+/// Puts version `id` back on its page, keeping the page's current state as a version.
+#[tauri::command]
+pub async fn restore_page_version(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    versions::restore_version(&mut *db.lock()?, id).map_err(to_message)
 }
 
 #[tauri::command]

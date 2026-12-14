@@ -177,6 +177,9 @@ live in a single SQLite file that you can back up or move whenever you want.
 
 - **Local-first**: one SQLite file on your computer, and the app never goes online unless you let
   it check for updates or ask for a link card.
+- **Version history** of each page: earlier states are kept as you write (and before every edit by
+  an AI assistant), compared line by line with the changed words marked, and restored in one
+  click. Old versions thin out to one a day, then one a week.
 - **Export** a page or a whole workspace as Markdown, a page as PDF, or copy a page as Markdown;
   **import** Markdown files or exported folders back as pages. Labels travel as front matter
   (`labels:`, and `tags:` from other apps on import).
@@ -494,6 +497,10 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 
 - **Local-first**: um arquivo SQLite no seu computador, e o app nunca acessa a rede, a menos que
   você permita que ele procure atualizações ou peça um cartão de link.
+- **Histórico de versões** de cada página: estados anteriores são guardados enquanto você escreve
+  (e antes de cada edição de um assistente de IA), comparados linha a linha com as palavras
+  alteradas marcadas, e restaurados em um clique. As versões antigas rareiam para uma por dia,
+  depois uma por semana.
 - **Exporte** uma página ou um workspace inteiro em Markdown, uma página em PDF, ou copie uma
   página como Markdown; **importe** arquivos Markdown ou pastas exportadas de volta como páginas.
   As etiquetas vão no front matter (`labels:`, e na importação também `tags:` de outros apps).

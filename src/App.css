@@ -7381,6 +7381,259 @@ kbd {
   background: var(--bg-sidebar);
 }
 
+/* --- Version history ------------------------------------------------------ */
+
+.history-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(960px, calc(100vw - 64px));
+  height: min(720px, calc(100vh - 48px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-modal);
+
+  --diff-added: rgba(46, 160, 67, 0.14);
+  --diff-added-strong: rgba(46, 160, 67, 0.32);
+  --diff-added-text: #2b8a3e;
+}
+
+[data-theme="dark"] .history-modal {
+  --diff-added: rgba(63, 185, 80, 0.16);
+  --diff-added-strong: rgba(63, 185, 80, 0.38);
+  --diff-added-text: #57d06a;
+}
+
+.history-modal .settings-header {
+  align-items: flex-start;
+  padding-left: 20px;
+}
+
+.history-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* The versions, newest first, by day: like the settings' left column. */
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding: 12px 10px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-sidebar);
+}
+
+.history-day {
+  padding: 12px 10px 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.history-day:first-child {
+  padding-top: 2px;
+}
+
+.history-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-entry:hover {
+  background: var(--bg-hover);
+}
+
+.history-entry.selected {
+  background: var(--bg-selected);
+  font-weight: 500;
+}
+
+.history-entry-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.history-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.history-compare {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.history-compare-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px 0;
+}
+
+.history-compare-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.history-compare-label .select select {
+  max-width: 320px;
+}
+
+.history-stats {
+  display: inline-flex;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-stat-added {
+  color: var(--diff-added-text);
+}
+
+.history-stat-removed {
+  color: var(--danger);
+}
+
+.history-direction {
+  margin: 8px 20px 0;
+}
+
+.history-diff {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 20px 20px;
+}
+
+.history-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 56px 24px;
+  text-align: center;
+}
+
+.history-empty .settings-description {
+  max-width: 420px;
+}
+
+/* The two versions' Markdown, line by line. */
+.diff {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-family: ui-monospace, "Cascadia Code", "Segoe UI Mono", Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.diff-line {
+  display: flex;
+  min-height: 1.6em;
+}
+
+.diff-sign {
+  flex: none;
+  width: 24px;
+  color: var(--text-muted);
+  text-align: center;
+  user-select: none;
+}
+
+.diff-text {
+  flex: 1;
+  min-width: 0;
+  padding-right: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-line.added {
+  background: var(--diff-added);
+}
+
+.diff-line.added .diff-sign {
+  color: var(--diff-added-text);
+}
+
+.diff-line.removed {
+  background: var(--danger-soft);
+}
+
+.diff-line.removed .diff-sign {
+  color: var(--danger);
+}
+
+.diff ins {
+  border-radius: 3px;
+  background: var(--diff-added-strong);
+  text-decoration: none;
+}
+
+.diff del {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--danger) 30%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--danger) 70%, transparent);
+}
+
+/* A run of unchanged lines, folded: a click shows them. */
+.diff-fold {
+  display: block;
+  width: 100%;
+  padding: 4px 12px;
+  border: 0;
+  border-block: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  color: var(--text-muted);
+  font: inherit;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.diff-fold:first-child {
+  border-top: 0;
+}
+
+.diff-fold:last-child {
+  border-bottom: 0;
+}
+
+.diff-fold:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
 .context-menu {
   position: fixed;
   right: auto;
