@@ -742,8 +742,7 @@ body.is-resizing-sidebar {
 
 /* At the start of the tab bar while the sidebar is collapsed. */
 .sidebar-expand {
-  align-self: center;
-  margin: 0 4px 0 2px;
+  margin-left: 4px;
 }
 
 .sidebar {
@@ -1146,24 +1145,27 @@ body.is-resizing-sidebar {
   overflow-y: auto;
 }
 
-/* Tabs (tabs/TabBar.tsx): the active one joins the page under it. */
+/* Tabs (tabs/TabBar.tsx). The active tab has the page's color and no
+   border, and curves out at its base into the page under it; the others are
+   soft pills over the sidebar's color. */
 .tab-bar {
   display: flex;
   align-items: flex-end;
   flex: none;
   height: 42px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--border);
+  padding: 0 8px 0 4px;
   background: var(--bg-sidebar);
 }
 
 .tab-strip {
   display: flex;
   align-items: flex-end;
-  gap: 2px;
+  gap: 4px;
   flex: 1;
   min-width: 0;
   height: 100%;
+  /* Room for the active tab's curves at both ends. */
+  padding: 0 10px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -1172,18 +1174,18 @@ body.is-resizing-sidebar {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   flex: 0 1 200px;
   min-width: 72px;
-  height: 34px;
-  padding: 0 6px 0 10px;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
+  height: 28px;
+  margin-bottom: 4px;
+  padding: 0 4px 0 10px;
+  border-radius: var(--radius);
   color: var(--text-muted);
   font-size: 13px;
   cursor: default;
   user-select: none;
+  transition: background 0.12s, color 0.12s;
 }
 
 .tab:hover {
@@ -1192,11 +1194,34 @@ body.is-resizing-sidebar {
 }
 
 .tab.active {
-  height: 35px;
-  margin-bottom: -1px;
-  border-color: var(--border);
+  z-index: 1;
+  height: 34px;
+  margin-bottom: 0;
+  padding-bottom: 2px;
+  border-radius: 10px 10px 0 0;
   background: var(--bg);
   color: var(--text);
+}
+
+/* The curves where the active tab meets the page. */
+.tab.active::before,
+.tab.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+
+.tab.active::before {
+  left: -10px;
+  background: radial-gradient(circle at 0 0, transparent 9.5px, var(--bg) 10px);
+}
+
+.tab.active::after {
+  right: -10px;
+  background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--bg) 10px);
 }
 
 .tab:focus-visible {
@@ -1214,23 +1239,13 @@ body.is-resizing-sidebar {
   opacity: 0.5;
 }
 
-.tab.drop-before::before,
-.tab.drop-after::after {
-  content: "";
-  position: absolute;
-  top: 7px;
-  bottom: 7px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--accent);
+/* Where a dragged tab would land. */
+.tab.drop-before {
+  box-shadow: -3px 0 0 -1px var(--accent);
 }
 
-.tab.drop-before::before {
-  left: -2px;
-}
-
-.tab.drop-after::after {
-  right: -2px;
+.tab.drop-after {
+  box-shadow: 3px 0 0 -1px var(--accent);
 }
 
 .tab-title {
@@ -1263,7 +1278,7 @@ body.is-resizing-sidebar {
 }
 
 .tab-close:hover {
-  background: var(--bg-selected);
+  background: var(--bg-hover);
   color: var(--text);
 }
 
@@ -1272,9 +1287,15 @@ body.is-resizing-sidebar {
   height: 12px;
 }
 
+/* Centered on the tabs, which sit at the bottom of the bar. */
+.tab-new,
+.tab-bar .sidebar-expand {
+  align-self: flex-end;
+  margin-bottom: 6px;
+}
+
 .tab-new {
-  align-self: center;
-  margin-left: 4px;
+  margin-left: 6px;
 }
 
 /* Back, forward and the page's path (tabs/NavBar.tsx), with the page's tools at the end. */
