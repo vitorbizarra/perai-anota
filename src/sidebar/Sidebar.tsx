@@ -308,118 +308,121 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside className="sidebar">
-      <div className="sidebar-top">
-        <div className="sidebar-top-main">{header}</div>
-        <button
-          type="button"
-          className="icon-button"
-          onClick={onCollapse}
-          aria-label={t("collapseSidebar")}
-          title={`${t("collapseSidebar")} (${SIDEBAR_SHORTCUT_LABEL})`}
-        >
-          <PanelLeftIcon />
-        </button>
-      </div>
-      <button type="button" className="sidebar-search" onClick={onSearch} data-tour="search">
-        <SearchIcon />
-        <span className="sidebar-search-label">{t("search")}</span>
-        <kbd>{SEARCH_SHORTCUT_LABEL}</kbd>
-      </button>
-      <button
-        type="button"
-        className={homeSelected ? "sidebar-home selected" : "sidebar-home"}
-        aria-current={homeSelected ? "page" : undefined}
-        onClick={onHome}
-      >
-        <HomeIcon />
-        {t("home")}
-      </button>
-      <button
-        type="button"
-        className={calendarOpen ? "sidebar-home sidebar-calendar selected" : "sidebar-home sidebar-calendar"}
-        aria-current={calendarOpen ? "page" : undefined}
-        onClick={onCalendar}
-        data-tour="calendar"
-      >
-        <CalendarIcon />
-        {t("calendar")}
-      </button>
-      <div className="sidebar-header" data-tour="pages">
-        <span className="sidebar-heading">{t("pagesHeading")}</span>
-        <span className="sidebar-header-actions">
-          {labels.length > 0 && (
-            <LabelFilterButton
-              labels={labels}
-              selected={filterLabels.map((label) => label.id)}
-              onChange={setLabelFilter}
-              editing={labelEditing}
-            />
-          )}
+      {/* Everything but the footer scrolls, so Trash and Settings stay in view. */}
+      <div className="sidebar-scroll">
+        <div className="sidebar-top">
+          <div className="sidebar-top-main">{header}</div>
           <button
             type="button"
             className="icon-button"
-            onClick={() => onCreate(null)}
-            aria-label={t("newPage")}
-            title={t("newPage")}
+            onClick={onCollapse}
+            aria-label={t("collapseSidebar")}
+            title={`${t("collapseSidebar")} (${SIDEBAR_SHORTCUT_LABEL})`}
           >
-            <PlusIcon />
+            <PanelLeftIcon />
           </button>
-        </span>
+        </div>
+        <button type="button" className="sidebar-search" onClick={onSearch} data-tour="search">
+          <SearchIcon />
+          <span className="sidebar-search-label">{t("search")}</span>
+          <kbd>{SEARCH_SHORTCUT_LABEL}</kbd>
+        </button>
+        <button
+          type="button"
+          className={homeSelected ? "sidebar-home selected" : "sidebar-home"}
+          aria-current={homeSelected ? "page" : undefined}
+          onClick={onHome}
+        >
+          <HomeIcon />
+          {t("home")}
+        </button>
+        <button
+          type="button"
+          className={calendarOpen ? "sidebar-home sidebar-calendar selected" : "sidebar-home sidebar-calendar"}
+          aria-current={calendarOpen ? "page" : undefined}
+          onClick={onCalendar}
+          data-tour="calendar"
+        >
+          <CalendarIcon />
+          {t("calendar")}
+        </button>
+        <div className="sidebar-header" data-tour="pages">
+          <span className="sidebar-heading">{t("pagesHeading")}</span>
+          <span className="sidebar-header-actions">
+            {labels.length > 0 && (
+              <LabelFilterButton
+                labels={labels}
+                selected={filterLabels.map((label) => label.id)}
+                onChange={setLabelFilter}
+                editing={labelEditing}
+              />
+            )}
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => onCreate(null)}
+              aria-label={t("newPage")}
+              title={t("newPage")}
+            >
+              <PlusIcon />
+            </button>
+          </span>
+        </div>
+        {filtering && (
+          <ActiveLabelFilter
+            labels={filterLabels}
+            onRemove={(id) => setLabelFilter((current) => current.filter((other) => other !== id))}
+            onClear={() => setLabelFilter([])}
+          />
+        )}
+        {filtering && matches.size === 0 && (
+          <p className="label-filter-empty">{t("labelFilterEmpty")}</p>
+        )}
+        <ul
+          className={dropHint?.id === null ? "page-tree drop-root" : "page-tree"}
+          role="tree"
+          onDragOver={handleTreeDragOver}
+          onDrop={handleTreeDrop}
+        >
+          {renderLevel(null, 0)}
+        </ul>
+        {rowMenu && (
+          <ContextMenu
+            x={rowMenu.x}
+            y={rowMenu.y}
+            onClose={closeRowMenu}
+            entries={[
+              {
+                label: t("addSubpage"),
+                icon: <PlusIcon />,
+                onSelect: () => handleCreateChild(rowMenu.pageId),
+              },
+              {
+                label: t("rename"),
+                icon: <PencilIcon />,
+                onSelect: () => setRenamingId(rowMenu.pageId),
+              },
+              {
+                label: t("moveTo"),
+                icon: <MoveIcon />,
+                onSelect: () => onMoveTo(rowMenu.pageId),
+              },
+              {
+                label: t(rowMenuFavorite ? "removePageFavorite" : "addPageFavorite"),
+                icon: <StarIcon filled={rowMenuFavorite} />,
+                onSelect: () => onToggleFavorite(rowMenu.pageId, !rowMenuFavorite),
+              },
+              "separator",
+              {
+                label: t("moveToTrash"),
+                icon: <TrashIcon />,
+                danger: true,
+                onSelect: () => onDelete(rowMenu.pageId),
+              },
+            ]}
+          />
+        )}
       </div>
-      {filtering && (
-        <ActiveLabelFilter
-          labels={filterLabels}
-          onRemove={(id) => setLabelFilter((current) => current.filter((other) => other !== id))}
-          onClear={() => setLabelFilter([])}
-        />
-      )}
-      {filtering && matches.size === 0 && (
-        <p className="label-filter-empty">{t("labelFilterEmpty")}</p>
-      )}
-      <ul
-        className={dropHint?.id === null ? "page-tree drop-root" : "page-tree"}
-        role="tree"
-        onDragOver={handleTreeDragOver}
-        onDrop={handleTreeDrop}
-      >
-        {renderLevel(null, 0)}
-      </ul>
-      {rowMenu && (
-        <ContextMenu
-          x={rowMenu.x}
-          y={rowMenu.y}
-          onClose={closeRowMenu}
-          entries={[
-            {
-              label: t("addSubpage"),
-              icon: <PlusIcon />,
-              onSelect: () => handleCreateChild(rowMenu.pageId),
-            },
-            {
-              label: t("rename"),
-              icon: <PencilIcon />,
-              onSelect: () => setRenamingId(rowMenu.pageId),
-            },
-            {
-              label: t("moveTo"),
-              icon: <MoveIcon />,
-              onSelect: () => onMoveTo(rowMenu.pageId),
-            },
-            {
-              label: t(rowMenuFavorite ? "removePageFavorite" : "addPageFavorite"),
-              icon: <StarIcon filled={rowMenuFavorite} />,
-              onSelect: () => onToggleFavorite(rowMenu.pageId, !rowMenuFavorite),
-            },
-            "separator",
-            {
-              label: t("moveToTrash"),
-              icon: <TrashIcon />,
-              danger: true,
-              onSelect: () => onDelete(rowMenu.pageId),
-            },
-          ]}
-        />
-      )}
       {footer}
     </aside>
   );
