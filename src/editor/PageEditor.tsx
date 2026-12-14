@@ -28,7 +28,7 @@ import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../
 import type { Label } from "../api/labels";
 import type { Page } from "../api/pages";
 import { getLanguage, t } from "../i18n";
-import { ImageIcon, PageIcon, RedoIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
+import { ImageIcon, PageIcon, RedoIcon, SigmaIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
@@ -47,6 +47,7 @@ import { PageOutline } from "./PageOutline";
 import { PageCover, randomCover } from "./PageCover";
 import { PageLabels, type LabelActions } from "./PageLabels";
 import { withCurrentLinkTitles } from "./pageLinks";
+import { openNextMathEditor } from "./math";
 
 interface PageEditorProps {
   /** Mount with `key={page.id}`: the editor reads `page.content` only once. */
@@ -298,6 +299,39 @@ export function PageEditor(props: PageEditorProps) {
     },
   };
 
+  /** "/fórmula": a formula on its own line, with its editor open. */
+  const mathBlockItem: DefaultReactSuggestionItem = {
+    title: t("slashMathTitle"),
+    subtext: t("slashMathSubtext"),
+    aliases: t("slashMathAliases").split(","),
+    group: editor.dictionary.slash_menu.code_block.group,
+    icon: <SigmaIcon />,
+    onItemClick: () => {
+      openNextMathEditor();
+      const current = editor.getTextCursorPosition().block;
+      const formula = { type: "math" as const, props: { latex: "" } };
+      // An empty line becomes the formula; otherwise it goes after the line.
+      if (current.type === "paragraph" && inlineToText(current.content).trim() === "") {
+        editor.replaceBlocks([current], [formula]);
+      } else {
+        editor.insertBlocks([formula], current, "after");
+      }
+    },
+  };
+
+  /** A formula inside the sentence, with its editor open. */
+  const inlineMathItem: DefaultReactSuggestionItem = {
+    title: t("slashInlineMathTitle"),
+    subtext: t("slashInlineMathSubtext"),
+    aliases: t("slashInlineMathAliases").split(","),
+    group: editor.dictionary.slash_menu.code_block.group,
+    icon: <SigmaIcon />,
+    onItemClick: () => {
+      openNextMathEditor();
+      editor.insertInlineContent([{ type: "inlineMath", props: { latex: "" } }, " "]);
+    },
+  };
+
   const getSlashMenuItems = async (query: string) => {
     const items = combineByGroup(
       getDefaultReactSlashMenuItems(editor),
@@ -307,6 +341,10 @@ export function PageEditor(props: PageEditorProps) {
     const paragraph = editor.dictionary.slash_menu.paragraph.title;
     const index = items.findIndex((item) => item.title === paragraph) + 1;
     items.splice(index, 0, createSubpageItem);
+    // Right after "Code block", inside the same group.
+    const code = editor.dictionary.slash_menu.code_block.title;
+    const codeIndex = items.findIndex((item) => item.title === code) + 1;
+    items.splice(codeIndex > 0 ? codeIndex : items.length, 0, mathBlockItem, inlineMathItem);
     return filterSuggestionItems(items, query);
   };
 

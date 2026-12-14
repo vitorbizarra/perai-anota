@@ -68,7 +68,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FocusIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { HistoryDialog } from "./history/HistoryDialog";
 import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
@@ -79,7 +79,7 @@ import { setUpdateDialogOpen } from "./updates/updates";
 import { markTourSeen, tourSeen } from "./tour/tourState";
 import { tourSteps } from "./tour/tourSteps";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
-import { SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
+import { FOCUS_SHORTCUT_LABEL, SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
 import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
@@ -153,6 +153,11 @@ function App() {
     () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
   );
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
+  /**
+   * Focus mode: only the open page's text, centered, without the sidebar or
+   * the page toolbar. Lasts until turned off or no page is open.
+   */
+  const [focusMode, setFocusMode] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
@@ -319,11 +324,43 @@ function App() {
         event.preventDefault();
         event.stopPropagation();
         setSidebarCollapsed((collapsed) => !collapsed);
+      } else if (
+        (event.ctrlKey || event.metaKey) &&
+        event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === "f"
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        setFocusMode((on) => !on);
       }
     };
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, []);
+
+  // Focus mode belongs to pages: going home or to the calendar ends it.
+  useEffect(() => {
+    if (selectedId === null) setFocusMode(false);
+  }, [selectedId]);
+
+  const focused = focusMode && openPage !== null && trashedPage === null;
+
+  // Esc also leaves focus mode, when nothing else on screen takes it (a menu,
+  // a dialog, the find bar...).
+  useEffect(() => {
+    if (!focused) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const busyElsewhere = document.querySelector(
+        "[role='dialog'], [role='menu'], [role='listbox'], .bn-suggestion-menu, .find-bar, .bn-toolbar",
+      );
+      if (busyElsewhere) return;
+      setFocusMode(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [focused]);
 
   const closeSearch = useCallback(() => setSearchOpen(false), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
@@ -1016,11 +1053,11 @@ function App() {
 
   return (
     <div
-      className={sidebarCollapsed ? "app sidebar-collapsed" : "app"}
+      className={focused ? "app focus-mode" : sidebarCollapsed ? "app sidebar-collapsed" : "app"}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
     >
-      {!sidebarCollapsed && <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} />}
-      {!sidebarCollapsed && (
+      {!sidebarCollapsed && !focused && <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} />}
+      {!sidebarCollapsed && !focused && (
         <Sidebar
           pages={pages}
           labels={labels}
@@ -1074,7 +1111,18 @@ function App() {
       )}
 
       <main className="content">
-        {sidebarCollapsed && (
+        {focused && (
+          <button
+            type="button"
+            className="focus-exit"
+            onClick={() => setFocusMode(false)}
+            title={`${t("exitFocusMode")} (${FOCUS_SHORTCUT_LABEL} · Esc)`}
+          >
+            <FocusIcon />
+            {t("exitFocusMode")}
+          </button>
+        )}
+        {sidebarCollapsed && !focused && (
           <button
             type="button"
             className="icon-button sidebar-expand"
@@ -1085,7 +1133,7 @@ function App() {
             <PanelLeftIcon />
           </button>
         )}
-        {openPage && (
+        {openPage && !focused && (
           <div className="page-toolbar">
             <div className="page-toolbar-group">
               {/* PageEditor renders its undo and redo buttons here. */}
@@ -1106,6 +1154,12 @@ function App() {
                     icon: <FullWidthIcon />,
                     checked: openPage.fullWidth,
                     onSelect: () => void handleToggleFullWidth(),
+                  },
+                  {
+                    label: "focusMode",
+                    icon: <FocusIcon />,
+                    shortcut: FOCUS_SHORTCUT_LABEL,
+                    onSelect: () => setFocusMode(true),
                   },
                   {
                     label: "pageHistory",

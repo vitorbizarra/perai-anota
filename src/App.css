@@ -355,6 +355,48 @@ body.is-resizing-sidebar {
   grid-template-columns: 1fr;
 }
 
+/* Focus mode: only the page's text, centered, with room above it. The page
+   outline is hidden too; a faint button in the corner leaves the mode. */
+.app.focus-mode {
+  grid-template-columns: 1fr;
+}
+
+.app.focus-mode .page-outline-anchor {
+  display: none;
+}
+
+.app.focus-mode .page-editor {
+  padding-top: 12vh;
+}
+
+.focus-exit {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.25;
+  transition: opacity 0.2s, background 0.15s, border-color 0.15s;
+}
+
+.focus-exit:hover,
+.focus-exit:focus-visible {
+  opacity: 1;
+  border-color: var(--border);
+  background: var(--bg-sidebar);
+}
+
 /* Positioning context for the workspace menu, so it spans the sidebar width. */
 .sidebar-top {
   position: relative;
@@ -1596,6 +1638,190 @@ body.is-selecting-blocks {
 .code-language-button.open {
   opacity: 1;
   background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* A Mermaid code block's switch between diagram and code, left of the copy
+   button (editor/mermaidPreview.ts). */
+.code-view-button {
+  position: absolute;
+  top: 6px;
+  right: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.3s 1s;
+}
+
+.bn-block-content[data-content-type="codeBlock"]:hover .code-view-button,
+.code-view-button:focus-visible {
+  opacity: 0.6;
+  transition-delay: 0.1s;
+}
+
+.bn-block-content[data-content-type="codeBlock"] .code-view-button:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* The diagram, centered in the code block's box, under its controls. */
+.mermaid-preview {
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 38px 20px 18px;
+  overflow-x: auto;
+  cursor: default;
+  user-select: none;
+  transition: opacity 0.15s;
+}
+
+.mermaid-preview.is-loading {
+  opacity: 0.5;
+}
+
+.mermaid-preview svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.mermaid-empty,
+.mermaid-error {
+  width: 100%;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.mermaid-error {
+  color: var(--danger);
+  opacity: 1;
+}
+
+.mermaid-error pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  font-size: 12px;
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* Formulas (editor/math.tsx): a block centered on its line, inline ones in
+   the text. Both open their editor on click. */
+.math-block {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.math-block:hover,
+.math-block.is-editing {
+  background: var(--bg-hover);
+}
+
+.math-block .katex-display {
+  margin: 0;
+}
+
+.math-inline {
+  padding: 0 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.math-inline:hover,
+.math-inline.is-editing {
+  background: var(--bg-hover);
+}
+
+.bn-editor[contenteditable="false"] :is(.math-block, .math-inline) {
+  cursor: default;
+}
+
+.bn-editor[contenteditable="false"] :is(.math-block, .math-inline):hover {
+  background: none;
+}
+
+.math-empty {
+  color: var(--text-muted);
+  font-size: 0.9em;
+  font-style: italic;
+}
+
+.math-editor {
+  position: fixed;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(420px, calc(100vw - 16px));
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+}
+
+.math-editor-field {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sidebar);
+  color: var(--text);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 13px;
+  /* Grows with the LaTeX, where the webview can. */
+  field-sizing: content;
+  min-height: 34px;
+  max-height: 160px;
+  resize: none;
+  outline: none;
+}
+
+.math-editor-field:focus {
+  border-color: var(--accent);
+}
+
+.math-editor-preview {
+  max-height: 200px;
+  padding: 4px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+
+.math-editor-preview .katex-display {
+  margin: 4px 0;
+}
+
+.math-editor-hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* A menu item's keyboard shortcut (editor/PageMenu.tsx). */
+.menu-item-shortcut {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 /* The language menu: the app's menu, with a search field above a list that

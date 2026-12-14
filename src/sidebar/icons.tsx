@@ -152,6 +152,25 @@ export function PageIcon() {
   );
 }
 
+/** A summation sign: a formula. */
+export function SigmaIcon() {
+  return (
+    <svg {...common}>
+      <path d="M12 3.5V2.5H4l4.5 5.5L4 13.5h8v-1" />
+    </svg>
+  );
+}
+
+/** Corners of a frame around the text: focus mode. */
+export function FocusIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3" />
+      <path d="M5.5 6.5h5M5.5 9.5h5" />
+    </svg>
+  );
+}
+
 export function SunIcon() {
   return (
     <svg {...common}>
