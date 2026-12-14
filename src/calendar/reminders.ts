@@ -78,7 +78,7 @@ export function reminderText(event: CalendarEvent, now: Date): string {
 let permission: Promise<boolean> | null = null;
 
 /** Whether the system lets the app show notifications, asking once. */
-function notificationsAllowed(): Promise<boolean> {
+export function notificationsAllowed(): Promise<boolean> {
   permission ??= isPermissionGranted()
     .then((granted) => granted || requestPermission().then((answer) => answer === "granted"))
     .catch(() => false);

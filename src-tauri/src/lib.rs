@@ -1,5 +1,6 @@
 pub mod app_paths;
 mod auto_backup;
+mod background;
 mod commands;
 pub mod db;
 pub mod export;
@@ -65,7 +66,32 @@ pub fn run_mcp(args: &[String]) -> i32 {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    // First, so a second launch only brings this one's window back. Debug
+    // builds share the installed app's identifier, so they skip it, or a
+    // development run would only bring the installed app forward.
+    if !cfg!(debug_assertions) {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            background::show_main(app);
+        }));
+    }
+    builder
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .arg(background::AUTOSTART_ARG)
+                // Its own entry, so a development build never replaces the installed app's.
+                .app_name(if cfg!(debug_assertions) {
+                    "Perai Anota Dev"
+                } else {
+                    "Perai Anota"
+                })
+                .build(),
+        )
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(background::on_shortcut)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
@@ -86,6 +112,21 @@ pub fn run() {
             app.manage(Db(Mutex::new(conn)));
             app.manage(MediaDir(media_dir));
             app.manage(auto_backup::State::load(&data_dir));
+            let background = background::State::load(&data_dir);
+            let settings = background.get();
+            app.manage(background);
+            if let Err(e) = background::apply_tray(app.handle()) {
+                eprintln!("perai-anota: cannot show the tray icon: {e}");
+            }
+            if let Err(e) = background::apply_shortcut(app.handle(), &settings) {
+                eprintln!("perai-anota: cannot register the quick capture shortcut: {e}");
+            }
+            // Started with the system, the app waits in the tray; otherwise
+            // the window, created hidden, shows now.
+            let autostarted = std::env::args().any(|a| a == background::AUTOSTART_ARG);
+            if !(autostarted && settings.close_to_tray) {
+                background::show_main(app.handle());
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 loop {
@@ -148,6 +189,7 @@ pub fn run() {
             commands::export_all_markdown,
             commands::import_markdown_files,
             commands::import_markdown_folder,
+            commands::import_markdown_text,
             commands::backup_database,
             commands::get_auto_backup,
             commands::choose_auto_backup_folder,
@@ -163,6 +205,14 @@ pub fn run() {
             updater::check_for_update,
             updater::install_update,
             window_guard::acknowledge_close,
+            background::get_background_settings,
+            background::set_background_settings,
+            background::set_autostart,
+            background::set_inbox_page,
+            background::set_tray_labels,
+            background::quick_capture,
+            background::show_main_window,
+            background::quit_app,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

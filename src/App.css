@@ -708,8 +708,18 @@ body.is-resizing-sidebar {
 .sidebar {
   display: flex;
   flex-direction: column;
+  min-height: 0;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border);
+  overflow: hidden;
+}
+
+/* The scrolling part of the sidebar; the footer (Trash, Settings) stays below it. */
+.sidebar-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -5049,6 +5059,7 @@ kbd {
 
 .sidebar-actions {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 2px;
   padding: 8px 6px 12px;
@@ -7379,6 +7390,13 @@ kbd {
   padding: 12px 20px;
   border-top: 1px solid var(--border);
   background: var(--bg-sidebar);
+}
+
+/* The quick note shortcut and the button that changes it (Settings › Background). */
+.shortcut-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
 /* --- Version history ------------------------------------------------------ */

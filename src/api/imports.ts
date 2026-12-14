@@ -27,3 +27,13 @@ export function importMarkdownFolder(
 ): Promise<ImportResult | null> {
   return invoke("import_markdown_folder", { dialogTitle, workspaceId, parentId });
 }
+
+/** Imports a Markdown file dropped on the sidebar, from its name and text. */
+export function importMarkdownText(
+  workspaceId: number,
+  parentId: number | null,
+  fileName: string,
+  text: string,
+): Promise<ImportResult> {
+  return invoke("import_markdown_text", { workspaceId, parentId, fileName, text });
+}

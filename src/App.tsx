@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import {
@@ -25,9 +26,18 @@ import {
   type Label,
 } from "./api/labels";
 import { onAutoBackup } from "./api/autoBackup";
+import {
+  cachedBackgroundSettings,
+  getBackgroundSettings,
+  onBackgroundSettings,
+  quitApp,
+  setInboxPage,
+  setTrayLabels,
+} from "./api/background";
+import { showTrayHintOnce } from "./trayHint";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { formatRecentTime, formatShortDate, formatTrashDate } from "./dateFormats";
-import { importMarkdownFiles, importMarkdownFolder, type ImportResult } from "./api/imports";
+import { importMarkdownFiles, importMarkdownFolder, importMarkdownText, type ImportResult } from "./api/imports";
 import { deleteFromTrash, restorePage, trashPage } from "./api/trash";
 import {
   createWorkspace,
@@ -58,7 +68,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, HistoryIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { HistoryDialog } from "./history/HistoryDialog";
 import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
@@ -74,7 +84,7 @@ import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
 import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
 import { acknowledgeClose, dataVersion } from "./api/app";
-import { cleanUpUnusedMedia } from "./api/media";
+import { cleanUpUnusedMedia, saveMedia } from "./api/media";
 import { printWithTitle } from "./print";
 import { useTheme } from "./theme";
 import { useConfirm } from "./ui/confirm";
@@ -93,6 +103,14 @@ function releaseImage(previous: string | null | undefined, next: string | null):
   cleanUpUnusedMedia([previous]).catch((err: unknown) => console.error("Media cleanup failed", err));
 }
 
+/** The block that shows a dropped file: an image, video or audio player, or a file link. */
+function fileBlockType(file: File): "image" | "video" | "audio" | "file" {
+  if (file.type.startsWith("image/")) return "image";
+  if (file.type.startsWith("video/")) return "video";
+  if (file.type.startsWith("audio/")) return "audio";
+  return "file";
+}
+
 function App() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceId] = useState<number | null>(null);
@@ -109,6 +127,8 @@ function App() {
   const [trashOpen, setTrashOpen] = useState(false);
   /** The page whose version history is open, if any. */
   const [historyPageId, setHistoryPageId] = useState<number | null>(null);
+  /** The page quick notes go to, for the page menu's switch. */
+  const [inboxPageId, setInboxPageId] = useState<number | null>(null);
   /** The calendar shows in the editor area while no page is open. */
   const [calendarOpen, setCalendarOpen] = useState(false);
   /** The day the calendar opens on, when it was opened on one (e.g. from the start screen). */
@@ -210,39 +230,74 @@ function App() {
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
   useEffect(() => {
+    const refresh = async () => {
+      setExternalRevision((revision) => revision + 1);
+      reloadPages();
+      reloadLabels();
+      listWorkspaces().then(setWorkspaces).catch(showError);
+      const current = openPageRef.current;
+      if (!current || autosaver.hasPending(current.id)) return;
+      const fresh = await getPage(current.id);
+      if (fresh.deletedAt !== null) {
+        setSelectedId(null);
+        return;
+      }
+      // Our own saves also change the page; only remount the editor when the
+      // stored content differs from what this app last wrote or loaded.
+      const known = autosaver.lastWrittenContent(current.id) ?? current.content;
+      if (fresh.content !== known) {
+        autosaver.rememberContent(fresh.id, fresh.content);
+        setOpenPage(fresh);
+        setEditorRevision((revision) => revision + 1);
+      }
+    };
     let lastVersion: number | null = null;
     const timer = setInterval(() => {
       dataVersion()
         .then(async (version) => {
           const changed = lastVersion !== null && version !== lastVersion;
           lastVersion = version;
-          if (!changed) return;
-          setExternalRevision((revision) => revision + 1);
-          reloadPages();
-          reloadLabels();
-          listWorkspaces().then(setWorkspaces).catch(showError);
-          const current = openPageRef.current;
-          if (!current || autosaver.hasPending(current.id)) return;
-          const fresh = await getPage(current.id);
-          if (fresh.deletedAt !== null) {
-            setSelectedId(null);
-            return;
-          }
-          // Our own saves also change the page; only remount the editor when the
-          // stored content differs from what this app last wrote or loaded.
-          const known = autosaver.lastWrittenContent(current.id) ?? current.content;
-          if (fresh.content !== known) {
-            autosaver.rememberContent(fresh.id, fresh.content);
-            setOpenPage(fresh);
-            setEditorRevision((revision) => revision + 1);
-          }
+          if (changed) await refresh();
         })
         .catch(() => {
           // The page may have been deleted meanwhile; the next tick retries.
         });
     }, EXTERNAL_CHANGES_POLL_MS);
-    return () => clearInterval(timer);
+    // A quick note goes through this app's own connection, which the data
+    // version does not count: the quick capture window says so instead.
+    const unlisten = listen<number>("pages-changed", () => {
+      getBackgroundSettings().catch(() => {});
+      refresh().catch(() => {});
+    });
+    return () => {
+      clearInterval(timer);
+      void unlisten.then((stop) => stop());
+    };
   }, [reloadPages, reloadLabels, showError]);
+
+  // Running in the background: the tray menu in the app's language, quitting
+  // from the tray, and opening a page asked for by the quick capture window.
+  useEffect(() => {
+    setTrayLabels({ open: t("trayOpen"), capture: t("trayCapture"), quit: t("trayQuit") }).catch(
+      (error: unknown) => console.error("Failed to set the tray menu", error),
+    );
+  }, [language]);
+
+  useEffect(() => {
+    const stopSettings = onBackgroundSettings((settings) => setInboxPageId(settings.inboxPageId));
+    getBackgroundSettings().catch((error: unknown) => console.error("Failed to read background settings", error));
+    const unlistenQuit = listen("quit-requested", () => {
+      void autosaver.flushAll().finally(() => void quitApp());
+    });
+    const unlistenOpen = listen<number>("open-page", (event) => {
+      void openPageAnywhereRef.current(event.payload);
+    });
+    return () => {
+      stopSettings();
+      void unlistenQuit.then((stop) => stop());
+      void unlistenOpen.then((stop) => stop());
+    };
+  }, []);
 
   useEffect(
     () =>
@@ -283,6 +338,14 @@ function App() {
       const saved = await autosaver.flushAll();
       // Answer before asking anything, since the user may take a while.
       void acknowledgeClose();
+      // Kept running in the tray: hide instead. Edits not saved stay in memory
+      // and are retried, so there is nothing to ask.
+      if (cachedBackgroundSettings()?.closeToTray) {
+        event.preventDefault();
+        await getCurrentWindow().hide();
+        showTrayHintOnce();
+        return;
+      }
       if (
         !saved &&
         !(await confirm({
@@ -542,6 +605,52 @@ function App() {
     setPages([]);
     setWorkspaceId(id);
   };
+
+  /**
+   * Files dropped on the sidebar: a Markdown file becomes a page with its
+   * text, any other file a page holding it (an image, video or audio shows
+   * as such), titled with the file's name. Opens the last page made.
+   */
+  const handleDropFiles = async (files: File[], parentId: number | null) => {
+    if (workspaceId === null || files.length === 0) return;
+    let lastId: number | null = null;
+    let made = 0;
+    for (const file of files) {
+      try {
+        if (/\.(md|markdown)$/i.test(file.name)) {
+          const result = await importMarkdownText(workspaceId, parentId, file.name, await file.text());
+          lastId = result.firstId ?? lastId;
+        } else {
+          const url = await saveMedia(file);
+          const title = file.name.replace(/\.[^.]+$/, "") || file.name;
+          const page = await createPage(workspaceId, parentId, title);
+          const block = { type: fileBlockType(file), props: { url, name: file.name } };
+          await savePage(page.id, title, JSON.stringify([block]), file.name);
+          lastId = page.id;
+        }
+        made++;
+      } catch (err) {
+        showError(err);
+      }
+    }
+    reloadPages();
+    if (lastId !== null) setSelectedId(lastId);
+    if (made > 1) setNotice({ kind: "info", text: format("filesDropped", { count: String(made) }) });
+  };
+
+  /** Opens a page of any workspace, switching to its workspace if needed. */
+  const openPageAnywhere = async (id: number) => {
+    try {
+      const page = await getPage(id);
+      if (page.deletedAt !== null) return;
+      if (page.workspaceId !== workspaceId) await switchWorkspace(page.workspaceId);
+      setSelectedId(id);
+    } catch (err) {
+      showError(err);
+    }
+  };
+  const openPageAnywhereRef = useRef(openPageAnywhere);
+  openPageAnywhereRef.current = openPageAnywhere;
 
   const handleCreateWorkspace = async (fields: WorkspaceFields) => {
     try {
@@ -922,6 +1031,7 @@ function App() {
           onRename={handleRenamePage}
           onDelete={handleTrashPage}
           onMove={handleMovePage}
+          onDropFiles={(files, parentId) => void handleDropFiles(files, parentId)}
           onMoveTo={setMoveTargetId}
           onToggleFavorite={(id, favorite) => void handleToggleFavorite(id, favorite)}
           onSearch={() => setSearchOpen(true)}
@@ -1001,6 +1111,13 @@ function App() {
                     label: "pageHistory",
                     icon: <HistoryIcon />,
                     onSelect: () => setHistoryPageId(openPage.id),
+                  },
+                  {
+                    label: "useAsInbox",
+                    icon: <InboxIcon />,
+                    checked: inboxPageId === openPage.id,
+                    onSelect: () =>
+                      void setInboxPage(inboxPageId === openPage.id ? null : openPage.id).catch(showError),
                   },
                   {
                     section: "menuSectionExport",
@@ -1199,6 +1316,10 @@ function App() {
             setCalendarOpen(false);
             setSidebarCollapsed(false);
             setTourOpen(true);
+          }}
+          onOpenPage={(id) => {
+            setSettingsOpen(false);
+            void openPageAnywhere(id);
           }}
           onClose={closeSettings}
         />
