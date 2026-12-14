@@ -26,6 +26,53 @@ fn page_link(id: i64, title: String) -> Value {
     json!({ "type": "pageLink", "props": { "pageId": id, "title": title } })
 }
 
+/// A link or image met while parsing, as `markdown_to_blocks_with` shows it
+/// to the caller.
+pub struct LinkRef<'a> {
+    /// The target as written (for `[[Note|alias]]`, `Note`).
+    pub url: &'a str,
+    /// `![...](...)` or `![[...]]` rather than a link.
+    pub image: bool,
+    /// Written as `[[...]]` or `![[...]]`.
+    pub wiki: bool,
+}
+
+/// Where a caller sends a link or image (importers use it to point links at
+/// imported pages and copied attachments).
+pub enum LinkTarget {
+    /// As written.
+    Keep,
+    /// Another URL, e.g. a stored file's `perai-media://` URL.
+    Url(String),
+    /// A link to a page with this id and title. Importers pass placeholder
+    /// ids for pages not stored yet.
+    Page { id: i64, title: String },
+    /// No link: only its text (or an image's alt text) stays.
+    Plain,
+}
+
+/// Link targets that `LinkTarget` sends through the parser, behind marks no
+/// Markdown target can start with.
+const RESOLVED_PAGE_MARK: &str = "\u{0}page:";
+const PLAIN_MARK: &str = "\u{0}plain";
+
+fn mark_target(target: LinkTarget, url: &str) -> String {
+    match target {
+        LinkTarget::Keep => url.to_string(),
+        LinkTarget::Url(url) => url,
+        LinkTarget::Page { id, title } => format!("{RESOLVED_PAGE_MARK}{id}\u{0}{title}"),
+        LinkTarget::Plain => PLAIN_MARK.to_string(),
+    }
+}
+
+/// The page a marked target points to, as `(id, title)`.
+fn marked_page(target: &str) -> Option<(i64, String)> {
+    let (id, title) = target
+        .strip_prefix(RESOLVED_PAGE_MARK)?
+        .split_once('\u{0}')?;
+    Some((id.parse().ok()?, title.to_string()))
+}
+
 // --- Markdown -> BlockNote ---------------------------------------------------
 
 /// The languages of BlockNote's code block, as `(id, other aliases)`: a block
@@ -278,11 +325,14 @@ enum Frame {
     Cell(Inline),
 }
 
-struct Builder {
+type Resolver<'r> = &'r mut dyn FnMut(&LinkRef) -> LinkTarget;
+
+struct Builder<'r> {
     stack: Vec<Frame>,
+    resolve: Option<Resolver<'r>>,
 }
 
-impl Builder {
+impl Builder<'_> {
     /// The inline collector that receives text at this point, if any.
     fn inline(&mut self) -> Option<&mut Inline> {
         match self.stack.last_mut()? {
@@ -376,11 +426,41 @@ impl Builder {
             | Tag::Strikethrough
             | Tag::Link { .. }
             | Tag::Image { .. } => {
+                // The caller's say on where the link or image goes, if it has one.
+                let resolved = match (&tag, self.resolve.as_mut()) {
+                    (
+                        Tag::Link {
+                            link_type,
+                            dest_url,
+                            ..
+                        }
+                        | Tag::Image {
+                            link_type,
+                            dest_url,
+                            ..
+                        },
+                        Some(resolve),
+                    ) => {
+                        let link = LinkRef {
+                            url: dest_url,
+                            image: matches!(tag, Tag::Image { .. }),
+                            wiki: matches!(link_type, LinkType::WikiLink { .. }),
+                        };
+                        match resolve(&link) {
+                            LinkTarget::Keep => None,
+                            target => Some(mark_target(target, dest_url)),
+                        }
+                    }
+                    _ => None,
+                };
                 if let Some(inline) = self.inline() {
                     match tag {
                         Tag::Emphasis => inline.styles.italic += 1,
                         Tag::Strong => inline.styles.bold += 1,
                         Tag::Strikethrough => inline.styles.strike += 1,
+                        Tag::Link { .. } if resolved.is_some() => {
+                            inline.link = Some((resolved.unwrap_or_default(), Vec::new()))
+                        }
                         Tag::Link {
                             link_type: LinkType::WikiLink { .. },
                             dest_url,
@@ -392,7 +472,8 @@ impl Builder {
                             inline.link = Some((dest_url.to_string(), Vec::new()))
                         }
                         Tag::Image { dest_url, .. } => {
-                            inline.image = Some((dest_url.to_string(), String::new()))
+                            let url = resolved.unwrap_or_else(|| dest_url.to_string());
+                            inline.image = Some((url, String::new()))
                         }
                         _ => {}
                     }
@@ -425,6 +506,14 @@ impl Builder {
                             if let Some((href, content)) = inline.link.take() {
                                 let content: Vec<Value> =
                                     content.into_iter().map(unmark_display_math).collect();
+                                if href == PLAIN_MARK {
+                                    inline.items.extend(content);
+                                    return;
+                                }
+                                if let Some((id, title)) = marked_page(&href) {
+                                    inline.items.push(page_link(id, title));
+                                    return;
+                                }
                                 inline.items.push(match page_link_id(&href) {
                                     _ if href.starts_with(WIKI_LINK_MARK) => page_link(
                                         0,
@@ -441,7 +530,14 @@ impl Builder {
                         }
                         TagEnd::Image => {
                             if let Some((url, alt)) = inline.image.take() {
-                                inline.items.push(json!({ "__image": url, "alt": alt }));
+                                if url == PLAIN_MARK {
+                                    inline.push_text(&alt, false);
+                                } else if let Some((id, title)) = marked_page(&url) {
+                                    // An embedded note (`![[Note]]`) links to its page.
+                                    inline.push_node(page_link(id, title));
+                                } else {
+                                    inline.items.push(json!({ "__image": url, "alt": alt }));
+                                }
                             }
                         }
                         _ => {}
@@ -490,10 +586,20 @@ impl Builder {
                         self.push_block(json!({ "type": "math", "props": { "latex": latex } }));
                     }
                 }
-                (Some((url, alt)), _) => self.push_block(json!({
-                    "type": "image",
-                    "props": { "url": url, "caption": alt },
-                })),
+                (Some((url, alt)), _) => {
+                    // `![[notes.pdf]]` embeds a stored file that is no image.
+                    let kind = media::name_from_url(&url).map(media::kind);
+                    self.push_block(match kind {
+                        Some(kind) if kind != media::Kind::Image => json!({
+                            "type": kind.block_type(),
+                            "props": { "url": url, "name": alt },
+                        }),
+                        _ => json!({
+                            "type": "image",
+                            "props": { "url": url, "caption": alt },
+                        }),
+                    })
+                }
                 (None, Some(block)) => self.push_block(block),
                 (None, None) => self.push_block(paragraph(inline.into_content())),
             },
@@ -595,6 +701,18 @@ fn heading_level(level: HeadingLevel) -> u8 {
 /// Parses Markdown into BlockNote blocks (partial blocks: BlockNote fills in
 /// ids and default props when the page is opened).
 pub fn markdown_to_blocks(markdown: &str) -> Vec<Value> {
+    parse_blocks(markdown, None)
+}
+
+/// Like `markdown_to_blocks`, asking `resolve` where each link and image goes.
+pub fn markdown_to_blocks_with(
+    markdown: &str,
+    resolve: &mut dyn FnMut(&LinkRef) -> LinkTarget,
+) -> Vec<Value> {
+    parse_blocks(markdown, Some(resolve))
+}
+
+fn parse_blocks(markdown: &str, resolve: Option<Resolver<'_>>) -> Vec<Value> {
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
         | Options::ENABLE_TASKLISTS
@@ -602,6 +720,7 @@ pub fn markdown_to_blocks(markdown: &str) -> Vec<Value> {
         | Options::ENABLE_MATH;
     let mut builder = Builder {
         stack: vec![Frame::Root(Vec::new())],
+        resolve,
     };
     for event in Parser::new_ext(markdown, options) {
         match event {
@@ -1283,6 +1402,46 @@ Depois"
     fn empty_markdown_gives_no_blocks() {
         assert!(markdown_to_blocks("").is_empty());
         assert_eq!(blocks_to_markdown(&[]), "");
+    }
+
+    #[test]
+    fn a_resolver_redirects_links_and_images() {
+        let mut seen = Vec::new();
+        let blocks = markdown_to_blocks_with(
+            "Ver [aqui](Outra%20abc.md), [[Nota#Seção|n]] e [site](https://x.com) e [foi](gone.md)\n\n![foto](img/a.png)\n\n![[doc.pdf]]\n\n![[Nota]]",
+            &mut |link| {
+                seen.push((link.url.to_string(), link.image, link.wiki));
+                match link.url {
+                    "Outra%20abc.md" => LinkTarget::Page {
+                        id: -1,
+                        title: "Outra".into(),
+                    },
+                    "Nota#Seção" | "Nota" => LinkTarget::Page {
+                        id: -2,
+                        title: "Nota".into(),
+                    },
+                    "img/a.png" => LinkTarget::Url("perai-media://aa-1.png".into()),
+                    "doc.pdf" => LinkTarget::Url("perai-media://bb-2.pdf".into()),
+                    "gone.md" => LinkTarget::Plain,
+                    _ => LinkTarget::Keep,
+                }
+            },
+        );
+        assert!(seen.contains(&("Nota#Seção".to_string(), false, true)));
+        assert!(seen.contains(&("doc.pdf".to_string(), true, true)));
+        let content = &blocks[0]["content"];
+        assert_eq!(content[1]["props"]["pageId"], -1);
+        assert_eq!(content[1]["props"]["title"], "Outra");
+        assert_eq!(content[3]["props"]["title"], "Nota");
+        assert_eq!(content[5]["href"], "https://x.com");
+        assert_eq!(content[6]["text"], " e ");
+        assert_eq!(content[7]["text"], "foi");
+        assert_eq!(blocks[1]["type"], "image");
+        assert_eq!(blocks[1]["props"]["url"], "perai-media://aa-1.png");
+        assert_eq!(blocks[2]["type"], "file");
+        assert_eq!(blocks[2]["props"]["url"], "perai-media://bb-2.pdf");
+        assert_eq!(blocks[3]["content"][0]["type"], "pageLink");
+        assert_eq!(blocks[3]["content"][0]["props"]["pageId"], -2);
     }
 
     #[test]

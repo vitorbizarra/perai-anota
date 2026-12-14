@@ -37,7 +37,15 @@ import {
 import { showTrayHintOnce } from "./trayHint";
 import { backupDatabase, exportAllMarkdown, exportPageMarkdown } from "./api/exports";
 import { formatRecentTime, formatShortDate, formatTrashDate } from "./dateFormats";
-import { importMarkdownFiles, importMarkdownFolder, importMarkdownText, type ImportResult } from "./api/imports";
+import {
+  importMarkdownFiles,
+  importMarkdownFolder,
+  importMarkdownText,
+  importNotionExport,
+  importObsidianVault,
+  type ImportResult,
+} from "./api/imports";
+import { ImportSummaryDialog } from "./import/ImportSummaryDialog";
 import { deleteFromTrash, restorePage, trashPage } from "./api/trash";
 import {
   createWorkspace,
@@ -125,6 +133,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  /** What the last import of a folder, Notion export or vault brought, while shown. */
+  const [importSummary, setImportSummary] = useState<ImportResult | null>(null);
   /** The page whose version history is open, if any. */
   const [historyPageId, setHistoryPageId] = useState<number | null>(null);
   /** The page quick notes go to, for the page menu's switch. */
@@ -368,6 +378,7 @@ function App() {
   const closeHistory = useCallback(() => setHistoryPageId(null), []);
   const closeMoveTo = useCallback(() => setMoveTargetId(null), []);
   const dismissNotice = useCallback(() => setNotice(null), []);
+  const closeImportSummary = useCallback(() => setImportSummary(null), []);
 
   // Write pending edits before the window closes.
   useEffect(() => {
@@ -972,17 +983,32 @@ function App() {
     }, "exportAllDone");
 
   /**
-   * Imports Markdown files or a folder under `parentId` (or at the top level),
-   * then opens the first page imported.
+   * Imports Markdown files, a folder, a Notion export or an Obsidian vault under
+   * `parentId` (or at the top level), then opens the first page imported. Files
+   * get a notice; the others a summary of what came along and what did not.
    */
-  const handleImport = async (source: "files" | "folder", parentId: number | null) => {
+  const handleImport = async (
+    source: "files" | "folder" | "notion" | "obsidian",
+    parentId: number | null,
+  ) => {
     if (busy || workspaceId === null) return;
     setBusy(true);
     try {
-      const result: ImportResult | null =
-        source === "files"
-          ? await importMarkdownFiles(t("importFilesDialogTitle"), workspaceId, parentId)
-          : await importMarkdownFolder(t("importFolderDialogTitle"), workspaceId, parentId);
+      let result: ImportResult | null;
+      switch (source) {
+        case "files":
+          result = await importMarkdownFiles(t("importFilesDialogTitle"), workspaceId, parentId);
+          break;
+        case "folder":
+          result = await importMarkdownFolder(t("importFolderDialogTitle"), workspaceId, parentId);
+          break;
+        case "notion":
+          result = await importNotionExport(t("importNotionDialogTitle"), workspaceId, parentId);
+          break;
+        case "obsidian":
+          result = await importObsidianVault(t("importObsidianDialogTitle"), workspaceId, parentId);
+          break;
+      }
       if (!result) return;
       if (result.count === 0) {
         setNotice({ kind: "info", text: t("importNothing") });
@@ -991,13 +1017,17 @@ function App() {
       reloadPages();
       if (result.firstId !== null) setSelectedId(result.firstId);
       setSettingsOpen(false);
-      setNotice({
-        kind: "info",
-        text:
-          result.count === 1
-            ? t("importDoneOne")
-            : format("importDoneMany", { count: String(result.count) }),
-      });
+      if (source === "files") {
+        setNotice({
+          kind: "info",
+          text:
+            result.count === 1
+              ? t("importDoneOne")
+              : format("importDoneMany", { count: String(result.count) }),
+        });
+      } else {
+        setImportSummary(result);
+      }
     } catch (err) {
       showError(err);
       reloadPages();
@@ -1362,6 +1392,8 @@ function App() {
           onBackup={handleBackup}
           onImportFiles={() => void handleImport("files", null)}
           onImportFolder={() => void handleImport("folder", null)}
+          onImportNotion={() => void handleImport("notion", null)}
+          onImportObsidian={() => void handleImport("obsidian", null)}
           onStartTour={() => {
             setSettingsOpen(false);
             // Start from the start screen, where every part of the tour is visible.
@@ -1377,6 +1409,10 @@ function App() {
           }}
           onClose={closeSettings}
         />
+      )}
+
+      {importSummary && (
+        <ImportSummaryDialog result={importSummary} onClose={closeImportSummary} />
       )}
 
       {movingPage && workspaceId !== null && (

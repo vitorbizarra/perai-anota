@@ -37,7 +37,9 @@ import {
   DatabaseIcon,
   DownloadIcon,
   FileTextIcon,
+  ArchiveIcon,
   FolderIcon,
+  NotebookIcon,
   GlobeIcon,
   HomeIcon,
   InfoIcon,
@@ -162,6 +164,8 @@ interface SettingsDialogProps {
   onBackup: () => void;
   onImportFiles: () => void;
   onImportFolder: () => void;
+  onImportNotion: () => void;
+  onImportObsidian: () => void;
   onStartTour: () => void;
   /** Opens a page, such as the quick notes' inbox, closing the settings. */
   onOpenPage: (id: number) => void;
@@ -939,7 +943,7 @@ function HolidaysGroup() {
 
 function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
   const { workspaceName, canExportAll, busy, onExportAll, onBackup, info } = props;
-  const { onImportFiles, onImportFolder } = props;
+  const { onImportFiles, onImportFolder, onImportNotion, onImportObsidian } = props;
   return (
     <>
       <section className="settings-group">
@@ -998,6 +1002,28 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
             action={
               <button type="button" className="button" onClick={onImportFolder} disabled={busy}>
                 <FolderIcon />
+                {t("importAction")}
+              </button>
+            }
+          />
+          <SettingRow
+            icon={<ArchiveIcon />}
+            title={t("importNotion")}
+            description={t("importNotionDescription")}
+            action={
+              <button type="button" className="button" onClick={onImportNotion} disabled={busy}>
+                <ArchiveIcon />
+                {t("importAction")}
+              </button>
+            }
+          />
+          <SettingRow
+            icon={<NotebookIcon />}
+            title={t("importObsidian")}
+            description={t("importObsidianDescription")}
+            action={
+              <button type="button" className="button" onClick={onImportObsidian} disabled={busy}>
+                <NotebookIcon />
                 {t("importAction")}
               </button>
             }

@@ -442,6 +442,27 @@ export function FolderIcon() {
   );
 }
 
+/** A box with a lid: a zip archive to import. */
+export function ArchiveIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2" y="2.8" width="12" height="3.2" rx="0.8" />
+      <path d="M3 6v6.7A1.3 1.3 0 0 0 4.3 14h7.4a1.3 1.3 0 0 0 1.3-1.3V6" />
+      <path d="M6.5 8.8h3" />
+    </svg>
+  );
+}
+
+/** A bound notebook: a vault of notes to import. */
+export function NotebookIcon() {
+  return (
+    <svg {...common}>
+      <path d="M4 2h7.7A1.3 1.3 0 0 1 13 3.3v9.4a1.3 1.3 0 0 1-1.3 1.3H4z" />
+      <path d="M4 2v12M2.5 5h3M2.5 8h3M2.5 11h3M7 5.5h3.5" />
+    </svg>
+  );
+}
+
 export function UploadIcon() {
   return (
     <svg {...common}>

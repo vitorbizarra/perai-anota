@@ -346,14 +346,30 @@ export const en: Record<MessageKey, string> = {
     "Each .md file becomes a page. Its title and icon come from the file's heading, the way export writes it.",
   importAction: "Import",
   importFolder: "Import folder",
-  importFolderDescription:
-    "A folder made by “Export all pages” comes back with its subpages in place. Any folder of .md files works too.",
   importSubpages: "Import subpages from Markdown",
   importFilesDialogTitle: "Choose the Markdown files to import",
   importFolderDialogTitle: "Choose the folder to import",
   importDoneOne: "1 page imported",
   importDoneMany: "{count} pages imported",
   importNothing: "No Markdown files found to import.",
+  importFolderDescription:
+    "A folder from “Export all pages” comes back with its subpages in place. Any folder of .md files works too, with the images they show.",
+  importNotion: "Import from Notion",
+  importNotionDescription:
+    "Choose the .zip of a Notion export in “Markdown & CSV”. Pages come back with their subpages, images and the links between them; databases become tables.",
+  importNotionDialogTitle: "Choose the .zip exported from Notion",
+  importObsidian: "Import an Obsidian vault",
+  importObsidianDescription:
+    "Choose the vault folder. Folders become subpages, [[links]] and ![[...]] attachments come along, and #tags become labels.",
+  importObsidianDialogTitle: "Choose the Obsidian vault folder",
+  importSummaryTitle: "Import finished",
+  importSummaryAttachmentsOne: "1 attachment copied",
+  importSummaryAttachmentsMany: "{count} attachments copied",
+  importSummaryMissingOne: "1 link not found",
+  importSummaryMissingMany: "{count} links not found",
+  importSummaryMissingDescription:
+    "These links point to files that were not in what was imported. Their text stayed on the page.",
+  importSummaryMissingMore: "And {count} more.",
   backupDone: "Backup saved to {path}",
   newPage: "New page",
   linkCardCreate: "Show as a card",

@@ -189,6 +189,8 @@ pub fn run() {
             commands::export_all_markdown,
             commands::import_markdown_files,
             commands::import_markdown_folder,
+            commands::import_obsidian_vault,
+            commands::import_notion_export,
             commands::import_markdown_text,
             commands::backup_database,
             commands::get_auto_backup,
