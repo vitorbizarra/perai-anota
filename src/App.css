@@ -6338,6 +6338,66 @@ kbd {
   padding: 18px 0 14px;
 }
 
+/* --- Import summary ----------------------------------------------------- */
+
+.import-summary {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.import-summary-counts {
+  margin-top: 0;
+}
+
+.import-summary-counts .setting-row {
+  padding: 10px 14px;
+}
+
+.import-summary-warning {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.import-summary-missing {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  margin: 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  border-radius: 10px;
+  background: var(--bg-sidebar);
+  list-style: none;
+  font-size: 13px;
+}
+
+.import-summary-missing li {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  padding: 3px 0;
+}
+
+.import-summary-page {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-summary-target {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* --- Search ------------------------------------------------------------- */
 
 .search-dialog {

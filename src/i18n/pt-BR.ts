@@ -348,14 +348,30 @@ export const ptBR = {
     "Cada arquivo .md vira uma página. O título e o ícone vêm do cabeçalho do arquivo, como a exportação deixa.",
   importAction: "Importar",
   importFolder: "Importar pasta",
-  importFolderDescription:
-    "Uma pasta de “Exportar todas as páginas” volta com as subpáginas no lugar. Qualquer pasta de arquivos .md também serve.",
   importSubpages: "Importar subpáginas em Markdown",
   importFilesDialogTitle: "Escolha os arquivos Markdown para importar",
   importFolderDialogTitle: "Escolha a pasta para importar",
   importDoneOne: "1 página importada",
   importDoneMany: "{count} páginas importadas",
   importNothing: "Nenhum arquivo Markdown encontrado para importar.",
+  importFolderDescription:
+    "Uma pasta de “Exportar todas as páginas” volta com as subpáginas no lugar. Qualquer pasta de arquivos .md também serve, com as imagens que eles mostram.",
+  importNotion: "Importar do Notion",
+  importNotionDescription:
+    "Escolha o .zip de uma exportação do Notion em “Markdown & CSV”. As páginas voltam com as subpáginas, as imagens e os links entre elas; as bases de dados viram tabelas.",
+  importNotionDialogTitle: "Escolha o .zip exportado do Notion",
+  importObsidian: "Importar cofre do Obsidian",
+  importObsidianDescription:
+    "Escolha a pasta do cofre. As pastas viram subpáginas, os [[links]] e os anexos ![[...]] vêm junto e as #tags viram etiquetas.",
+  importObsidianDialogTitle: "Escolha a pasta do cofre do Obsidian",
+  importSummaryTitle: "Importação concluída",
+  importSummaryAttachmentsOne: "1 anexo copiado",
+  importSummaryAttachmentsMany: "{count} anexos copiados",
+  importSummaryMissingOne: "1 link não encontrado",
+  importSummaryMissingMany: "{count} links não encontrados",
+  importSummaryMissingDescription:
+    "Estes links apontam para arquivos que não estavam no que foi importado. O texto deles ficou na página.",
+  importSummaryMissingMore: "E mais {count}.",
   newPage: "Nova página",
   linkCardCreate: "Mostrar como cartão",
   linkCardLoading: "Buscando a página…",
