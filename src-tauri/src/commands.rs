@@ -10,6 +10,7 @@ use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::app_paths;
 use crate::auto_backup::{self, AutoBackup, Frequency};
 use crate::db::backup;
 use crate::db::events::{self, Event, EventFields, Scope, Target};
@@ -793,7 +794,7 @@ pub struct AppInfo {
 #[tauri::command]
 pub async fn app_info(app: AppHandle, db: State<'_, Db>) -> Result<AppInfo, String> {
     let database_path = db.lock()?.path().unwrap_or_default().to_string();
-    let executable_path = std::env::current_exe()
+    let executable_path = app_paths::executable_path()
         .map(|path| path.to_string_lossy().into_owned())
         .unwrap_or_default();
     Ok(AppInfo {

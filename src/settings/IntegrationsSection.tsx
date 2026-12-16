@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { AppInfo } from "../api/app";
 import { t, type MessageKey } from "../i18n";
 import { AlertIcon, CheckIcon, CopyIcon } from "../sidebar/icons";
+import { ClaudeDesktopConnection } from "./ClaudeDesktopConnection";
 
 const COPIED_FEEDBACK_MS = 2000;
 const SERVER_NAME = "perai-anota";
@@ -141,6 +142,21 @@ export function IntegrationsSection({ info }: { info: AppInfo | null }) {
   const [clientId, setClientId] = useState(CLIENTS[0].id);
   const client = CLIENTS.find((c) => c.id === clientId) ?? CLIENTS[0];
   const executable = info?.executablePath ?? "";
+  const manualSteps = (
+    <>
+      <p className="settings-description">{t(client.steps)}</p>
+      {info &&
+        client
+          .snippets(executable)
+          .map((snippet, index) => (
+            <Snippet
+              key={`${client.id}-${index}`}
+              code={snippet.code}
+              label={snippet.label ? t(snippet.label) : undefined}
+            />
+          ))}
+    </>
+  );
   const clientName = (c: ClientGuide) => c.name || t("mcpOtherApps");
 
   return (
@@ -180,17 +196,17 @@ export function IntegrationsSection({ info }: { info: AppInfo | null }) {
               <p className="settings-description">{t("mcpRemoteOnlyDescription")}</p>
             </div>
           )}
-          <p className="settings-description">{t(client.steps)}</p>
-          {info &&
-            client
-              .snippets(executable)
-              .map((snippet, index) => (
-                <Snippet
-                  key={`${client.id}-${index}`}
-                  code={snippet.code}
-                  label={snippet.label ? t(snippet.label) : undefined}
-                />
-              ))}
+          {client.id === "claude-desktop" ? (
+            <>
+              <ClaudeDesktopConnection />
+              <details className="mcp-manual">
+                <summary>{t("mcpManualSetup")}</summary>
+                {manualSteps}
+              </details>
+            </>
+          ) : (
+            manualSteps
+          )}
         </div>
       </section>
 

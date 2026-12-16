@@ -36,6 +36,8 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["shortcut error", "errorShortcutTaken"],
   ["autostart error", "errorAutostart"],
   ["tray error", "errorTray"],
+  ["invalid claude config", "claudeInvalidDescription"],
+  ["claude desktop not found", "claudeNotFoundDescription"],
 ];
 
 export function translateError(error: unknown): string {
