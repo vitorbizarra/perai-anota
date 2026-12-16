@@ -168,6 +168,25 @@ export const en: Record<MessageKey, string> = {
   mcpExample3: "“What did I write about yesterday's meeting?”",
   mcpClaudeDesktopSteps:
     "In Claude Desktop, open Settings → Developer → Edit Config, paste the snippet below into the file and restart Claude. If the file already has “mcpServers”, add just the “perai-anota” entry.",
+  mcpManualSetup: "Set it up by hand",
+  claudeConnect: "Connect",
+  claudeReconnect: "Reconnect",
+  claudeDisconnect: "Disconnect",
+  claudeCheckAgain: "Check again",
+  claudeDisconnected: "Connect to Claude Desktop",
+  claudeDisconnectedDescription:
+    "Quit Claude completely (also from its icon near the clock or in the menu bar), click Connect and open it again.",
+  claudeConnected: "Connected to Claude Desktop",
+  claudeConnectedDescription:
+    "Open Claude and ask for something in your notes. If it was open when you connected, quit it completely and open it again.",
+  claudeOutdated: "The connection needs an update",
+  claudeOutdatedDescription:
+    "Claude is set to open Perai from another place, perhaps because the app was moved. Quit Claude completely, click Reconnect and open it again.",
+  claudeNotFound: "Claude Desktop not found",
+  claudeNotFoundDescription: "Install Claude Desktop, open it once and come back here.",
+  claudeInvalid: "Claude's settings file has an error",
+  claudeInvalidDescription:
+    "Claude Desktop's settings file could not be understood, so nothing in it was changed. Fix it in Claude, under Settings → Developer → Edit Config.",
   mcpClaudeCodeSteps: "Run this command in a terminal:",
   mcpChooseApp: "Choose the app",
   mcpOtherApps: "Other apps",
@@ -196,7 +215,7 @@ export const en: Record<MessageKey, string> = {
   mcpPrivacyDescription:
     "The app itself never sends your pages anywhere, but whatever the assistant reads or writes in your pages goes through its servers, like any conversation. It can search, read, create, edit and move pages to the trash, but never delete them for good.",
   mcpPathHint:
-    "The configuration points to this executable. If you move or reinstall the app elsewhere, copy the configuration again.",
+    "The configuration points to this executable. If you move or reinstall the app elsewhere, connect or copy the configuration again.",
   copy: "Copy",
   copied: "Copied",
   copyCode: "Copy code",

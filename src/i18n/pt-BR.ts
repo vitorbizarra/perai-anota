@@ -169,6 +169,25 @@ export const ptBR = {
   mcpExample3: "“O que eu anotei sobre a reunião de ontem?”",
   mcpClaudeDesktopSteps:
     "No Claude Desktop, abra Configurações → Desenvolvedor → Editar configuração, cole o trecho abaixo no arquivo e reinicie o Claude. Se o arquivo já tiver “mcpServers”, adicione só a entrada “perai-anota”.",
+  mcpManualSetup: "Configurar manualmente",
+  claudeConnect: "Conectar",
+  claudeReconnect: "Reconectar",
+  claudeDisconnect: "Desconectar",
+  claudeCheckAgain: "Verificar de novo",
+  claudeDisconnected: "Conectar ao Claude Desktop",
+  claudeDisconnectedDescription:
+    "Feche o Claude por completo (também no ícone perto do relógio ou na barra de menus), clique em Conectar e abra-o de novo.",
+  claudeConnected: "Conectado ao Claude Desktop",
+  claudeConnectedDescription:
+    "Abra o Claude e peça algo sobre suas notas. Se ele estava aberto quando você conectou, feche-o por completo e abra de novo.",
+  claudeOutdated: "A conexão precisa ser atualizada",
+  claudeOutdatedDescription:
+    "O Claude está configurado para abrir o Peraí em outro lugar, talvez porque o app mudou de pasta. Feche o Claude por completo, clique em Reconectar e abra-o de novo.",
+  claudeNotFound: "Claude Desktop não encontrado",
+  claudeNotFoundDescription: "Instale o Claude Desktop, abra-o uma vez e volte aqui.",
+  claudeInvalid: "O arquivo de configuração do Claude tem um erro",
+  claudeInvalidDescription:
+    "Não foi possível entender o arquivo de configuração do Claude Desktop, então nada nele foi alterado. Corrija-o no Claude, em Configurações → Desenvolvedor → Editar configuração.",
   mcpClaudeCodeSteps: "Rode este comando no terminal:",
   mcpChooseApp: "Escolha o app",
   mcpOtherApps: "Outros apps",
@@ -197,7 +216,7 @@ export const ptBR = {
   mcpPrivacyDescription:
     "O app em si não envia suas páginas a lugar nenhum, mas o que o assistente lê ou escreve nas suas páginas passa pelos servidores dele, como qualquer conversa. Ele pode buscar, ler, criar, editar e mover páginas para a lixeira, mas nunca excluí-las de vez.",
   mcpPathHint:
-    "A configuração aponta para este executável. Se você mover ou reinstalar o app em outro lugar, copie a configuração de novo.",
+    "A configuração aponta para este executável. Se você mover ou reinstalar o app em outro lugar, conecte ou copie a configuração de novo.",
   copy: "Copiar",
   copied: "Copiado",
   copyCode: "Copiar código",
