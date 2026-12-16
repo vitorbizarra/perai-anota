@@ -233,10 +233,10 @@ other apps that support local (stdio) MCP servers, with the path of your install
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/12-config-integracoes-mcp.png" alt="Integrations settings, with setup instructions for each AI assistant" width="100%"></td>
+    <td><img src="docs/screenshots/12-config-integracoes-mcp.png" alt="Integrations settings, with the button that connects Claude Desktop" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Setup for each assistant, ready to copy</sub></td>
+    <td align="center"><sub>Claude Desktop in one click, and setup for the other assistants</sub></td>
   </tr>
 </table>
 
@@ -574,10 +574,10 @@ executável instalado.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/12-config-integracoes-mcp.png" alt="Configurações de integrações, com as instruções para cada assistente de IA" width="100%"></td>
+    <td><img src="docs/screenshots/12-config-integracoes-mcp.png" alt="Configurações de integrações, com o botão que conecta o Claude Desktop" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>A configuração de cada assistente, pronta para copiar</sub></td>
+    <td align="center"><sub>O Claude Desktop em um clique, e a configuração dos outros assistentes</sub></td>
   </tr>
 </table>
 
