@@ -2,7 +2,7 @@
 //! server (`perai-anota --mcp`) opens the same database as the app.
 
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Must match `identifier` in tauri.conf.json (checked by a test): Tauri uses
 /// it to name the app data folder.
@@ -43,6 +43,32 @@ pub fn default_database_path() -> Option<PathBuf> {
     data_dir().map(|dir| dir.join(DATA_FOLDER).join(DATABASE_FILE))
 }
 
+/// The file to run to start this app again, which AI assistants keep in their
+/// settings. An AppImage runs from a folder mounted only while it is open, so
+/// there it is the `.AppImage` file itself.
+pub fn executable_path() -> Option<PathBuf> {
+    let running = env::current_exe().ok()?;
+    let var = |name: &str| env::var_os(name).map(PathBuf::from);
+    Some(outside_app_image(running, var("APPIMAGE"), var("APPDIR")))
+}
+
+/// `image` when `running` is inside its mounted folder. The variables alone
+/// are not enough: an app started from another AppImage inherits them.
+fn outside_app_image(
+    running: PathBuf,
+    image: Option<PathBuf>,
+    mounted: Option<PathBuf>,
+) -> PathBuf {
+    match (image, mounted) {
+        (Some(image), Some(mounted))
+            if mounted != Path::new("") && running.starts_with(&mounted) =>
+        {
+            image
+        }
+        _ => running,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -58,6 +84,23 @@ mod tests {
     fn database_path_ends_with_data_folder_and_file() {
         let path = default_database_path().expect("data folder available in tests");
         assert!(path.ends_with(PathBuf::from(DATA_FOLDER).join(DATABASE_FILE)));
+    }
+
+    #[test]
+    fn an_app_image_is_started_by_its_own_file() {
+        let path = |p: &str| Some(PathBuf::from(p));
+        let running = PathBuf::from("/tmp/.mount_perai/usr/bin/perai-anota");
+        let image = "/home/ana/Perai.AppImage";
+        assert_eq!(
+            outside_app_image(running.clone(), path(image), path("/tmp/.mount_perai")),
+            PathBuf::from(image)
+        );
+        // Inherited from another AppImage, or not one at all.
+        assert_eq!(
+            outside_app_image(running.clone(), path(image), path("/tmp/.mount_other")),
+            running
+        );
+        assert_eq!(outside_app_image(running.clone(), None, None), running);
     }
 
     #[test]
