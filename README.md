@@ -224,9 +224,12 @@ The app includes a [Model Context Protocol](https://modelcontextprotocol.io) ser
 such as Claude can search, read, create and edit your pages ("note this down in Perai", "update my
 book list") and your calendar ("what do I have this week?", "add the dentist on Friday at 3pm").
 
-Open **Settings → Integrations** for ready-to-paste setup for Claude Desktop, Claude Code, Codex,
-Gemini CLI, VS Code (Copilot) and other apps that support local (stdio) MCP servers, with the
-path of your installed executable.
+For **Claude Desktop**, quit it completely, click **Connect** in **Settings → Integrations** and open
+it again. The app adds only its own entry to Claude's settings file, and keeps a copy of the file as
+it was next to it (`claude_desktop_config.perai-backup.json`). **Disconnect** takes the entry out.
+
+The same screen has ready-to-paste setup for Claude Code, Codex, Gemini CLI, VS Code (Copilot) and
+other apps that support local (stdio) MCP servers, with the path of your installed executable.
 
 <table>
   <tr>
@@ -560,9 +563,14 @@ assistentes como o Claude possam buscar, ler, criar e editar suas páginas ("ano
 "atualiza minha lista de livros") e seu calendário ("o que eu tenho essa semana?", "marca dentista
 sexta às 15h").
 
-Abra **Configurações → Integrações** para ver a configuração pronta para colar no Claude Desktop,
-Claude Code, Codex, Gemini CLI, VS Code (Copilot) e outros apps compatíveis com servidores MCP
-locais (stdio), já com o caminho do executável instalado.
+Para o **Claude Desktop**, feche-o por completo, clique em **Conectar** em **Configurações →
+Integrações** e abra-o de novo. O app acrescenta só a própria entrada ao arquivo de configuração do
+Claude e guarda ao lado uma cópia de como ele estava (`claude_desktop_config.perai-backup.json`).
+**Desconectar** retira a entrada.
+
+A mesma tela tem a configuração pronta para colar no Claude Code, Codex, Gemini CLI, VS Code
+(Copilot) e outros apps compatíveis com servidores MCP locais (stdio), já com o caminho do
+executável instalado.
 
 <table>
   <tr>
