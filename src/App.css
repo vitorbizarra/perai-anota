@@ -300,6 +300,32 @@ body {
   color: var(--text);
 }
 
+/* Scrollbars in the theme's colors: a thin rounded thumb on a clear track,
+   with no arrow buttons, instead of the system's grey bar. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 35%, transparent) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--text-muted) 60%, transparent);
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -762,6 +788,11 @@ body.is-resizing-sidebar {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+/* It scrolls instead: without this, a short window squeezes Home and Calendar. */
+.sidebar-scroll > * {
+  flex-shrink: 0;
 }
 
 .sidebar-header {
@@ -8382,7 +8413,7 @@ kbd {
 
 :root {
   --page-text-size: 16px;
-  --page-title-size: 40px;
+  --page-title-size: 44px;
 }
 
 :root[data-page-font="serif"] {
@@ -8395,12 +8426,12 @@ kbd {
 
 :root[data-text-size="small"] {
   --page-text-size: 14px;
-  --page-title-size: 34px;
+  --page-title-size: 38px;
 }
 
 :root[data-text-size="large"] {
   --page-text-size: 18px;
-  --page-title-size: 46px;
+  --page-title-size: 50px;
 }
 
 :root:is([data-page-font="serif"], [data-page-font="mono"]) .page-editor :is(.page-title, .bn-default-styles) {
@@ -8413,6 +8444,25 @@ kbd {
 
 .page-editor .page-title {
   font-size: var(--page-title-size);
+}
+
+/* Headings stay below the page title: BlockNote's H1 is 3em, larger than it. */
+.page-editor [data-content-type="heading"]:is([data-level="1"], :not([data-level])) {
+  --level: 2em;
+}
+
+.page-editor [data-content-type="heading"][data-level="2"] {
+  --level: 1.5em;
+}
+
+.page-editor [data-content-type="heading"][data-level="3"] {
+  --level: 1.25em;
+}
+
+/* BlockNote's quote is a fixed grey that nearly vanishes on the dark theme. */
+.page-editor [data-content-type="quote"] blockquote {
+  color: var(--text);
+  border-left: 3px solid var(--text-muted);
 }
 
 :root[data-density="compact"] .page-editor {
