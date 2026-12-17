@@ -8683,14 +8683,6 @@ kbd {
   margin-top: 18px;
 }
 
-.about-updates {
-  margin-top: 24px;
-}
-
-.about-updates .setting-rows + .setting-rows {
-  margin-top: 12px;
-}
-
 /* --- Updates ------------------------------------------------------------ */
 
 .update-dialog {
