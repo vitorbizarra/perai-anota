@@ -2770,6 +2770,10 @@ button.label-badge-name {
   font: inherit;
   font-size: 40px;
   font-weight: 700;
+  line-height: 1.2;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: break-word;
 }
 
 .page-editor .bn-container {

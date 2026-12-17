@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   combineByGroup,
@@ -352,9 +352,25 @@ export function PageEditor(props: PageEditorProps) {
   const getMentions = async (query: string) =>
     getMentionItems(editor, query, page.id, (title) => onCreateSubpage(title));
 
-  const handleTitleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    onTitleChange(page.id, event.target.value);
+  // The title is one line of text that wraps: a pasted line break becomes a space.
+  const handleTitleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    onTitleChange(page.id, event.target.value.replace(/\r?\n/g, " "));
   };
+
+  // Grow the title's box to fit its wrapped lines, again when its width changes.
+  const titleInputRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const input = titleInputRef.current;
+    if (!input) return;
+    const fit = () => {
+      input.style.height = "auto";
+      input.style.height = `${input.scrollHeight}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(input);
+    return () => observer.disconnect();
+  }, [title]);
 
   // Save whenever the title changes, whether typed here or renamed elsewhere.
   useEffect(() => {
@@ -363,7 +379,7 @@ export function PageEditor(props: PageEditorProps) {
     scheduleSave();
   });
 
-  const handleTitleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const handleTitleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter") {
       event.preventDefault();
       editor.focus();
@@ -488,8 +504,10 @@ export function PageEditor(props: PageEditorProps) {
             />
           )}
         </div>
-        <input
+        <textarea
+          ref={titleInputRef}
           className="page-title"
+          rows={1}
           value={title}
           placeholder={t("titlePlaceholder")}
           onChange={handleTitleChange}
