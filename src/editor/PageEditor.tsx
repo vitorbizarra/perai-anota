@@ -26,7 +26,7 @@ import "@blocknote/mantine/style.css";
 
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Label } from "../api/labels";
-import type { Page } from "../api/pages";
+import type { Page, PageSummary } from "../api/pages";
 import { getLanguage, t } from "../i18n";
 import { ImageIcon, PageIcon, RedoIcon, SigmaIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
@@ -73,6 +73,9 @@ interface PageEditorProps {
   pageLabels: number[];
   /** Changes the page's labels; leave out on a read-only page. */
   labelActions?: LabelActions;
+  /** The pages before and after this one in the sidebar, shown at its end. */
+  previousPage?: PageSummary;
+  nextPage?: PageSummary;
   /**
    * Shows the page without letting it change, such as a page in the trash: no
    * editing, menus, icon or cover actions, and nothing is ever saved.
@@ -545,7 +548,13 @@ export function PageEditor(props: PageEditorProps) {
             </>
           )}
         </BlockNoteView>
-        <PageFooter pageId={page.id} words={words} onOpenPage={onOpenPage} />
+        <PageFooter
+          pageId={page.id}
+          words={words}
+          onOpenPage={onOpenPage}
+          previousPage={props.previousPage}
+          nextPage={props.nextPage}
+        />
       </div>
     </div>
   );

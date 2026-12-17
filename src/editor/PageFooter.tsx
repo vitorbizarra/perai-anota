@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 
 import { listBacklinks, type Backlink } from "../api/pages";
 import { format, locale, t } from "../i18n";
+import type { PageSummary } from "../api/pages";
+import { ArrowLeftIcon, ArrowRightIcon } from "../sidebar/icons";
 import { PageGlyph } from "../sidebar/PageGlyph";
 import { readingMinutes } from "./pageStats";
 
@@ -9,10 +11,16 @@ interface PageFooterProps {
   pageId: number;
   words: number;
   onOpenPage: (id: number) => void;
+  /** The pages before and after this one in the sidebar's order, if any. */
+  previousPage?: PageSummary;
+  nextPage?: PageSummary;
 }
 
-/** The end of a page: the pages that link to it, then its word count. */
-export function PageFooter({ pageId, words, onOpenPage }: PageFooterProps) {
+/**
+ * The end of a page: the pages that link to it, its word count, then buttons
+ * to the previous and next pages.
+ */
+export function PageFooter({ pageId, words, onOpenPage, previousPage, nextPage }: PageFooterProps) {
   const [backlinks, setBacklinks] = useState<Backlink[]>([]);
 
   // Read when the page opens: links from other pages only change while
@@ -27,7 +35,7 @@ export function PageFooter({ pageId, words, onOpenPage }: PageFooterProps) {
     };
   }, [pageId]);
 
-  if (backlinks.length === 0 && words === 0) return null;
+  if (backlinks.length === 0 && words === 0 && !previousPage && !nextPage) return null;
 
   return (
     <footer className="page-footer">
@@ -55,6 +63,34 @@ export function PageFooter({ pageId, words, onOpenPage }: PageFooterProps) {
           {" · "}
           {format("pageReadingTime", { minutes: String(readingMinutes(words)) })}
         </p>
+      )}
+      {(previousPage || nextPage) && (
+        <nav className="page-sequence" aria-label={t("pageSequence")}>
+          {previousPage && (
+            <button type="button" className="page-sequence-link" onClick={() => onOpenPage(previousPage.id)}>
+              <span className="page-sequence-label">
+                <ArrowLeftIcon />
+                {t("previousPage")}
+              </span>
+              <span className="page-sequence-title">
+                <PageGlyph icon={previousPage.icon} />
+                <span>{previousPage.title || t("untitledPage")}</span>
+              </span>
+            </button>
+          )}
+          {nextPage && (
+            <button type="button" className="page-sequence-link next" onClick={() => onOpenPage(nextPage.id)}>
+              <span className="page-sequence-label">
+                {t("nextPage")}
+                <ArrowRightIcon />
+              </span>
+              <span className="page-sequence-title">
+                <PageGlyph icon={nextPage.icon} />
+                <span>{nextPage.title || t("untitledPage")}</span>
+              </span>
+            </button>
+          )}
+        </nav>
       )}
     </footer>
   );

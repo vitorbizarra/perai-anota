@@ -90,7 +90,7 @@ import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { FOCUS_SHORTCUT_LABEL, SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
 import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
-import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
+import { buildChildrenMap, collectSubtreeIds, treeOrder, type ParentId } from "./sidebar/tree";
 import { acknowledgeClose, dataVersion } from "./api/app";
 import { cleanUpUnusedMedia, saveMedia } from "./api/media";
 import { printWithTitle } from "./print";
@@ -131,6 +131,8 @@ import "./App.css";
 /** How often to check for edits made outside the app (e.g. by the MCP server). */
 const EXTERNAL_CHANGES_POLL_MS = 1500;
 const SIDEBAR_COLLAPSED_KEY = "perai-anota.sidebar.collapsed";
+/** Whether pages end with buttons to the previous and next pages; on unless turned off. */
+const PAGE_SEQUENCE_KEY = "perai-anota.page-sequence";
 const WORKSPACE_KEY = "perai-anota.workspace";
 
 /** Deletes a replaced icon or cover image's file, unless something else still uses it. */
@@ -245,6 +247,14 @@ function App() {
   useEffect(() => {
     localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
   }, [sidebarCollapsed]);
+
+  const [showPageSequence, setShowPageSequence] = useState(
+    () => localStorage.getItem(PAGE_SEQUENCE_KEY) !== "false",
+  );
+
+  useEffect(() => {
+    localStorage.setItem(PAGE_SEQUENCE_KEY, String(showPageSequence));
+  }, [showPageSequence]);
 
   const showError = useCallback((err: unknown) => {
     console.error(err);
@@ -1202,6 +1212,11 @@ function App() {
   const goHome = () => selectPage(null);
 
   const pagesById = useMemo(() => new Map(pages.map((page) => [page.id, page])), [pages]);
+  // The open page's neighbours in the sidebar's order, offered at its end.
+  const readingOrder = useMemo(() => treeOrder(buildChildrenMap(pages)), [pages]);
+  const openPageIndex = openPage && showPageSequence ? readingOrder.findIndex((page) => page.id === openPage.id) : -1;
+  const previousPage = openPageIndex > 0 ? readingOrder[openPageIndex - 1] : undefined;
+  const nextPage = openPageIndex >= 0 ? readingOrder[openPageIndex + 1] : undefined;
 
   /** The title and icon a tab shows for where it is. */
   const describeLocation = (target: TabLocation): TabLabel => {
@@ -1353,6 +1368,12 @@ function App() {
                           onSelect: () => void handleToggleFullWidth(),
                         },
                         {
+                          label: "pageSequence",
+                          icon: <ArrowRightIcon />,
+                          checked: showPageSequence,
+                          onSelect: () => setShowPageSequence((show) => !show),
+                        },
+                        {
                           label: "focusMode",
                           icon: <FocusIcon />,
                           shortcut: FOCUS_SHORTCUT_LABEL,
@@ -1494,6 +1515,8 @@ function App() {
             labels={labels}
             pageLabels={pages.find((p) => p.id === openPage.id)?.labels ?? openPage.labels}
             labelActions={labelActions(openPage.id)}
+            previousPage={previousPage}
+            nextPage={nextPage}
           />
         ) : calendarOpen && workspaceId !== null ? (
           <CalendarView
