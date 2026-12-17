@@ -113,6 +113,7 @@ type SectionId =
   | "background"
   | "data"
   | "integrations"
+  | "updates"
   | "about";
 
 interface Section {
@@ -139,6 +140,7 @@ const NAV: NavEntry[] = [
   { id: "background", label: "backgroundSection", icon: <TrayIcon /> },
   { id: "integrations", label: "integrations", icon: <PlugIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
+  { id: "updates", label: "updatesTitle", icon: <RefreshIcon /> },
   { id: "about", label: "about", icon: <InfoIcon /> },
 ];
 
@@ -262,6 +264,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {section === "background" && <BackgroundSection onOpenPage={props.onOpenPage} />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
+            {section === "updates" && <UpdateSettings />}
             {section === "about" && <AboutSection info={info} onStartTour={props.onStartTour} />}
           </div>
         </div>
@@ -1200,7 +1203,6 @@ function AboutSection({ info, onStartTour }: { info: AppInfo | null; onStartTour
           </li>
         ))}
       </ul>
-      <UpdateSettings />
       <div className="setting-rows about-tour">
         <SettingRow
           icon={<MapIcon />}

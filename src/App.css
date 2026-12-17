@@ -1442,6 +1442,62 @@ body.is-resizing-sidebar {
   font-variant-numeric: tabular-nums;
 }
 
+/* Previous and next pages, in the sidebar's order, at the very end. */
+.page-sequence {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.page-sequence-link {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.page-sequence-link:hover {
+  background: var(--bg-hover);
+}
+
+.page-sequence-link.next {
+  grid-column: 2;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.page-sequence-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.page-sequence-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.page-sequence-title > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Block selection (see editor/blockSelection.ts): the box drawn with the
    mouse and a highlight over each selected block. Both live in .content. */
 .block-selection-box {
@@ -2770,6 +2826,10 @@ button.label-badge-name {
   font: inherit;
   font-size: 40px;
   font-weight: 700;
+  line-height: 1.2;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: break-word;
 }
 
 .page-editor .bn-container {
@@ -5712,6 +5772,8 @@ kbd {
 /* The page menu: sections with headings, a switch for on/off options and
    when the page was edited at the bottom. */
 .page-actions-menu {
+  /* Above the page under the bar, whose editor paints its own background. */
+  z-index: 40;
   top: calc(100% + 8px);
   right: -4px;
   min-width: 260px;
@@ -8619,14 +8681,6 @@ kbd {
 
 .about-tour {
   margin-top: 18px;
-}
-
-.about-updates {
-  margin-top: 24px;
-}
-
-.about-updates .setting-rows + .setting-rows {
-  margin-top: 12px;
 }
 
 /* --- Updates ------------------------------------------------------------ */

@@ -8,7 +8,9 @@ import {
   type Appearance,
 } from "../appearance";
 import { t, type MessageKey } from "../i18n";
-import { DensityIcon, RestoreIcon } from "../sidebar/icons";
+import { ArrowRightIcon, ClockIcon, DensityIcon, RestoreIcon } from "../sidebar/icons";
+import { SettingRow } from "../ui/SettingRow";
+import { Switch } from "../ui/Switch";
 import { ChoiceRow } from "./ChoiceRow";
 
 const FONT_LABELS: Record<Appearance["font"], MessageKey> = {
@@ -122,7 +124,7 @@ export function TextSection() {
 
 /** Appearance › Layout: how much space pages and the sidebar use. */
 export function LayoutSection() {
-  const { density } = useAppearance();
+  const { density, pageStats, pageSequence } = useAppearance();
   return (
     <>
       <section className="settings-group">
@@ -149,6 +151,36 @@ export function LayoutSection() {
           ))}
         </div>
         <ResetButton keys={["density"]} />
+      </section>
+
+      <section className="settings-group">
+        <h3>{t("pageEndTitle")}</h3>
+        <div className="setting-rows">
+          <SettingRow
+            icon={<ClockIcon />}
+            title={t("pageStatsTitle")}
+            description={t("pageStatsDescription")}
+            action={
+              <Switch
+                label={t("pageStatsTitle")}
+                checked={pageStats}
+                onChange={(checked) => setAppearance("pageStats", checked)}
+              />
+            }
+          />
+          <SettingRow
+            icon={<ArrowRightIcon />}
+            title={t("pageSequence")}
+            description={t("pageSequenceDescription")}
+            action={
+              <Switch
+                label={t("pageSequence")}
+                checked={pageSequence}
+                onChange={(checked) => setAppearance("pageSequence", checked)}
+              />
+            }
+          />
+        </div>
       </section>
     </>
   );

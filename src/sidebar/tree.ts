@@ -16,6 +16,19 @@ export function buildChildrenMap(pages: readonly PageSummary[]): ChildrenMap {
   return map;
 }
 
+/** Every page in the sidebar's reading order: each page, then the pages below it. */
+export function treeOrder(children: ChildrenMap): PageSummary[] {
+  const order: PageSummary[] = [];
+  const visit = (parentId: ParentId) => {
+    for (const page of children.get(parentId) ?? []) {
+      order.push(page);
+      visit(page.id);
+    }
+  };
+  visit(null);
+  return order;
+}
+
 /** The page itself plus every page below it. */
 export function collectSubtreeIds(children: ChildrenMap, id: number): number[] {
   const ids = [id];

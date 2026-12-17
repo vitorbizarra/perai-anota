@@ -90,7 +90,8 @@ import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { FOCUS_SHORTCUT_LABEL, SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
 import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
-import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./sidebar/tree";
+import { buildChildrenMap, collectSubtreeIds, treeOrder, type ParentId } from "./sidebar/tree";
+import { useAppearance } from "./appearance";
 import { acknowledgeClose, dataVersion } from "./api/app";
 import { cleanUpUnusedMedia, saveMedia } from "./api/media";
 import { printWithTitle } from "./print";
@@ -1202,6 +1203,12 @@ function App() {
   const goHome = () => selectPage(null);
 
   const pagesById = useMemo(() => new Map(pages.map((page) => [page.id, page])), [pages]);
+  // The open page's neighbours in the sidebar's order, offered at its end.
+  const readingOrder = useMemo(() => treeOrder(buildChildrenMap(pages)), [pages]);
+  const showPageSequence = useAppearance().pageSequence;
+  const openPageIndex = openPage && showPageSequence ? readingOrder.findIndex((page) => page.id === openPage.id) : -1;
+  const previousPage = openPageIndex > 0 ? readingOrder[openPageIndex - 1] : undefined;
+  const nextPage = openPageIndex >= 0 ? readingOrder[openPageIndex + 1] : undefined;
 
   /** The title and icon a tab shows for where it is. */
   const describeLocation = (target: TabLocation): TabLabel => {
@@ -1494,6 +1501,8 @@ function App() {
             labels={labels}
             pageLabels={pages.find((p) => p.id === openPage.id)?.labels ?? openPage.labels}
             labelActions={labelActions(openPage.id)}
+            previousPage={previousPage}
+            nextPage={nextPage}
           />
         ) : calendarOpen && workspaceId !== null ? (
           <CalendarView

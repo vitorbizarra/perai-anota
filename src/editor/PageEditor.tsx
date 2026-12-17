@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   combineByGroup,
@@ -26,7 +26,7 @@ import "@blocknote/mantine/style.css";
 
 import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../api/media";
 import type { Label } from "../api/labels";
-import type { Page } from "../api/pages";
+import type { Page, PageSummary } from "../api/pages";
 import { getLanguage, t } from "../i18n";
 import { ImageIcon, PageIcon, RedoIcon, SigmaIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
@@ -73,6 +73,9 @@ interface PageEditorProps {
   pageLabels: number[];
   /** Changes the page's labels; leave out on a read-only page. */
   labelActions?: LabelActions;
+  /** The pages before and after this one in the sidebar, shown at its end. */
+  previousPage?: PageSummary;
+  nextPage?: PageSummary;
   /**
    * Shows the page without letting it change, such as a page in the trash: no
    * editing, menus, icon or cover actions, and nothing is ever saved.
@@ -352,9 +355,25 @@ export function PageEditor(props: PageEditorProps) {
   const getMentions = async (query: string) =>
     getMentionItems(editor, query, page.id, (title) => onCreateSubpage(title));
 
-  const handleTitleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    onTitleChange(page.id, event.target.value);
+  // The title is one line of text that wraps: a pasted line break becomes a space.
+  const handleTitleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    onTitleChange(page.id, event.target.value.replace(/\r?\n/g, " "));
   };
+
+  // Grow the title's box to fit its wrapped lines, again when its width changes.
+  const titleInputRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const input = titleInputRef.current;
+    if (!input) return;
+    const fit = () => {
+      input.style.height = "auto";
+      input.style.height = `${input.scrollHeight}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(input);
+    return () => observer.disconnect();
+  }, [title]);
 
   // Save whenever the title changes, whether typed here or renamed elsewhere.
   useEffect(() => {
@@ -363,7 +382,7 @@ export function PageEditor(props: PageEditorProps) {
     scheduleSave();
   });
 
-  const handleTitleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const handleTitleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter") {
       event.preventDefault();
       editor.focus();
@@ -488,8 +507,10 @@ export function PageEditor(props: PageEditorProps) {
             />
           )}
         </div>
-        <input
+        <textarea
+          ref={titleInputRef}
           className="page-title"
+          rows={1}
           value={title}
           placeholder={t("titlePlaceholder")}
           onChange={handleTitleChange}
@@ -527,7 +548,13 @@ export function PageEditor(props: PageEditorProps) {
             </>
           )}
         </BlockNoteView>
-        <PageFooter pageId={page.id} words={words} onOpenPage={onOpenPage} />
+        <PageFooter
+          pageId={page.id}
+          words={words}
+          onOpenPage={onOpenPage}
+          previousPage={props.previousPage}
+          nextPage={props.nextPage}
+        />
       </div>
     </div>
   );
