@@ -220,6 +220,23 @@ pub fn run() {
             background::show_main_window,
             background::quit_app,
         ])
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("error while running tauri application");
+}
+
+/// The app's context. Debug builds keep the webview's data (localStorage,
+/// WebView2 profile) in their own folder: the installed app's identifier would
+/// otherwise share one profile with them, and a window theme set in either
+/// (`setTheme`) applies to the whole profile, so to both apps.
+fn context() -> tauri::Context<tauri::Wry> {
+    let mut context = tauri::generate_context!();
+    if cfg!(debug_assertions) {
+        use tauri::utils::config::{AppDirectoriesOverride, AppDirectoryOverrides};
+        context.config_mut().app.app_directories_override =
+            Some(AppDirectoriesOverride::Directories(AppDirectoryOverrides {
+                local_data: Some(format!("$LOCALDATA/{}", app_paths::DATA_FOLDER).into()),
+                ..Default::default()
+            }));
+    }
+    context
 }
