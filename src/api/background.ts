@@ -8,12 +8,19 @@ export interface BackgroundSettings {
   quickCapture: boolean;
   /** As the global shortcut plugin writes it: "CommandOrControl+Alt+N". */
   shortcut: string;
-  /** The page quick notes go to; made on the first note when unset or gone. */
-  inboxPageId: number | null;
-  /** The inbox page's title, if it still exists. */
-  inboxTitle: string | null;
+  /** The inbox pages that exist, one per workspace at most; a workspace without one gets it with its first note. */
+  inboxes: Inbox[];
+  /** The workspace the next quick note goes to: the one chosen last. */
+  captureWorkspaceId: number | null;
   /** Whether the app starts with the system. */
   autostart: boolean;
+}
+
+/** Mirrors `background::Inbox` in Rust: a workspace's inbox page. */
+export interface Inbox {
+  workspaceId: number;
+  pageId: number;
+  title: string;
 }
 
 /** Last settings read or written, for the close button, which cannot wait for them. */
@@ -54,9 +61,9 @@ export async function setAutostart(enabled: boolean): Promise<boolean> {
   return autostart;
 }
 
-/** Sets the page quick notes go to. */
-export async function setInboxPage(id: number | null): Promise<BackgroundSettings> {
-  return remember(await invoke<BackgroundSettings>("set_inbox_page", { id }));
+/** Makes a page the inbox of its workspace, or (`inbox` false) stops it being one. */
+export async function setInboxPage(pageId: number, inbox: boolean): Promise<BackgroundSettings> {
+  return remember(await invoke<BackgroundSettings>("set_inbox_page", { pageId, inbox }));
 }
 
 /** The tray menu's words, in the language the app shows. */
@@ -64,9 +71,12 @@ export function setTrayLabels(labels: { open: string; capture: string; quit: str
   return invoke("set_tray_labels", { labels });
 }
 
-/** Adds a quick note (Markdown) to the inbox page; resolves to the page's id. */
-export function quickCapture(text: string, inboxTitle: string): Promise<number> {
-  return invoke("quick_capture", { text, inboxTitle });
+/**
+ * Adds a quick note (Markdown) to the inbox page of a workspace (null: the one
+ * chosen last), which is kept for the next note; resolves to the page's id.
+ */
+export function quickCapture(text: string, inboxTitle: string, workspaceId: number | null): Promise<number> {
+  return invoke("quick_capture", { text, inboxTitle, workspaceId });
 }
 
 /** Brings the main window back, opening page `pageId` if given. */
