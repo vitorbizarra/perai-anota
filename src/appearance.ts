@@ -1,5 +1,6 @@
 // Text and layout preferences: the font and size of page text, how dense the
-// layout is, and whether pages end with links to the previous and next pages. Kept on this computer only (localStorage) like the theme, and
+// layout is, and what pages show at their end: their word count and reading
+// time, and links to the previous and next pages. Kept on this computer only (localStorage) like the theme, and
 // applied as data attributes on <html> that App.css reads.
 
 import { useSyncExternalStore } from "react";
@@ -15,6 +16,8 @@ export interface Appearance {
   textSize: (typeof TEXT_SIZES)[number];
   /** Spacing between blocks, sidebar rows and around the page. */
   density: (typeof DENSITIES)[number];
+  /** The word count and reading time at a page's end. */
+  pageStats: boolean;
   /** Buttons to the previous and next pages, in the sidebar's order, at a page's end. */
   pageSequence: boolean;
 }
@@ -23,12 +26,14 @@ export const APPEARANCE_DEFAULTS: Appearance = {
   font: "default",
   textSize: "default",
   density: "comfortable",
+  pageStats: true,
   pageSequence: true,
 };
 const ALLOWED: { [K in keyof Appearance]: readonly Appearance[K][] } = {
   font: PAGE_FONTS,
   textSize: TEXT_SIZES,
   density: DENSITIES,
+  pageStats: [true, false],
   pageSequence: [true, false],
 };
 const STORAGE_KEY = "perai-anota.appearance";

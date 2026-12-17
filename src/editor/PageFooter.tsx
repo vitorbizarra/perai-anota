@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { listBacklinks, type Backlink } from "../api/pages";
+import { useAppearance } from "../appearance";
 import { format, locale, t } from "../i18n";
 import type { PageSummary } from "../api/pages";
 import { ArrowLeftIcon, ArrowRightIcon } from "../sidebar/icons";
@@ -20,8 +21,10 @@ interface PageFooterProps {
  * The end of a page: the pages that link to it, its word count, then buttons
  * to the previous and next pages.
  */
-export function PageFooter({ pageId, words, onOpenPage, previousPage, nextPage }: PageFooterProps) {
+export function PageFooter({ pageId, words: allWords, onOpenPage, previousPage, nextPage }: PageFooterProps) {
   const [backlinks, setBacklinks] = useState<Backlink[]>([]);
+  // Hiding the word count in Settings › Layout hides the reading time with it.
+  const words = useAppearance().pageStats ? allWords : 0;
 
   // Read when the page opens: links from other pages only change while
   // those pages are open.
