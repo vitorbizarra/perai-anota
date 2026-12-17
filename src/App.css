@@ -300,6 +300,32 @@ body {
   color: var(--text);
 }
 
+/* Scrollbars in the theme's colors: a thin rounded thumb on a clear track,
+   with no arrow buttons, instead of the system's grey bar. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 35%, transparent) padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--text-muted) 60%, transparent);
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
 button {
   font: inherit;
   color: inherit;
