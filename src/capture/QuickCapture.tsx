@@ -6,7 +6,7 @@ import { getBackgroundSettings, quickCapture, showMainWindow, type Inbox } from 
 import { listWorkspaces, type Workspace } from "../api/workspaces";
 import { t, useLanguage } from "../i18n";
 import { translateError } from "../i18n/errors";
-import { CheckIcon, ChevronIcon, CloseIcon, InboxIcon, PearIcon } from "../sidebar/icons";
+import { CheckIcon, ChevronIcon, CloseIcon, InboxIcon } from "../sidebar/icons";
 import { WorkspaceAvatar, workspaceLabel } from "../sidebar/WorkspaceAvatar";
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
@@ -142,7 +142,7 @@ export function QuickCapture() {
     <div className="capture">
       <header className="capture-header" data-tauri-drag-region>
         <span className="capture-title" data-tauri-drag-region>
-          <PearIcon />
+          <img className="capture-logo" src="/splash-pear.png" alt="" draggable={false} />
           {t("trayCapture")}
         </span>
         <button type="button" className="icon-button" onClick={hide} aria-label={t("dismiss")} title={t("dismiss")}>
