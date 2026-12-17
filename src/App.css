@@ -764,6 +764,11 @@ body.is-resizing-sidebar {
   overflow-y: auto;
 }
 
+/* It scrolls instead: without this, a short window squeezes Home and Calendar. */
+.sidebar-scroll > * {
+  flex-shrink: 0;
+}
+
 .sidebar-header {
   position: relative;
   display: flex;
