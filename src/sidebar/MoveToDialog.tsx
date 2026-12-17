@@ -6,7 +6,7 @@ import { format, locale, t } from "../i18n";
 import { MoveIcon } from "./icons";
 import { PageGlyph } from "./PageGlyph";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./tree";
-import { WorkspaceAvatar, workspaceLabel } from "./WorkspaceSwitcher";
+import { WorkspaceAvatar, workspaceLabel } from "./WorkspaceAvatar";
 
 /** A place a page can be moved to: a workspace root or under a page. */
 interface Destination {

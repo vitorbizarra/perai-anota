@@ -13,7 +13,7 @@ import { loadThemePreference, type ThemePreference } from "../theme";
 import { EmojiPicker } from "../editor/EmojiPicker";
 import { t } from "../i18n";
 import { Dialog } from "../ui/Dialog";
-import { IconContent } from "../ui/IconContent";
+import { WorkspaceAvatar, workspaceLabel, type Appearance } from "./WorkspaceAvatar";
 import {
   CheckIcon,
   ChevronIcon,
@@ -25,52 +25,6 @@ import {
   StarIcon,
   TrashIcon,
 } from "./icons";
-
-export function workspaceLabel(workspace: Pick<Workspace, "name"> | undefined): string {
-  return workspace?.name || t("defaultWorkspaceName");
-}
-
-/** Up to two initials: the first letters of the first two words of the name. */
-export function workspaceInitials(workspace: Pick<Workspace, "name"> | undefined): string {
-  const words = workspaceLabel(workspace).trim().split(/\s+/);
-  const initials = words
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? "")
-    .join("");
-  return initials.toUpperCase() || "?";
-}
-
-/** What a workspace looks like, possibly with unsaved edits. */
-type Appearance = Pick<Workspace, "id" | "name" | "icon" | "color">;
-
-/** The workspace's emoji or image, or its initials on its background color. */
-export function WorkspaceAvatar({
-  workspace,
-  size = "small",
-}: {
-  workspace: Appearance | undefined;
-  size?: "small" | "large";
-}) {
-  const className = `workspace-avatar${size === "large" ? " workspace-avatar-large" : ""}`;
-  if (workspace?.icon) {
-    return (
-      <span className={`${className} has-icon`} aria-hidden="true">
-        <IconContent icon={workspace.icon} />
-      </span>
-    );
-  }
-  const initials = workspaceInitials(workspace);
-  return (
-    <span
-      className={className}
-      style={{ background: WORKSPACE_COLORS[workspaceColorKey(workspace)] }}
-      data-letters={Array.from(initials).length}
-      aria-hidden="true"
-    >
-      {initials}
-    </span>
-  );
-}
 
 /** Fields edited in the workspace dialog. */
 export type WorkspaceFields = Pick<Workspace, "name" | "icon" | "color" | "theme">;

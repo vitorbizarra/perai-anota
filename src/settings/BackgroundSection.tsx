@@ -9,11 +9,13 @@ import {
   shortcutLabel,
   type BackgroundSettings,
 } from "../api/background";
+import { listWorkspaces, type Workspace } from "../api/workspaces";
 import { t } from "../i18n";
 import { translateError } from "../i18n/errors";
 import { ArrowRightIcon, InboxIcon, KeyboardIcon, NoteIcon, PowerIcon, TrayIcon } from "../sidebar/icons";
 import { SettingRow } from "../ui/SettingRow";
 import { Switch } from "../ui/Switch";
+import { workspaceLabel } from "../sidebar/WorkspaceAvatar";
 
 interface BackgroundSectionProps {
   /** Opens a page, such as the inbox, closing the settings. */
@@ -25,8 +27,12 @@ export function BackgroundSection({ onOpenPage }: BackgroundSectionProps) {
   const [settings, setSettings] = useState<BackgroundSettings | null>(null);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
 
   useEffect(() => {
+    listWorkspaces()
+      .then(setWorkspaces)
+      .catch(() => {});
     getBackgroundSettings().then(setSettings).catch((e: unknown) => setError(translateError(e)));
     return onBackgroundSettings(setSettings);
   }, []);
@@ -133,24 +139,29 @@ export function BackgroundSection({ onOpenPage }: BackgroundSectionProps) {
               </div>
             }
           />
-          <SettingRow
-            icon={<InboxIcon />}
-            title={t("inboxPage")}
-            description={
-              settings.inboxTitle !== null
-                ? `${settings.inboxTitle || t("untitledPage")} · ${t("inboxPageHint")}`
-                : t("inboxPageNone")
-            }
-            action={
-              settings.inboxPageId !== null &&
-              settings.inboxTitle !== null && (
-                <button type="button" className="button" onClick={() => onOpenPage(settings.inboxPageId!)}>
-                  <ArrowRightIcon />
-                  {t("inboxPageOpen")}
-                </button>
-              )
-            }
-          />
+          {settings.inboxes.length === 0 ? (
+            <SettingRow icon={<InboxIcon />} title={t("inboxPage")} description={t("inboxPageNone")} action={null} />
+          ) : (
+            // One per workspace with an inbox page, named after it when there are several.
+            settings.inboxes.map((inbox) => (
+              <SettingRow
+                key={inbox.workspaceId}
+                icon={<InboxIcon />}
+                title={
+                  workspaces.length > 1
+                    ? `${t("inboxPage")} · ${workspaceLabel(workspaces.find((w) => w.id === inbox.workspaceId))}`
+                    : t("inboxPage")
+                }
+                description={`${inbox.title || t("untitledPage")} · ${t("inboxPageHint")}`}
+                action={
+                  <button type="button" className="button" onClick={() => onOpenPage(inbox.pageId)}>
+                    <ArrowRightIcon />
+                    {t("inboxPageOpen")}
+                  </button>
+                }
+              />
+            ))
+          )}
         </div>
         {error && <p className="settings-error">{error}</p>}
       </section>

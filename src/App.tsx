@@ -89,7 +89,8 @@ import { tourSteps } from "./tour/tourSteps";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { FOCUS_SHORTCUT_LABEL, SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
-import { WorkspaceSwitcher, workspaceLabel, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
+import { WorkspaceSwitcher, type WorkspaceFields } from "./sidebar/WorkspaceSwitcher";
+import { workspaceLabel } from "./sidebar/WorkspaceAvatar";
 import { buildChildrenMap, collectSubtreeIds, treeOrder, type ParentId } from "./sidebar/tree";
 import { useAppearance } from "./appearance";
 import { acknowledgeClose, dataVersion } from "./api/app";
@@ -216,7 +217,7 @@ function App() {
   /** The page whose version history is open, if any. */
   const [historyPageId, setHistoryPageId] = useState<number | null>(null);
   /** The page quick notes go to, for the page menu's switch. */
-  const [inboxPageId, setInboxPageId] = useState<number | null>(null);
+  const [inboxPageIds, setInboxPageIds] = useState<number[]>([]);
   // The tour opens by itself on the first launch; Settings › About starts it again.
   const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const closeTour = useCallback(() => {
@@ -413,8 +414,14 @@ function App() {
   }, [language]);
 
   useEffect(() => {
-    const stopSettings = onBackgroundSettings((settings) => setInboxPageId(settings.inboxPageId));
-    getBackgroundSettings().catch((error: unknown) => console.error("Failed to read background settings", error));
+    const stopSettings = onBackgroundSettings((settings) =>
+      setInboxPageIds(settings.inboxes.map((inbox) => inbox.pageId)),
+    );
+    const readSettings = () =>
+      getBackgroundSettings().catch((error: unknown) => console.error("Failed to read background settings", error));
+    void readSettings();
+    // A quick note may have made a workspace's inbox page.
+    const unlistenCapture = listen("pages-changed", () => void readSettings());
     const unlistenQuit = listen("quit-requested", () => {
       void autosaver.flushAll().finally(() => void quitApp());
     });
@@ -423,6 +430,7 @@ function App() {
     });
     return () => {
       stopSettings();
+      void unlistenCapture.then((stop) => stop());
       void unlistenQuit.then((stop) => stop());
       void unlistenOpen.then((stop) => stop());
     };
@@ -1373,9 +1381,9 @@ function App() {
                         {
                           label: "useAsInbox",
                           icon: <InboxIcon />,
-                          checked: inboxPageId === openPage.id,
+                          checked: inboxPageIds.includes(openPage.id),
                           onSelect: () =>
-                            void setInboxPage(inboxPageId === openPage.id ? null : openPage.id).catch(showError),
+                            void setInboxPage(openPage.id, !inboxPageIds.includes(openPage.id)).catch(showError),
                         },
                         {
                           section: "menuSectionExport",

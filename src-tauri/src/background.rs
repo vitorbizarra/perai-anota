@@ -5,6 +5,7 @@
 //! The settings live in `background.json` next to the database, like those of
 //! automatic backups: they belong to this computer.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -47,8 +48,15 @@ pub struct Settings {
     pub quick_capture: bool,
     /// The shortcut, as the global shortcut plugin writes it ("CommandOrControl+Alt+N").
     pub shortcut: String,
-    /// The page quick notes go to; made on the first note when unset or gone.
+    /// The single inbox page of versions before each workspace had its own:
+    /// read as the inbox of the workspace it is in, until one is set there.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub inbox_page_id: Option<i64>,
+    /// Each workspace's inbox page, by workspace id; made on the first note
+    /// when unset or gone.
+    pub inbox_pages: BTreeMap<i64, i64>,
+    /// The workspace chosen in the quick capture window, kept for the next note.
+    pub capture_workspace_id: Option<i64>,
 }
 
 impl Default for Settings {
@@ -58,6 +66,8 @@ impl Default for Settings {
             quick_capture: true,
             shortcut: DEFAULT_SHORTCUT.to_string(),
             inbox_page_id: None,
+            inbox_pages: BTreeMap::new(),
+            capture_workspace_id: None,
         }
     }
 }
@@ -282,28 +292,73 @@ pub fn apply_shortcut<R: Runtime>(app: &AppHandle<R>, settings: &Settings) -> Re
 
 // --- Inbox -----------------------------------------------------------------------
 
-/// Adds a quick note (Markdown) at the end of the inbox page, making the page
-/// (titled `inbox_title`, at the root of the first workspace) when there is
-/// none or it was deleted. Returns the page's id.
+/// Page `id`, if it is in workspace `workspace_id` and not in the trash.
+fn active_page_in(conn: &Connection, id: i64, workspace_id: i64) -> Option<pages::Page> {
+    pages::get_page(conn, id)
+        .ok()
+        .filter(|page| page.deleted_at.is_none() && page.workspace_id == workspace_id)
+}
+
+/// The inbox page of workspace `workspace_id`, if it has one that still exists.
+pub fn inbox_page(
+    conn: &Connection,
+    settings: &Settings,
+    workspace_id: i64,
+) -> Option<pages::Page> {
+    let own = settings.inbox_pages.get(&workspace_id).copied();
+    own.and_then(|id| active_page_in(conn, id, workspace_id))
+        .or_else(|| {
+            settings
+                .inbox_page_id
+                .and_then(|id| active_page_in(conn, id, workspace_id))
+        })
+}
+
+/// The workspace quick notes go to: `chosen` if it exists, else the one
+/// chosen last, else the old single inbox's, else the first.
+pub fn capture_workspace(
+    conn: &Connection,
+    settings: &Settings,
+    chosen: Option<i64>,
+) -> Result<i64, String> {
+    let ids: Vec<i64> = workspaces::list_workspaces(conn)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|workspace| workspace.id)
+        .collect();
+    let legacy = settings
+        .inbox_page_id
+        .and_then(|id| pages::get_page(conn, id).ok())
+        .filter(|page| page.deleted_at.is_none())
+        .map(|page| page.workspace_id);
+    [chosen, settings.capture_workspace_id, legacy]
+        .into_iter()
+        .flatten()
+        .find(|id| ids.contains(id))
+        .or_else(|| ids.first().copied())
+        .ok_or_else(|| "workspace not found".to_string())
+}
+
+/// Adds a quick note (Markdown) at the end of the inbox page of the workspace
+/// (see `capture_workspace`), making the page (titled `inbox_title`, at the
+/// workspace's root) when there is none or it was deleted. Returns the
+/// workspace's and the page's ids.
 pub fn capture(
     conn: &mut Connection,
-    inbox_page_id: Option<i64>,
+    settings: &Settings,
+    workspace_id: Option<i64>,
     inbox_title: &str,
     markdown: &str,
-) -> Result<i64, String> {
+) -> Result<(i64, i64), String> {
     let new_blocks = markdown_to_blocks(markdown);
     if new_blocks.is_empty() {
         return Err("invalid content: nothing to add".into());
     }
-    let page = match inbox_page_id.and_then(|id| pages::get_page(conn, id).ok()) {
-        Some(page) if page.deleted_at.is_none() => page,
-        _ => {
-            let workspace = workspaces::list_workspaces(conn)
-                .map_err(|e| e.to_string())?
-                .into_iter()
-                .next()
-                .ok_or("workspace not found")?;
-            pages::create_page(conn, workspace.id, None, inbox_title).map_err(|e| e.to_string())?
+    let workspace_id = capture_workspace(conn, settings, workspace_id)?;
+    let page = match inbox_page(conn, settings, workspace_id) {
+        Some(page) => page,
+        None => {
+            pages::create_page(conn, workspace_id, None, inbox_title).map_err(|e| e.to_string())?
         }
     };
     let mut blocks = serde_json::from_str::<Value>(&page.content)
@@ -324,35 +379,73 @@ pub fn capture(
         Keep::WhenDue,
     )
     .map_err(|e| e.to_string())?;
-    Ok(page.id)
+    Ok((workspace_id, page.id))
+}
+
+/// Records `page_id` as the inbox of `workspace_id`, in place of the old
+/// single inbox if that was in the same workspace.
+fn remember_inbox(conn: &Connection, settings: &mut Settings, workspace_id: i64, page_id: i64) {
+    settings.inbox_pages.insert(workspace_id, page_id);
+    if settings
+        .inbox_page_id
+        .is_some_and(|id| id == page_id || active_page_in(conn, id, workspace_id).is_some())
+    {
+        settings.inbox_page_id = None;
+    }
 }
 
 // --- Commands --------------------------------------------------------------------
 
-/// The settings, with whether the app starts with the system (kept by the system).
+/// A workspace's inbox page.
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Inbox {
+    pub workspace_id: i64,
+    pub page_id: i64,
+    pub title: String,
+}
+
+/// The settings, with whether the app starts with the system (kept by the
+/// system), the inbox pages that exist and the workspace the next quick note
+/// goes to (as `captureWorkspaceId`).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BackgroundInfo {
     #[serde(flatten)]
     pub settings: Settings,
     pub autostart: bool,
-    /// The inbox page's title, if it still exists.
-    pub inbox_title: Option<String>,
+    /// One per workspace that has an inbox page, in the workspaces' order.
+    pub inboxes: Vec<Inbox>,
 }
 
-fn info<R: Runtime>(app: &AppHandle<R>, settings: Settings) -> BackgroundInfo {
-    let inbox_title = settings.inbox_page_id.and_then(|id| {
-        let db = app.state::<crate::commands::Db>();
-        let conn = db.0.lock().ok()?;
-        pages::get_page(&conn, id)
-            .ok()
-            .filter(|page| page.deleted_at.is_none())
-            .map(|page| page.title)
-    });
+/// The inbox pages that exist, and the workspace the next quick note goes to.
+pub fn inboxes(conn: &Connection, settings: &Settings) -> (Vec<Inbox>, Option<i64>) {
+    let list = workspaces::list_workspaces(conn)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|workspace| {
+            inbox_page(conn, settings, workspace.id).map(|page| Inbox {
+                workspace_id: workspace.id,
+                page_id: page.id,
+                title: page.title,
+            })
+        })
+        .collect();
+    (list, capture_workspace(conn, settings, None).ok())
+}
+
+fn info<R: Runtime>(app: &AppHandle<R>, mut settings: Settings) -> BackgroundInfo {
+    let db = app.state::<crate::commands::Db>();
+    let (list, workspace) = match db.0.lock() {
+        Ok(conn) => inboxes(&conn, &settings),
+        Err(_) => (Vec::new(), settings.capture_workspace_id),
+    };
+    settings.capture_workspace_id = workspace;
+    settings.inbox_page_id = None;
     BackgroundInfo {
         settings,
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
-        inbox_title,
+        inboxes: list,
     }
 }
 
@@ -400,15 +493,35 @@ pub async fn set_autostart<R: Runtime>(app: AppHandle<R>, enabled: bool) -> Resu
         .map_err(|e| format!("autostart error: {e}"))
 }
 
-/// Sets the page quick notes go to.
+/// Makes page `page_id` the inbox of its workspace, or, with `inbox` false,
+/// stops it being one (its workspace then gets a new inbox with the next note).
 #[tauri::command]
 pub async fn set_inbox_page<R: Runtime>(
     app: AppHandle<R>,
-    id: Option<i64>,
+    page_id: i64,
+    inbox: bool,
 ) -> Result<BackgroundInfo, String> {
-    let saved = app
-        .state::<State>()
-        .update(|settings| settings.inbox_page_id = id)?;
+    let saved = {
+        let db = app.state::<crate::commands::Db>();
+        let conn =
+            db.0.lock()
+                .map_err(|_| "database lock poisoned".to_string())?;
+        let workspace_id = pages::get_page(&conn, page_id)
+            .map_err(|e| e.to_string())?
+            .workspace_id;
+        app.state::<State>().update(|settings| {
+            if inbox {
+                remember_inbox(&conn, settings, workspace_id, page_id);
+            } else {
+                if settings.inbox_pages.get(&workspace_id) == Some(&page_id) {
+                    settings.inbox_pages.remove(&workspace_id);
+                }
+                if settings.inbox_page_id == Some(page_id) {
+                    settings.inbox_page_id = None;
+                }
+            }
+        })?
+    };
     Ok(info(&app, saved))
 }
 
@@ -425,23 +538,27 @@ pub async fn set_tray_labels<R: Runtime>(
     apply_tray(&app).map_err(|e| format!("tray error: {e}"))
 }
 
-/// Adds a quick note to the inbox page and tells the main window, which shows
-/// it if the page is open. Returns the page's id.
+/// Adds a quick note to the inbox page of workspace `workspace_id` (or of the
+/// one chosen last) and tells the main window, which shows it if the page is
+/// open. The workspace is kept for the next note. Returns the page's id.
 #[tauri::command]
 pub async fn quick_capture<R: Runtime>(
     app: AppHandle<R>,
     text: String,
     inbox_title: String,
+    workspace_id: Option<i64>,
 ) -> Result<i64, String> {
     let state = app.state::<State>();
-    let id = {
-        let db = app.state::<crate::commands::Db>();
-        let mut conn =
-            db.0.lock()
-                .map_err(|_| "database lock poisoned".to_string())?;
-        capture(&mut conn, state.get().inbox_page_id, &inbox_title, &text)?
-    };
-    state.update(|settings| settings.inbox_page_id = Some(id))?;
+    let db = app.state::<crate::commands::Db>();
+    let mut conn =
+        db.0.lock()
+            .map_err(|_| "database lock poisoned".to_string())?;
+    let (workspace_id, id) = capture(&mut conn, &state.get(), workspace_id, &inbox_title, &text)?;
+    state.update(|settings| {
+        remember_inbox(&conn, settings, workspace_id, id);
+        settings.capture_workspace_id = Some(workspace_id);
+    })?;
+    drop(conn);
     let _ = app.emit_to(MAIN_WINDOW, "pages-changed", id);
     Ok(id)
 }
@@ -480,6 +597,15 @@ mod tests {
 
         state.update(|s| s.inbox_page_id = Some(7)).unwrap();
         assert_eq!(State::load(&dir).get().inbox_page_id, Some(7));
+        state
+            .update(|s| {
+                s.inbox_pages.insert(2, 9);
+                s.capture_workspace_id = Some(2);
+            })
+            .unwrap();
+        let loaded = State::load(&dir).get();
+        assert_eq!(loaded.inbox_pages.get(&2), Some(&9));
+        assert_eq!(loaded.capture_workspace_id, Some(2));
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -488,11 +614,26 @@ mod tests {
         assert!(DEFAULT_SHORTCUT.parse::<Shortcut>().is_ok());
     }
 
+    /// Captures like the command does: the inbox is remembered for the next note.
+    fn capture_note(
+        conn: &mut Connection,
+        settings: &mut Settings,
+        workspace_id: Option<i64>,
+        text: &str,
+    ) -> Result<(i64, i64), String> {
+        let (workspace, page) = capture(conn, settings, workspace_id, "Entrada", text)?;
+        remember_inbox(conn, settings, workspace, page);
+        settings.capture_workspace_id = Some(workspace);
+        Ok((workspace, page))
+    }
+
     #[test]
     fn capture_makes_the_inbox_then_adds_to_it() {
         let mut conn = open_in_memory().unwrap();
-        let id = capture(&mut conn, None, "Entrada", "Comprar pão").unwrap();
-        let again = capture(&mut conn, Some(id), "Entrada", "- [ ] Ligar para a Ana").unwrap();
+        let mut settings = Settings::default();
+        let (_, id) = capture_note(&mut conn, &mut settings, None, "Comprar pão").unwrap();
+        let (_, again) =
+            capture_note(&mut conn, &mut settings, None, "- [ ] Ligar para a Ana").unwrap();
         assert_eq!(id, again);
 
         let page = pages::get_page(&conn, id).unwrap();
@@ -510,10 +651,54 @@ mod tests {
     #[test]
     fn capture_replaces_an_inbox_in_the_trash_and_rejects_empty_notes() {
         let mut conn = open_in_memory().unwrap();
-        let id = capture(&mut conn, None, "Entrada", "um").unwrap();
+        let mut settings = Settings::default();
+        let (_, id) = capture_note(&mut conn, &mut settings, None, "um").unwrap();
         trash_page(&mut conn, id).unwrap();
-        let new_id = capture(&mut conn, Some(id), "Entrada", "dois").unwrap();
+        let (_, new_id) = capture_note(&mut conn, &mut settings, None, "dois").unwrap();
         assert_ne!(id, new_id);
-        assert!(capture(&mut conn, Some(new_id), "Entrada", "  \n").is_err());
+        assert!(capture_note(&mut conn, &mut settings, None, "  \n").is_err());
+    }
+
+    #[test]
+    fn each_workspace_has_its_own_inbox_and_the_last_one_chosen_stays() {
+        let mut conn = open_in_memory().unwrap();
+        let first = workspaces::list_workspaces(&conn).unwrap()[0].id;
+        let second = workspaces::create_workspace(&conn, "Trabalho").unwrap().id;
+        let mut settings = Settings::default();
+
+        let (ws, a) = capture_note(&mut conn, &mut settings, None, "um").unwrap();
+        assert_eq!(ws, first);
+        let (ws, b) = capture_note(&mut conn, &mut settings, Some(second), "dois").unwrap();
+        assert_eq!(ws, second);
+        assert_ne!(a, b);
+        assert_eq!(pages::get_page(&conn, b).unwrap().workspace_id, second);
+
+        // No workspace given: the one chosen last.
+        let (ws, c) = capture_note(&mut conn, &mut settings, None, "três").unwrap();
+        assert_eq!((ws, c), (second, b));
+        let (list, next) = inboxes(&conn, &settings);
+        assert_eq!(
+            list.iter().map(|i| i.page_id).collect::<Vec<_>>(),
+            vec![a, b]
+        );
+        assert_eq!(next, Some(second));
+    }
+
+    #[test]
+    fn the_old_single_inbox_stays_the_inbox_of_its_workspace() {
+        let mut conn = open_in_memory().unwrap();
+        let second = workspaces::create_workspace(&conn, "Trabalho").unwrap().id;
+        let old = pages::create_page(&mut conn, second, None, "Caixa")
+            .unwrap()
+            .id;
+        let mut settings = Settings {
+            inbox_page_id: Some(old),
+            ..Settings::default()
+        };
+        // Notes keep going to the old inbox's workspace and page.
+        let (ws, id) = capture_note(&mut conn, &mut settings, None, "um").unwrap();
+        assert_eq!((ws, id), (second, old));
+        assert_eq!(settings.inbox_page_id, None);
+        assert_eq!(settings.inbox_pages.get(&second), Some(&old));
     }
 }

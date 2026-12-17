@@ -35,9 +35,10 @@ body,
   font-weight: 600;
 }
 
-.capture-title svg {
-  width: 16px;
-  height: 16px;
+.capture-logo {
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
 }
 
 .capture-text {
@@ -107,4 +108,91 @@ body,
 .capture-error {
   color: var(--danger);
   font-size: 13px;
+}
+
+/* Left of the footer: the workspace picker, then "Open the inbox" or the
+   save message. */
+.capture-footer-start {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.capture-workspace {
+  position: relative;
+  min-width: 0;
+}
+
+.capture-workspace-button,
+.capture-workspace-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.capture-workspace-button {
+  max-width: 200px;
+  padding: 3px 6px 3px 4px;
+}
+
+.capture-workspace-button:hover,
+.capture-workspace-button[aria-expanded="true"],
+.capture-workspace-item:hover {
+  background: var(--bg-hover);
+}
+
+.capture-workspace-button > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: var(--text-muted);
+}
+
+.capture-workspace-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Opens upward, over the text: the footer is at the bottom of the window. */
+.capture-workspace-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 240px;
+  max-height: 168px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.capture-workspace-item {
+  width: 100%;
+  padding: 5px 6px;
+}
+
+.capture-workspace-item > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
 }
