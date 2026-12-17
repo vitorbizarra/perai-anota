@@ -8459,6 +8459,12 @@ kbd {
   --level: 1.25em;
 }
 
+/* No guide line beside indented blocks (nested list items): the indent and
+   the bullets already show the nesting. Same selector as BlockNote's, scoped. */
+.page-editor .bn-block-group .bn-block:not(:has(.bn-toggle-wrapper)) .bn-block-group .bn-block-outer:not([data-prev-depth-changed])::before {
+  border-left: 0;
+}
+
 /* BlockNote's quote is a fixed grey that nearly vanishes on the dark theme. */
 .page-editor [data-content-type="quote"] blockquote {
   color: var(--text);
