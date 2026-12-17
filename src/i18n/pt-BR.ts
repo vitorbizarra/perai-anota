@@ -344,6 +344,8 @@ export const ptBR = {
   previousPage: "Anterior",
   nextPage: "Próxima",
   pageSequence: "Página anterior e próxima",
+  pageNavigationTitle: "Navegação entre páginas",
+  pageSequenceDescription: "Mostra no fim de cada página botões para a página anterior e a próxima, na ordem da barra lateral.",
   pageReadingTime: "{minutes} min de leitura",
   findInPage: "Buscar na página",
   findPlaceholder: "Buscar",

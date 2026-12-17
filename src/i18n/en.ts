@@ -343,6 +343,8 @@ export const en: Record<MessageKey, string> = {
   previousPage: "Previous",
   nextPage: "Next",
   pageSequence: "Previous and next page",
+  pageNavigationTitle: "Page navigation",
+  pageSequenceDescription: "Show buttons to the previous and next pages, in the sidebar's order, at the end of each page.",
   pageReadingTime: "{minutes} min read",
   findInPage: "Find in page",
   findPlaceholder: "Find",
