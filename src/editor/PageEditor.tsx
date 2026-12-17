@@ -40,6 +40,7 @@ import { isWebUrl, LinkCardOffer } from "./LinkCardOffer";
 import { inlineToText } from "./plainText";
 import type { LinkPreview } from "../api/media";
 import { editorSchema, syntaxHighlighter } from "./schema";
+import { indentedEnter } from "./indentedEnter";
 import { IconContent } from "../ui/IconContent";
 import { EmojiPicker } from "./EmojiPicker";
 import { FindBar, type FindRequest } from "./FindBar";
@@ -133,7 +134,7 @@ export function PageEditor(props: PageEditorProps) {
   // The parent remounts the editor when the language changes (see App).
   const editor = useCreateBlockNote({
     schema: editorSchema,
-    extensions: [syntaxHighlighter],
+    extensions: [syntaxHighlighter, indentedEnter],
     dictionary:
       getLanguage() === "pt-BR"
         ? { ...blockNotePt, multi_column: multiColumnLocales.pt }
