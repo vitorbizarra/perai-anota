@@ -4,6 +4,7 @@ import { createReactInlineContentSpec } from "@blocknote/react";
 
 import { getPage } from "../api/pages";
 import { t } from "../i18n";
+import { IS_MOBILE } from "../platform";
 import { PageGlyph } from "../sidebar/PageGlyph";
 import { RestoreIcon, TabIcon, TrashIcon } from "../sidebar/icons";
 import { ContextMenu, type ContextMenuEntry } from "../ui/ContextMenu";
@@ -205,8 +206,9 @@ export const pageLinkSpec = createReactInlineContentSpec(
           }}
           onContextMenu={(event) => {
             if (!event.currentTarget.contains(event.target as Node)) return;
-            // A link to a missing page has its own menu, on click.
-            if (!page && !unresolved) return;
+            // A link to a missing page has its own menu, on click. A phone
+            // shows one page at a time, so there is no tab to open it in.
+            if (IS_MOBILE || (!page && !unresolved)) return;
             if (unresolved && !editor.isEditable) return;
             event.preventDefault();
             setMenu({ x: event.clientX, y: event.clientY, missing: false, trashed: false });

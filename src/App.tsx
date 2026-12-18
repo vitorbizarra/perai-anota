@@ -158,7 +158,8 @@ type TabsChange = (state: TabsState) => TabsState;
 /**
  * The tab shortcuts: Ctrl+T new tab, Ctrl+W close it, Ctrl+Shift+T reopen
  * the last closed, Ctrl+Tab / Ctrl+PageDown and back to switch, Ctrl+1…9 go
- * to a tab, Alt+← / Alt+→ (⌘[ / ⌘] on a Mac) back and forward.
+ * to a tab, Alt+← / Alt+→ (⌘[ / ⌘] on a Mac) back and forward. A phone
+ * keeps only back and forward.
  */
 function tabShortcut(event: KeyboardEvent): TabsChange | null {
   const mod = event.ctrlKey || event.metaKey;
@@ -168,7 +169,9 @@ function tabShortcut(event: KeyboardEvent): TabsChange | null {
     if (event.key === "ArrowRight") return goForward;
     return null;
   }
-  if (!mod) return null;
+  // A phone shows one page at a time: a keyboard plugged into it only goes
+  // back and forward.
+  if (!mod || IS_MOBILE) return null;
   if (IS_MAC && event.metaKey && !event.shiftKey) {
     if (event.key === "[") return goBack;
     if (event.key === "]") return goForward;
@@ -337,11 +340,16 @@ function App() {
     setTabsState((current) => (current ? change(current) : current));
   }, []);
 
-  /** Shows a page (the start screen for null) in the active tab, or in a new one. */
+  /**
+   * Shows a page (the start screen for null) in the active tab, or in a new
+   * one. A phone has no tabs: there it always opens in the one it shows.
+   */
   const selectPage = useCallback(
     (id: number | null, newTab = false) => {
       const target: TabLocation = id === null ? HOME : { kind: "page", pageId: id };
-      changeTabs((state) => (newTab ? openTab(state, target) : navigate(state, target)));
+      changeTabs((state) =>
+        newTab && !IS_MOBILE ? openTab(state, target) : navigate(state, target),
+      );
     },
     [changeTabs],
   );

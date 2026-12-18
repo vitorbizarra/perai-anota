@@ -13,6 +13,7 @@ import type { Label } from "../api/labels";
 import type { PageSummary } from "../api/pages";
 import { LabelDots, type LabelEditActions } from "../editor/PageLabels";
 import { t } from "../i18n";
+import { IS_MOBILE } from "../platform";
 import { PageGlyph } from "./PageGlyph";
 import { PageHoverCard, useHoverCard } from "./PageHoverCard";
 import { ActiveLabelFilter, LabelFilterButton } from "./LabelFilter";
@@ -426,12 +427,17 @@ export function Sidebar(props: SidebarProps) {
             y={rowMenu.y}
             onClose={closeRowMenu}
             entries={[
-              {
-                label: t("openInNewTab"),
-                icon: <TabIcon />,
-                onSelect: () => onSelect(rowMenu.pageId, true),
-              },
-              "separator",
+              // A phone shows one page at a time, with no tabs.
+              ...(IS_MOBILE
+                ? []
+                : [
+                    {
+                      label: t("openInNewTab"),
+                      icon: <TabIcon />,
+                      onSelect: () => onSelect(rowMenu.pageId, true),
+                    },
+                    "separator" as const,
+                  ]),
               {
                 label: t("addSubpage"),
                 icon: <PlusIcon />,
