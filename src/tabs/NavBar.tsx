@@ -19,6 +19,8 @@ interface NavBarProps {
   onForward: () => void;
   /** Opens a page of the path; `newTab` with Ctrl+click or the middle button. */
   onOpenPage: (id: number, newTab: boolean) => void;
+  /** Shown at the left end, before back and forward. */
+  leading?: ReactNode;
   /** Shown at the right end, e.g. the page's toolbar. */
   trailing?: ReactNode;
 }
@@ -43,6 +45,7 @@ export function NavBar(props: NavBarProps) {
 
   return (
     <div className="nav-bar">
+      {props.leading}
       <button
         type="button"
         className="icon-button"

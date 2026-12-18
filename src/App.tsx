@@ -98,6 +98,7 @@ import { cleanUpUnusedMedia, saveMedia } from "./api/media";
 import { printWithTitle } from "./print";
 import { NavBar } from "./tabs/NavBar";
 import { TabBar, type TabLabel } from "./tabs/TabBar";
+import { IS_MOBILE } from "./platform";
 import {
   activate,
   activateNumber,
@@ -234,8 +235,9 @@ function App() {
   const confirm = useConfirm();
   // Re-render the whole app when the UI language changes.
   const language = useLanguage();
+  // On a phone the sidebar is a drawer over the page, closed at the start.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
-    () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
+    () => IS_MOBILE || localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
   );
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   /**
@@ -245,8 +247,17 @@ function App() {
   const [focusMode, setFocusMode] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
+    if (!IS_MOBILE) localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
   }, [sidebarCollapsed]);
+
+  /** On a phone, `action` with the drawer closed first, since it covers the screen. */
+  const fromDrawer = <A extends unknown[], R>(action: (...args: A) => R) =>
+    IS_MOBILE
+      ? (...args: A): R => {
+          setSidebarCollapsed(true);
+          return action(...args);
+        }
+      : action;
 
   const showError = useCallback((err: unknown) => {
     console.error(err);
@@ -408,6 +419,7 @@ function App() {
   // Running in the background: the tray menu in the app's language, quitting
   // from the tray, and opening a page asked for by the quick capture window.
   useEffect(() => {
+    if (IS_MOBILE) return;
     setTrayLabels({ open: t("trayOpen"), capture: t("trayCapture"), quit: t("trayQuit") }).catch(
       (error: unknown) => console.error("Failed to set the tray menu", error),
     );
@@ -419,9 +431,12 @@ function App() {
     );
     const readSettings = () =>
       getBackgroundSettings().catch((error: unknown) => console.error("Failed to read background settings", error));
-    void readSettings();
+    // Phones have no quick capture, so no inboxes.
+    if (!IS_MOBILE) void readSettings();
     // A quick note may have made a workspace's inbox page.
-    const unlistenCapture = listen("pages-changed", () => void readSettings());
+    const unlistenCapture = listen("pages-changed", () => {
+      if (!IS_MOBILE) void readSettings();
+    });
     const unlistenQuit = listen("quit-requested", () => {
       void autosaver.flushAll().finally(() => void quitApp());
     });
@@ -1246,25 +1261,30 @@ function App() {
       className={focused ? "app focus-mode" : sidebarCollapsed ? "app sidebar-collapsed" : "app"}
       style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
     >
-      {!sidebarCollapsed && !focused && <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} />}
+      {!sidebarCollapsed && !focused && !IS_MOBILE && (
+        <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} />
+      )}
+      {!sidebarCollapsed && !focused && IS_MOBILE && (
+        <div className="drawer-backdrop" onClick={() => setSidebarCollapsed(true)} aria-hidden="true" />
+      )}
       {!sidebarCollapsed && !focused && (
         <Sidebar
           pages={pages}
           labels={labels}
           labelEditing={labelEditing}
           selectedId={selectedId}
-          onSelect={selectPage}
-          onCreate={handleCreatePage}
+          onSelect={fromDrawer(selectPage)}
+          onCreate={fromDrawer(handleCreatePage)}
           onRename={handleRenamePage}
           onDelete={handleTrashPage}
           onMove={handleMovePage}
           onDropFiles={(files, parentId) => void handleDropFiles(files, parentId)}
           onMoveTo={setMoveTargetId}
           onToggleFavorite={(id, favorite) => void handleToggleFavorite(id, favorite)}
-          onSearch={() => setSearchOpen(true)}
-          onHome={goHome}
+          onSearch={fromDrawer(() => setSearchOpen(true))}
+          onHome={fromDrawer(goHome)}
           calendarOpen={calendarOpen}
-          onCalendar={() => changeTabs((state) => openCalendar(state, null))}
+          onCalendar={fromDrawer(() => changeTabs((state) => openCalendar(state, null)))}
           onCollapse={() => setSidebarCollapsed(true)}
           header={
             <WorkspaceSwitcher
@@ -1282,12 +1302,12 @@ function App() {
               <button
                 type="button"
                 className="sidebar-trash"
-                onClick={() => setTrashOpen(true)}
+                onClick={fromDrawer(() => setTrashOpen(true))}
                 data-tour="trash"
               >
                 <TrashIcon /> {t("trash")}
               </button>
-              <button type="button" onClick={() => setSettingsOpen(true)} data-tour="settings">
+              <button type="button" onClick={fromDrawer(() => setSettingsOpen(true))} data-tour="settings">
                 <GearIcon /> {t("settings")}
               </button>
             </div>
@@ -1307,7 +1327,7 @@ function App() {
             {t("exitFocusMode")}
           </button>
         )}
-        {!focused && tabsReady && (
+        {!focused && tabsReady && !IS_MOBILE && (
           <TabBar
             tabs={tabsState.tabs}
             activeId={trashedPage ? -1 : tabsState.activeId}
@@ -1344,6 +1364,18 @@ function App() {
             onBack={() => changeTabs(goBack)}
             onForward={() => changeTabs(goForward)}
             onOpenPage={selectPage}
+            leading={
+              IS_MOBILE && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setSidebarCollapsed(false)}
+                  aria-label={t("expandSidebar")}
+                >
+                  <PanelLeftIcon />
+                </button>
+              )
+            }
             trailing={
               openPage && (
                 <div className="page-toolbar">
@@ -1378,13 +1410,20 @@ function App() {
                           icon: <HistoryIcon />,
                           onSelect: () => setHistoryPageId(openPage.id),
                         },
-                        {
-                          label: "useAsInbox",
-                          icon: <InboxIcon />,
-                          checked: inboxPageIds.includes(openPage.id),
-                          onSelect: () =>
-                            void setInboxPage(openPage.id, !inboxPageIds.includes(openPage.id)).catch(showError),
-                        },
+                        // Phones have no quick capture to send notes to an inbox.
+                        ...(IS_MOBILE
+                          ? []
+                          : [
+                              {
+                                label: "useAsInbox" as const,
+                                icon: <InboxIcon />,
+                                checked: inboxPageIds.includes(openPage.id),
+                                onSelect: () =>
+                                  void setInboxPage(openPage.id, !inboxPageIds.includes(openPage.id)).catch(
+                                    showError,
+                                  ),
+                              },
+                            ]),
                         {
                           section: "menuSectionExport",
                           label: "copyMarkdown",
@@ -1397,12 +1436,17 @@ function App() {
                           onSelect: handleExportPage,
                           disabled: busy,
                         },
-                        {
-                          label: "exportPdf",
-                          icon: <FileTextIcon />,
-                          onSelect: () => void handleExportPdf(),
-                          disabled: busy,
-                        },
+                        // Printing, which saves the PDF, is desktop only.
+                        ...(IS_MOBILE
+                          ? []
+                          : [
+                              {
+                                label: "exportPdf" as const,
+                                icon: <FileTextIcon />,
+                                onSelect: () => void handleExportPdf(),
+                                disabled: busy,
+                              },
+                            ]),
                         {
                           section: "menuSectionImport",
                           label: "importSubpages",
@@ -1643,8 +1687,9 @@ function App() {
         />
       )}
 
-      {/* Last, so its dialogs open above Settings, where a check can start. */}
-      <Updates
+      {/* Last, so its dialogs open above Settings, where a check can start.
+          Phones get updates from where the app was installed. */}
+      {!IS_MOBILE && <Updates
         tourOpen={tourOpen}
         onUpdateFound={(info) =>
           setNotice({
@@ -1655,7 +1700,7 @@ function App() {
             action: { label: t("updateSeeWhatsNew"), onAction: () => setUpdateDialogOpen(true) },
           })
         }
-      />
+      />}
     </div>
   );
 }

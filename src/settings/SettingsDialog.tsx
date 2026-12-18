@@ -101,6 +101,7 @@ import { BackgroundSection } from "./BackgroundSection";
 import { Switch } from "../ui/Switch";
 import { IntegrationsSection } from "./IntegrationsSection";
 import { UpdateSettings } from "../updates/UpdateSettings";
+import { IS_MOBILE } from "../platform";
 // The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
 import fluentEmojiLicense from "../../licenses/fluent-emoji.txt?raw";
 
@@ -125,7 +126,10 @@ interface Section {
 /** A page of the settings, or a group of subpages under one heading. */
 type NavEntry = Section | { label: MessageKey; icon: ReactNode; children: Section[] };
 
-const NAV: NavEntry[] = [
+/** Running in the background, AI assistants' settings and updates are desktop only. */
+const DESKTOP_ONLY: ReadonlySet<SectionId> = new Set(["background", "integrations", "updates"]);
+
+const ALL_NAV: NavEntry[] = [
   { id: "language", label: "language", icon: <GlobeIcon /> },
   {
     label: "appearance",
@@ -143,6 +147,8 @@ const NAV: NavEntry[] = [
   { id: "updates", label: "updatesTitle", icon: <RefreshIcon /> },
   { id: "about", label: "about", icon: <InfoIcon /> },
 ];
+
+const NAV = IS_MOBILE ? ALL_NAV.filter((entry) => !("id" in entry && DESKTOP_ONLY.has(entry.id))) : ALL_NAV;
 
 /** Each page with the group it belongs to, if any. */
 const SECTIONS: (Section & { parent?: MessageKey })[] = NAV.flatMap((entry) =>

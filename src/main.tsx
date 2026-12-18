@@ -10,6 +10,9 @@ import { setupContextMenu } from "./contextMenu";
 import { setupShortcuts } from "./shortcuts";
 import { applyAppearance } from "./appearance";
 import { applyTheme, loadShownTheme } from "./theme";
+import { IS_MOBILE } from "./platform";
+
+if (IS_MOBILE) document.documentElement.classList.add("mobile");
 
 // Apply the saved theme and text settings before the first render to avoid a
 // flash of the wrong ones.

@@ -9123,3 +9123,53 @@ kbd {
   width: 12px;
   height: 12px;
 }
+
+/* Phones (platform.ts). One column: the sidebar is a drawer over the page,
+   above a dimmed backdrop and below dialogs, and there are no tabs. A row's
+   actions show on the selected page, since there is no hover. */
+.mobile .app,
+.mobile .app.sidebar-collapsed {
+  grid-template-columns: 1fr;
+  height: 100%;
+}
+
+.mobile .sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 90;
+  width: min(85vw, 320px);
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.25);
+}
+
+.mobile .drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 89;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.mobile .tree-row.selected .tree-actions {
+  display: inline-flex;
+}
+
+.mobile .tree-toggle,
+.mobile .tree-actions button {
+  width: 30px;
+  height: 30px;
+}
+
+.mobile .nav-bar > .icon-button {
+  width: 36px;
+  height: 36px;
+}
+
+/* Keyboard shortcuts and the hints about them mean nothing on a phone. */
+.mobile .sidebar-search kbd,
+.mobile .button kbd,
+.mobile .search-header kbd,
+.mobile .search-footer,
+.mobile .calendar-hints,
+.mobile .menu-item-shortcut,
+.mobile .bn-suggestion-menu-item .mantine-Badge-root {
+  display: none;
+}
