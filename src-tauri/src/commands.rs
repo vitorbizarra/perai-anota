@@ -403,17 +403,9 @@ pub async fn export_all_markdown(
     untitled_name: String,
     pages: Vec<ExportPage>,
 ) -> Result<Option<String>, String> {
-    let Some(folder) = app
-        .dialog()
-        .file()
-        .set_title(dialog_title)
-        .blocking_pick_folder()
-    else {
+    let Some(folder) = pick_folder(&app, dialog_title)? else {
         return Ok(None);
     };
-    let folder = folder
-        .into_path()
-        .map_err(|e| format!("invalid path: {e}"))?;
     let base_name = format!("perai-anota-export-{}", today(&db)?);
     let dir =
         export::create_export_dir(&folder, &base_name).map_err(|e| format!("file error: {e}"))?;
@@ -482,6 +474,7 @@ fn import_folder(
 }
 
 /// Asks for a folder and returns its path, or `None` if the user cancelled.
+#[cfg(desktop)]
 fn pick_folder(app: &AppHandle, title: String) -> Result<Option<PathBuf>, String> {
     let Some(folder) = app.dialog().file().set_title(title).blocking_pick_folder() else {
         return Ok(None);
@@ -490,6 +483,12 @@ fn pick_folder(app: &AppHandle, title: String) -> Result<Option<PathBuf>, String
         .into_path()
         .map(Some)
         .map_err(|e| format!("invalid path: {e}"))
+}
+
+/// Mobile systems have no folder picker that gives a path.
+#[cfg(mobile)]
+fn pick_folder(_app: &AppHandle, _title: String) -> Result<Option<PathBuf>, String> {
+    Err("choosing a folder is not available on this device".into())
 }
 
 /// Asks for Markdown files and imports each as a page under `parent_id`, or at
@@ -691,17 +690,9 @@ pub async fn choose_auto_backup_folder(
     state: State<'_, auto_backup::State>,
     dialog_title: String,
 ) -> Result<Option<AutoBackup>, String> {
-    let Some(folder) = app
-        .dialog()
-        .file()
-        .set_title(dialog_title)
-        .blocking_pick_folder()
-    else {
+    let Some(folder) = pick_folder(&app, dialog_title)? else {
         return Ok(None);
     };
-    let folder = folder
-        .into_path()
-        .map_err(|e| format!("invalid path: {e}"))?;
     state
         .update(|c| {
             c.folder = Some(display_path(&folder));
@@ -860,9 +851,16 @@ pub async fn move_page_to(
 /// Opens the system print dialog for the window, where the page can be saved as
 /// PDF. Uses the webview's native printing, since `window.print()` does not
 /// work in every platform's webview (e.g. macOS).
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn print_page(window: tauri::WebviewWindow) -> Result<(), String> {
     window.print().map_err(|e| format!("print error: {e}"))
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn print_page(_window: tauri::WebviewWindow) -> Result<(), String> {
+    Err("printing is not available on this device".into())
 }
 
 /// SQLite's `data_version` for the app's connection. It changes only when

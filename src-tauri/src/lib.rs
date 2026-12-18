@@ -1,6 +1,10 @@
 pub mod app_paths;
 mod auto_backup;
+// Desktop only: the tray, starting with the system, the quick capture
+// shortcut, updates and the Claude desktop app have no counterpart on mobile.
+#[cfg(desktop)]
 mod background;
+#[cfg(desktop)]
 mod claude_desktop;
 mod commands;
 pub mod db;
@@ -10,6 +14,7 @@ pub mod link_preview;
 pub mod markdown;
 pub mod mcp;
 pub mod media;
+#[cfg(desktop)]
 mod updater;
 mod window_guard;
 
@@ -68,36 +73,40 @@ pub fn run_mcp(args: &[String]) -> i32 {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default();
-    // First, so a second launch only brings this one's window back. Debug
-    // builds share the installed app's identifier, so they skip it, or a
-    // development run would only bring the installed app forward.
-    if !cfg!(debug_assertions) {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            background::show_main(app);
-        }));
+    #[cfg(desktop)]
+    {
+        // First, so a second launch only brings this one's window back. Debug
+        // builds share the installed app's identifier, so they skip it, or a
+        // development run would only bring the installed app forward.
+        if !cfg!(debug_assertions) {
+            builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+                background::show_main(app);
+            }));
+        }
+        builder = builder
+            .plugin(
+                tauri_plugin_autostart::Builder::new()
+                    .arg(background::AUTOSTART_ARG)
+                    // Its own entry, so a development build never replaces the installed app's.
+                    .app_name(if cfg!(debug_assertions) {
+                        "Perai Anota Dev"
+                    } else {
+                        "Perai Anota"
+                    })
+                    .build(),
+            )
+            .plugin(
+                tauri_plugin_global_shortcut::Builder::new()
+                    .with_handler(background::on_shortcut)
+                    .build(),
+            )
+            .plugin(tauri_plugin_updater::Builder::new().build())
+            .manage(updater::PendingUpdate::default());
     }
     builder
-        .plugin(
-            tauri_plugin_autostart::Builder::new()
-                .arg(background::AUTOSTART_ARG)
-                // Its own entry, so a development build never replaces the installed app's.
-                .app_name(if cfg!(debug_assertions) {
-                    "Perai Anota Dev"
-                } else {
-                    "Perai Anota"
-                })
-                .build(),
-        )
-        .plugin(
-            tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(background::on_shortcut)
-                .build(),
-        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(updater::PendingUpdate::default())
         .manage(window_guard::CloseAck::default())
         .on_window_event(window_guard::on_window_event)
         .setup(|app| {
@@ -113,20 +122,23 @@ pub fn run() {
             app.manage(Db(Mutex::new(conn)));
             app.manage(MediaDir(media_dir));
             app.manage(auto_backup::State::load(&data_dir));
-            let background = background::State::load(&data_dir);
-            let settings = background.get();
-            app.manage(background);
-            if let Err(e) = background::apply_tray(app.handle()) {
-                eprintln!("perai-anota: cannot show the tray icon: {e}");
-            }
-            if let Err(e) = background::apply_shortcut(app.handle(), &settings) {
-                eprintln!("perai-anota: cannot register the quick capture shortcut: {e}");
-            }
-            // Started with the system, the app waits in the tray; otherwise
-            // the window, created hidden, shows now.
-            let autostarted = std::env::args().any(|a| a == background::AUTOSTART_ARG);
-            if !(autostarted && settings.close_to_tray) {
-                background::show_main(app.handle());
+            #[cfg(desktop)]
+            {
+                let background = background::State::load(&data_dir);
+                let settings = background.get();
+                app.manage(background);
+                if let Err(e) = background::apply_tray(app.handle()) {
+                    eprintln!("perai-anota: cannot show the tray icon: {e}");
+                }
+                if let Err(e) = background::apply_shortcut(app.handle(), &settings) {
+                    eprintln!("perai-anota: cannot register the quick capture shortcut: {e}");
+                }
+                // Started with the system, the app waits in the tray; otherwise
+                // the window, created hidden, shows now.
+                let autostarted = std::env::args().any(|a| a == background::AUTOSTART_ARG);
+                if !(autostarted && settings.close_to_tray) {
+                    background::show_main(app.handle());
+                }
             }
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -205,19 +217,32 @@ pub fn run() {
             commands::data_version,
             commands::save_media,
             commands::clean_up_unused_media,
-            updater::check_for_update,
-            updater::install_update,
             window_guard::acknowledge_close,
+            #[cfg(desktop)]
+            updater::check_for_update,
+            #[cfg(desktop)]
+            updater::install_update,
+            #[cfg(desktop)]
             claude_desktop::claude_desktop_status,
+            #[cfg(desktop)]
             claude_desktop::connect_claude_desktop,
+            #[cfg(desktop)]
             claude_desktop::disconnect_claude_desktop,
+            #[cfg(desktop)]
             background::get_background_settings,
+            #[cfg(desktop)]
             background::set_background_settings,
+            #[cfg(desktop)]
             background::set_autostart,
+            #[cfg(desktop)]
             background::set_inbox_page,
+            #[cfg(desktop)]
             background::set_tray_labels,
+            #[cfg(desktop)]
             background::quick_capture,
+            #[cfg(desktop)]
             background::show_main_window,
+            #[cfg(desktop)]
             background::quit_app,
         ])
         .run(context())
