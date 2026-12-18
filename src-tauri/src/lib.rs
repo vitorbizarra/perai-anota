@@ -14,6 +14,7 @@ pub mod link_preview;
 pub mod markdown;
 pub mod mcp;
 pub mod media;
+pub mod sync;
 #[cfg(desktop)]
 mod updater;
 mod window_guard;

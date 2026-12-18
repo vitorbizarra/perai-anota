@@ -108,7 +108,7 @@ pub fn resolve_page(conn: &Connection, id: i64) -> Result<()> {
 }
 
 /// Calls `f` with the props of every page link in `value`.
-fn visit_page_links(value: &mut Value, f: &mut impl FnMut(&mut serde_json::Map<String, Value>)) {
+pub(crate) fn visit_page_links(value: &mut Value, f: &mut impl FnMut(&mut serde_json::Map<String, Value>)) {
     match value {
         Value::Array(items) => items.iter_mut().for_each(|item| visit_page_links(item, f)),
         Value::Object(map) => {
