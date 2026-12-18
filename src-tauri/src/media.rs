@@ -186,7 +186,7 @@ pub fn referenced_names(conn: &Connection) -> rusqlite::Result<HashSet<String>> 
 }
 
 /// Stored file names in a piece of text (a page's JSON content).
-fn names_in(text: &str) -> impl Iterator<Item = String> + '_ {
+pub(crate) fn names_in(text: &str) -> impl Iterator<Item = String> + '_ {
     text.match_indices(URL_PREFIX).filter_map(|(start, _)| {
         let rest = &text[start + URL_PREFIX.len()..];
         let end = rest

@@ -123,7 +123,7 @@ impl Host {
         match path {
             PAIR_START => self.pair_start(db, body).map(|reply| (reply, None)),
             PAIR_FINISH => self.pair_finish(db, device, body),
-            HELLO | PUSH | MEDIA_GET | MEDIA_PUT => {
+            WORKSPACES | HELLO | PUSH | MEDIA_GET | MEDIA_PUT => {
                 let key = peers::key(&lock(db), device).map_err(db_error)?.ok_or(Refused(403, "not paired"))?;
                 let message = crypto::open(&key, path.as_bytes(), body).ok_or(Refused(403, "not sealed"))?;
                 let (reply, outcome) = self.sealed(db, media_dir, path, device, &message)?;
@@ -182,10 +182,12 @@ impl Host {
     ) -> Result<(Vec<u8>, Option<Outcome>), Refused> {
         let bad = || Refused(400, "bad request");
         match path {
+            WORKSPACES => Ok((json(&peers::workspaces(&lock(db)).map_err(db_error)?), None)),
             HELLO => {
                 let hello: Hello = serde_json::from_slice(message).map_err(|_| bad())?;
+                let scope: HashSet<String> = hello.scope.into_iter().collect();
                 let conn = lock(db);
-                let mine = data::manifest(&conn).map_err(db_error)?;
+                let mine = data::manifest(&conn, Some(&scope)).map_err(db_error)?;
                 let changes = data::export(&conn, &data::newer(&mine, &hello.manifest)).map_err(db_error)?;
                 let wanted = data::newer(&hello.manifest, &mine).into_iter().collect();
                 let media = media_files(media_dir).into_iter().collect();

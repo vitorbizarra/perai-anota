@@ -232,6 +232,8 @@ pub fn run() {
             sync::commands::sync_nearby,
             sync::commands::sync_pair,
             sync::commands::sync_now,
+            sync::commands::sync_workspaces,
+            sync::commands::sync_set_scope,
             #[cfg(desktop)]
             sync::commands::sync_start_pairing,
             #[cfg(desktop)]

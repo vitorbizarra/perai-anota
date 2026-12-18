@@ -142,12 +142,18 @@ pub async fn sync(
     transport: &impl Transport,
     peer: &str,
 ) -> Result<Summary, Failure> {
-    let (device_id, key, manifest) = {
+    let (device_id, key, scope, manifest) = {
         let conn = lock(db);
         let key = peers::key(&conn, peer).map_err(other)?.ok_or(Failure::NotPaired)?;
-        (peers::device_id(&conn).map_err(other)?, key, data::manifest(&conn).map_err(other)?)
+        let scope: HashSet<String> = peers::scope(&conn, peer)
+            .map_err(other)?
+            .into_iter()
+            .filter_map(|(uid, included)| included.then_some(uid))
+            .collect();
+        let manifest = data::manifest(&conn, Some(&scope)).map_err(other)?;
+        (peers::device_id(&conn).map_err(other)?, key, scope, manifest)
     };
-    let hello = Hello { name: peers::device_name(), manifest };
+    let hello = Hello { name: peers::device_name(), scope: scope.iter().cloned().collect(), manifest };
     let reply = ask(transport, &key, &device_id, HELLO, &serde_json::to_vec(&hello).map_err(other)?).await?;
     let reply: HelloReply = serde_json::from_slice(&reply).map_err(other)?;
 
@@ -166,7 +172,7 @@ pub async fn sync(
 
     // Media: what the pages here use and the computer lacks goes there, and
     // what they use and this device lacks comes from there.
-    let referenced = crate::media::referenced_names(&lock(db)).map_err(other)?;
+    let referenced = referenced_in(&lock(db), &scope).map_err(other)?;
     let here = media_files(media_dir);
     let there: HashSet<String> = reply.media.into_iter().collect();
     for name in referenced.iter().filter(|name| here.contains(*name) && !there.contains(*name)) {
@@ -183,6 +189,96 @@ pub async fn sync(
 
     peers::synced(&lock(db), peer, &reply.name, crate::db::versions::now_ms()).map_err(other)?;
     Ok(summary)
+}
+
+/// Media files the pages and workspaces of the workspaces in `scope` use.
+fn referenced_in(conn: &Connection, scope: &HashSet<String>) -> rusqlite::Result<HashSet<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT w.uid, p.content FROM pages AS p JOIN workspaces AS w ON w.id = p.workspace_id
+         UNION ALL SELECT w.uid, p.icon FROM pages AS p JOIN workspaces AS w ON w.id = p.workspace_id
+             WHERE p.icon IS NOT NULL
+         UNION ALL SELECT w.uid, p.cover FROM pages AS p JOIN workspaces AS w ON w.id = p.workspace_id
+             WHERE p.cover IS NOT NULL
+         UNION ALL SELECT uid, icon FROM workspaces WHERE icon IS NOT NULL",
+    )?;
+    let mut names = HashSet::new();
+    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
+    for row in rows {
+        let (workspace, text) = row?;
+        if scope.contains(&workspace) {
+            names.extend(crate::media::names_in(&text));
+        }
+    }
+    Ok(names)
+}
+
+/// Where a workspace in the list of what to sync is.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Place {
+    Both,
+    Computer,
+    Phone,
+}
+
+/// A workspace in the list of what to sync with a computer.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Choice {
+    /// Its uid on each side; two when each side made one of the same name
+    /// before they ever synced, which the first sync makes one.
+    pub uids: Vec<String>,
+    pub name: String,
+    pub icon: Option<String>,
+    pub color: Option<String>,
+    pub place: Place,
+    /// Chosen to sync or not; `None` for a workspace never asked about.
+    pub included: Option<bool>,
+}
+
+/// The workspaces on this device and on the computer `peer`, each once,
+/// with whether it was chosen to sync.
+pub async fn choices(db: &Mutex<Connection>, transport: &impl Transport, peer: &str) -> Result<Vec<Choice>, Failure> {
+    let (device_id, key, local, scope) = {
+        let conn = lock(db);
+        let key = peers::key(&conn, peer).map_err(other)?.ok_or(Failure::NotPaired)?;
+        let local = peers::workspaces(&conn).map_err(other)?;
+        (peers::device_id(&conn).map_err(other)?, key, local, peers::scope(&conn, peer).map_err(other)?)
+    };
+    let remote = ask(transport, &key, &device_id, WORKSPACES, b"").await?;
+    let remote: Vec<peers::WorkspaceInfo> = serde_json::from_slice(&remote).map_err(other)?;
+
+    let same_name = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
+    let mut list: Vec<Choice> = local
+        .into_iter()
+        .map(|w| Choice { uids: vec![w.uid], name: w.name, icon: w.icon, color: w.color, place: Place::Phone, included: None })
+        .collect();
+    for w in remote {
+        let matched = list.iter().position(|c| c.uids[0] == w.uid).or_else(|| {
+            list.iter().position(|c| c.place == Place::Phone && same_name(&c.name, &w.name))
+        });
+        match matched {
+            Some(i) => {
+                let choice = &mut list[i];
+                choice.place = Place::Both;
+                if choice.uids[0] != w.uid {
+                    choice.uids.push(w.uid);
+                }
+            }
+            None => list.push(Choice {
+                uids: vec![w.uid],
+                name: w.name,
+                icon: w.icon,
+                color: w.color,
+                place: Place::Computer,
+                included: None,
+            }),
+        }
+    }
+    for choice in &mut list {
+        choice.included = choice.uids.iter().find_map(|uid| scope.get(uid).copied());
+    }
+    Ok(list)
 }
 
 /// A computer found on the network.
@@ -319,6 +415,16 @@ mod tests {
         }
         pages::create_page(&mut lock(&phone), 1, None, "On the phone").unwrap();
 
+        // Nothing chosen yet: nothing syncs. Then both first workspaces,
+        // which the list shows as one.
+        let summary = block_on(sync(&phone, &phone_media, &link, &computer_id)).unwrap();
+        assert_eq!(summary, Summary::default());
+        let list = block_on(choices(&phone, &link, &computer_id)).unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!((list[0].place, list[0].uids.len(), list[0].included), (Place::Both, 2, None));
+        let all: Vec<(String, bool)> = list[0].uids.iter().map(|uid| (uid.clone(), true)).collect();
+        peers::set_scope(&lock(&phone), &computer_id, &all).unwrap();
+
         let summary = block_on(sync(&phone, &phone_media, &link, &computer_id)).unwrap();
 
         assert_eq!(summary.received.pages, 1);
@@ -330,6 +436,11 @@ mod tests {
         };
         assert_eq!(count(&computer), 2);
         assert_eq!(count(&phone), 2);
+
+        // After the first sync the list still shows one workspace, chosen.
+        let list = block_on(choices(&phone, &link, &computer_id)).unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].included, Some(true));
 
         // A device the computer does not know is turned away.
         let stranger = Mutex::new(open_in_memory().unwrap());

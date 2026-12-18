@@ -6,8 +6,10 @@
 //! - `/pair/start`, in the clear: each side's SPAKE2 message, and its name.
 //! - `/pair/finish`: the word `paired`, sealed with the new key, which
 //!   proves the code was right; the computer answers the same way.
-//! - `/hello`: the phone's manifest; the answer has the computer's newer
-//!   rows, the uids it wants, and the media files it has.
+//! - `/workspaces`: the computer's workspaces, to choose which sync.
+//! - `/hello`: the workspaces chosen and the phone's manifest of them; the
+//!   answer has the computer's newer rows of those workspaces, the uids it
+//!   wants, and the media files it has.
 //! - `/push`: the rows the computer wanted.
 //! - `/media/get` and `/media/put`: one media file each.
 //!
@@ -24,6 +26,7 @@ pub const DEVICE_HEADER: &str = "X-Device";
 
 pub const PAIR_START: &str = "/pair/start";
 pub const PAIR_FINISH: &str = "/pair/finish";
+pub const WORKSPACES: &str = "/workspaces";
 pub const HELLO: &str = "/hello";
 pub const PUSH: &str = "/push";
 pub const MEDIA_GET: &str = "/media/get";
@@ -48,6 +51,8 @@ pub struct PairStart {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Hello {
     pub name: String,
+    /// Uids of the workspaces to sync; the computer leaves the others out.
+    pub scope: Vec<String>,
     pub manifest: Manifest,
 }
 

@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-use super::client::{self, Discovery, Failure, Http, Nearby, Summary};
+use super::client::{self, Choice, Discovery, Failure, Http, Nearby, Summary};
 use super::peers::{self, Peer};
 use crate::commands::{Db, MediaDir};
 
@@ -85,6 +85,32 @@ pub async fn sync_pair(
     let http = Http::new(address(&discovery, &device_id)?);
     let (_, name) = client::pair(&db.0, &http, &code).await?;
     Ok(name)
+}
+
+/// The workspaces here and on the computer, with which were chosen to sync.
+#[tauri::command]
+pub async fn sync_workspaces(
+    db: State<'_, Db>,
+    discovery: State<'_, DiscoveryState>,
+    device_id: String,
+) -> Result<Vec<Choice>, Failure> {
+    let http = Http::new(address(&discovery, &device_id)?);
+    client::choices(&db.0, &http, &device_id).await
+}
+
+#[derive(serde::Deserialize)]
+pub struct ScopeChoice {
+    uids: Vec<String>,
+    included: bool,
+}
+
+#[tauri::command]
+pub async fn sync_set_scope(db: State<'_, Db>, device_id: String, choices: Vec<ScopeChoice>) -> Result<(), String> {
+    let pairs: Vec<(String, bool)> = choices
+        .into_iter()
+        .flat_map(|choice| choice.uids.into_iter().map(move |uid| (uid, choice.included)))
+        .collect();
+    peers::set_scope(&lock(&db.0), &device_id, &pairs).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

@@ -102,8 +102,8 @@ pub struct Changes {
     pub labels: Vec<LabelRow>,
     pub pages: Vec<PageRow>,
     pub events: Vec<EventRow>,
-    /// Uids deleted for good, with when.
-    pub deleted: Vec<(String, i64)>,
+    /// Uids deleted for good, with when and the uid of their workspace.
+    pub deleted: Vec<(String, i64, Option<String>)>,
 }
 
 /// How many rows a device took in.
@@ -125,21 +125,37 @@ impl Applied {
 
 const SYNCED_TABLES: [&str; 4] = ["workspaces", "labels", "pages", "events"];
 
-pub fn manifest(conn: &Connection) -> Result<Manifest> {
+/// The rows and deletions of the workspaces in `scope` (by uid), or of all
+/// of them for `None`. A deletion that names no workspace (a row deleted
+/// with its whole workspace) goes only with all of them.
+pub fn manifest(conn: &Connection, scope: Option<&HashSet<String>>) -> Result<Manifest> {
+    let in_scope = |workspace: Option<&String>| match scope {
+        None => true,
+        Some(scope) => workspace.is_some_and(|uid| scope.contains(uid)),
+    };
     let mut manifest = Manifest::default();
     for table in SYNCED_TABLES {
-        let mut stmt = conn.prepare(&format!("SELECT uid, changed_at FROM {table}"))?;
-        let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)))?;
+        let sql = if table == "workspaces" {
+            "SELECT uid, changed_at, uid FROM workspaces".to_string()
+        } else {
+            format!("SELECT t.uid, t.changed_at, w.uid FROM {table} AS t JOIN workspaces AS w ON w.id = t.workspace_id")
+        };
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get(2)?)))?;
         for row in rows {
-            let (uid, changed_at) = row?;
-            manifest.rows.insert(uid, changed_at);
+            let (uid, changed_at, workspace): (String, i64, Option<String>) = row?;
+            if in_scope(workspace.as_ref()) {
+                manifest.rows.insert(uid, changed_at);
+            }
         }
     }
-    let mut stmt = conn.prepare("SELECT uid, deleted_at FROM sync_tombstones")?;
-    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)))?;
+    let mut stmt = conn.prepare("SELECT uid, deleted_at, workspace_uid FROM sync_tombstones")?;
+    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get(2)?)))?;
     for row in rows {
-        let (uid, deleted_at) = row?;
-        manifest.deleted.insert(uid, deleted_at);
+        let (uid, deleted_at, workspace): (String, i64, Option<String>) = row?;
+        if in_scope(workspace.as_ref()) {
+            manifest.deleted.insert(uid, deleted_at);
+        }
     }
     Ok(manifest)
 }
@@ -338,12 +354,12 @@ pub fn export(conn: &Connection, uids: &HashSet<String>) -> Result<Changes> {
         });
     }
 
-    let mut stmt = conn.prepare("SELECT uid, deleted_at FROM sync_tombstones")?;
-    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)))?;
+    let mut stmt = conn.prepare("SELECT uid, deleted_at, workspace_uid FROM sync_tombstones")?;
+    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get(2)?)))?;
     for row in rows {
-        let (uid, deleted_at) = row?;
+        let (uid, deleted_at, workspace) = row?;
         if uids.contains(&uid) {
-            changes.deleted.push((uid, deleted_at));
+            changes.deleted.push((uid, deleted_at, workspace));
         }
     }
     Ok(changes)
@@ -451,8 +467,8 @@ pub fn apply(conn: &mut Connection, changes: &Changes) -> Result<Applied> {
         }
     }
 
-    for (uid, deleted_at) in &changes.deleted {
-        if apply_deletion(&tx, uid, *deleted_at)? {
+    for (uid, deleted_at, workspace) in &changes.deleted {
+        if apply_deletion(&tx, uid, *deleted_at, workspace.as_deref())? {
             applied.other += 1;
         }
     }
@@ -478,6 +494,18 @@ fn merge_by_name(ids: &mut Ids, table: &str, local: Option<(i64, String)>, uid: 
     }
     if uid < local_uid.as_str() {
         ids.tx.execute(&format!("UPDATE {table} SET uid = ?2 WHERE id = ?1"), params![id, uid])?;
+        if table == "workspaces" {
+            // What named the workspace by its old uid now names it by the new one.
+            ids.tx.execute(
+                "UPDATE OR IGNORE sync_scope SET workspace_uid = ?2 WHERE workspace_uid = ?1",
+                params![local_uid, uid],
+            )?;
+            ids.tx.execute("DELETE FROM sync_scope WHERE workspace_uid = ?1", [&local_uid])?;
+            ids.tx.execute(
+                "UPDATE sync_tombstones SET workspace_uid = ?2 WHERE workspace_uid = ?1",
+                params![local_uid, uid],
+            )?;
+        }
     } else {
         ids.aliases.insert(uid.to_string(), id);
     }
@@ -714,7 +742,7 @@ fn apply_event(ids: &Ids, row: &EventRow) -> Result<bool> {
 
 /// Deletes the row with `uid`, unless it changed here after `deleted_at`.
 /// The last workspace stays, as the app always has one.
-fn apply_deletion(tx: &Transaction, uid: &str, deleted_at: i64) -> Result<bool> {
+fn apply_deletion(tx: &Transaction, uid: &str, deleted_at: i64, workspace: Option<&str>) -> Result<bool> {
     for table in SYNCED_TABLES {
         let found: Option<(i64, i64)> = tx
             .query_row(
@@ -748,16 +776,16 @@ fn apply_deletion(tx: &Transaction, uid: &str, deleted_at: i64) -> Result<bool> 
         }
         tx.execute(&format!("DELETE FROM {table} WHERE id = ?1"), [id])?;
         tx.execute(
-            "INSERT OR REPLACE INTO sync_tombstones (uid, deleted_at) VALUES (?1, ?2)",
-            params![uid, deleted_at],
+            "INSERT OR REPLACE INTO sync_tombstones (uid, deleted_at, workspace_uid) VALUES (?1, ?2, ?3)",
+            params![uid, deleted_at, workspace],
         )?;
         return Ok(true);
     }
     // Never had it: remember the deletion, so the row cannot come back.
     tx.execute(
-        "INSERT INTO sync_tombstones (uid, deleted_at) VALUES (?1, ?2)
+        "INSERT INTO sync_tombstones (uid, deleted_at, workspace_uid) VALUES (?1, ?2, ?3)
          ON CONFLICT (uid) DO UPDATE SET deleted_at = max(deleted_at, excluded.deleted_at)",
-        params![uid, deleted_at],
+        params![uid, deleted_at, workspace],
     )?;
     Ok(false)
 }
@@ -769,7 +797,7 @@ mod tests {
 
     /// Syncs `a` and `b` as the two sides of a sync do.
     fn sync(a: &mut Connection, b: &mut Connection) {
-        let (ma, mb) = (manifest(a).unwrap(), manifest(b).unwrap());
+        let (ma, mb) = (manifest(a, None).unwrap(), manifest(b, None).unwrap());
         let to_b = export(a, &newer(&ma, &mb)).unwrap();
         let to_a = export(b, &newer(&mb, &ma)).unwrap();
         apply(b, &to_b).unwrap();
@@ -810,7 +838,7 @@ mod tests {
         assert_eq!(titles(&b), ["From A", "From B"]);
         assert_eq!(workspace_count(&a), 1);
         assert_eq!(workspace_count(&b), 1);
-        assert_eq!(manifest(&a).unwrap(), manifest(&b).unwrap());
+        assert_eq!(manifest(&a, None).unwrap(), manifest(&b, None).unwrap());
         let found = crate::db::search::search_pages(&b, 1, "From").unwrap();
         assert_eq!(found.len(), 2);
     }
@@ -898,7 +926,7 @@ mod tests {
             let tagged: i64 = conn.query_row("SELECT count(*) FROM page_labels", [], |r| r.get(0)).unwrap();
             assert_eq!(tagged, 2);
         }
-        assert_eq!(manifest(&a).unwrap(), manifest(&b).unwrap());
+        assert_eq!(manifest(&a, None).unwrap(), manifest(&b, None).unwrap());
     }
 
     #[test]
@@ -920,7 +948,52 @@ mod tests {
 
         let skipped: String = b.query_row("SELECT date FROM event_exceptions", [], |r| r.get(0)).unwrap();
         assert_eq!(skipped, "2026-12-08");
-        assert_eq!(manifest(&a).unwrap(), manifest(&b).unwrap());
+        assert_eq!(manifest(&a, None).unwrap(), manifest(&b, None).unwrap());
+    }
+
+    /// Like `sync`, for the workspaces named `names` only.
+    fn sync_only(a: &mut Connection, b: &mut Connection, names: &[&str]) {
+        let uids = |conn: &Connection| -> HashSet<String> {
+            let mut stmt = conn.prepare("SELECT uid, name FROM workspaces").unwrap();
+            stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .filter(|(_, name)| names.contains(&name.as_str()))
+                .map(|(uid, _)| uid)
+                .collect()
+        };
+        let mut scope = uids(a);
+        scope.extend(uids(b));
+        let (ma, mb) = (manifest(a, Some(&scope)).unwrap(), manifest(b, Some(&scope)).unwrap());
+        let to_b = export(a, &newer(&ma, &mb)).unwrap();
+        let to_a = export(b, &newer(&mb, &ma)).unwrap();
+        apply(b, &to_b).unwrap();
+        apply(a, &to_a).unwrap();
+    }
+
+    #[test]
+    fn only_the_chosen_workspaces_sync_and_a_dropped_one_stays_whole() {
+        let (mut a, mut b) = (open_in_memory().unwrap(), open_in_memory().unwrap());
+        a.execute("UPDATE workspaces SET name = 'Home'", []).unwrap();
+        b.execute("UPDATE workspaces SET name = 'Home'", []).unwrap();
+        a.execute("INSERT INTO workspaces (name, position) VALUES ('Work', 2)", []).unwrap();
+        let work = a.last_insert_rowid();
+        pages::create_page(&mut a, 1, None, "Home page").unwrap();
+        let report = pages::create_page(&mut a, work, None, "Report").unwrap();
+
+        sync_only(&mut a, &mut b, &["Home"]);
+        assert_eq!(titles(&b), ["Home page"]);
+
+        // Work syncs once, then no more: deleting its page on A leaves B's copy.
+        sync_only(&mut a, &mut b, &["Home", "Work"]);
+        assert_eq!(titles(&b), ["Home page", "Report"]);
+        pages::delete_page(&mut a, report.id).unwrap();
+        sync_only(&mut a, &mut b, &["Home"]);
+        assert_eq!(titles(&b), ["Home page", "Report"]);
+
+        // Choosing it again sends the deletion along.
+        sync_only(&mut a, &mut b, &["Home", "Work"]);
+        assert_eq!(titles(&b), ["Home page"]);
     }
 
     #[test]
@@ -928,7 +1001,7 @@ mod tests {
         let (mut a, mut b) = (open_in_memory().unwrap(), open_in_memory().unwrap());
         let parent = pages::create_page(&mut a, 1, None, "Parent").unwrap();
         pages::create_page(&mut a, 1, Some(parent.id), "Child").unwrap();
-        let mut changes = export(&a, &newer(&manifest(&a).unwrap(), &Manifest::default())).unwrap();
+        let mut changes = export(&a, &newer(&manifest(&a, None).unwrap(), &Manifest::default())).unwrap();
         changes.pages.sort_by_key(|page| page.parent.is_none());
         assert_eq!(changes.pages[0].title, "Child");
 

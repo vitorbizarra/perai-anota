@@ -80,3 +80,40 @@ pub fn synced(conn: &Connection, device_id: &str, name: &str, at: i64) -> Result
     )?;
     Ok(())
 }
+
+/// A workspace, as the list of what to sync shows it.
+#[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceInfo {
+    pub uid: String,
+    pub name: String,
+    pub icon: Option<String>,
+    pub color: Option<String>,
+}
+
+pub fn workspaces(conn: &Connection) -> Result<Vec<WorkspaceInfo>> {
+    let mut stmt = conn.prepare("SELECT uid, name, icon, color FROM workspaces ORDER BY position, id")?;
+    let rows = stmt.query_map([], |row| {
+        Ok(WorkspaceInfo { uid: row.get(0)?, name: row.get(1)?, icon: row.get(2)?, color: row.get(3)? })
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// For the paired computer `device_id`: each workspace uid chosen to sync
+/// (true) or not (false). Workspaces missing here were never asked about.
+pub fn scope(conn: &Connection, device_id: &str) -> Result<std::collections::HashMap<String, bool>> {
+    let mut stmt = conn.prepare("SELECT workspace_uid, included FROM sync_scope WHERE device_id = ?1")?;
+    let rows = stmt.query_map([device_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn set_scope(conn: &Connection, device_id: &str, choices: &[(String, bool)]) -> Result<()> {
+    let mut stmt = conn.prepare(
+        "INSERT INTO sync_scope (device_id, workspace_uid, included) VALUES (?1, ?2, ?3)
+         ON CONFLICT (device_id, workspace_uid) DO UPDATE SET included = excluded.included",
+    )?;
+    for (uid, included) in choices {
+        stmt.execute(params![device_id, uid, included])?;
+    }
+    Ok(())
+}

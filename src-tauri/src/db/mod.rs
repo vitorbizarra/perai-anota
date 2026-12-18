@@ -40,6 +40,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0017_page_links.sql"),
     include_str!("../../migrations/0018_page_versions.sql"),
     include_str!("../../migrations/0019_sync.sql"),
+    include_str!("../../migrations/0020_sync_scope.sql"),
 ];
 
 /// Opens (or creates) the database file and brings the schema up to date.
