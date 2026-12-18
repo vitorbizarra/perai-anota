@@ -8413,6 +8413,17 @@ kbd {
   background: var(--bg-sidebar);
 }
 
+/* On a phone the note goes above and the button takes the whole width. */
+.narrow .trash-footer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.narrow .trash-footer > .button {
+  justify-content: center;
+}
+
 /* The quick note shortcut and the button that changes it (Settings › Background). */
 .shortcut-action {
   display: inline-flex;
