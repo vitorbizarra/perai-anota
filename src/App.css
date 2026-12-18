@@ -9559,18 +9559,33 @@ kbd {
 }
 
 /* Phones: an open menu dims the rest of the screen, as a dialog does. Its
-   shadow alone hardly shows on a dark theme, and taller touch rows make
-   menus reach over what lies under them (the drawer's page tree). The
-   workspace menu is fixed so the dimming is not clipped by the drawer's
-   scrolling area. */
+   shadow hardly shows on a dark theme, and taller touch rows make menus
+   reach over what lies under them (the drawer's page tree). The dimming is
+   a fixed layer, so a scrolling area around the menu does not clip it. */
 .mobile .menu {
-  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.4), var(--shadow-popover);
+  /* Its own stacking context keeps the layer below behind the menu only. */
+  isolation: isolate;
+  box-shadow: none;
 }
 
-.mobile .workspace-menu {
+.mobile .menu::before {
+  content: "";
   position: fixed;
-  top: 44px;
-  right: auto;
-  left: 8px;
-  width: calc(min(85vw, 320px) - 16px);
+  inset: 0;
+  z-index: -1;
+  background: rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+
+/* The dimming paints over the menu's own background and border too, so
+   they are painted again above it. */
+.mobile .menu::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border: inherit;
+  border-radius: inherit;
+  background: inherit;
+  pointer-events: none;
 }
