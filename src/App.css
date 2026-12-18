@@ -9567,9 +9567,21 @@ kbd {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
 }
 
+/* The back button matches the top bar's and sits on the title's line; next
+   to it the trash icon only repeats the title, so it goes. */
 .mobile .trash-banner-back {
-  flex: none;
-  margin: -6px -4px -6px -8px;
+  width: 36px;
+  height: 36px;
+  margin: -10px -4px -10px -10px;
+}
+
+.mobile .trash-banner-back svg {
+  width: 20px;
+  height: 20px;
+}
+
+.mobile .trash-banner-back + .trash-banner-icon {
+  display: none;
 }
 
 /* Phones: an open popover or menu dims the rest of the screen, as a dialog
