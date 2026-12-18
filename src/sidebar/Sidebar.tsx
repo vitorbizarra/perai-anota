@@ -161,6 +161,10 @@ export function Sidebar(props: SidebarProps) {
     }
     return { treeChildren, matches };
   }, [filtering, filterLabels, pages, pagesById, children]);
+  // With no subpages shown anywhere, no row needs a toggle: the column
+  // that holds one would only push every page to the right.
+  const flatTree =
+    filtering || ![...treeChildren].some(([parentId, list]) => parentId !== null && list.length > 0);
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [dropHint, setDropHint] = useState<DropHint | null>(null);
   const [expanded, setExpanded] = useState(loadExpanded);
@@ -408,7 +412,9 @@ export function Sidebar(props: SidebarProps) {
           <p className="label-filter-empty">{t("labelFilterEmpty")}</p>
         )}
         <ul
-          className={dropHint?.id === null ? "page-tree drop-root" : "page-tree"}
+          className={["page-tree", flatTree && "flat", dropHint?.id === null && "drop-root"]
+            .filter(Boolean)
+            .join(" ")}
           role="tree"
           onDragOver={handleTreeDragOver}
           onDrop={handleTreeDrop}

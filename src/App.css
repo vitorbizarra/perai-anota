@@ -999,6 +999,10 @@ body.is-resizing-sidebar {
   cursor: pointer;
 }
 
+.page-tree.flat .tree-toggle {
+  display: none;
+}
+
 .tree-toggle:hover,
 .tree-actions button:hover {
   background: var(--bg-selected);
