@@ -54,15 +54,19 @@ export function pressEscape() {
   target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
 }
 
+/** The menus and popovers that close with Escape. */
+export const POPOVERS =
+  ".menu, .label-picker, .label-filter-popover, .cover-picker, .emoji-picker, .math-editor";
+
 /**
- * Whether a menu (`.menu`) is open, on a phone: back closes it before
+ * Whether a menu or popover is open, on a phone: back closes it before
  * anything else, as Escape does.
  */
 export function useMenuOpen(): boolean {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!IS_MOBILE) return;
-    const observer = new MutationObserver(() => setOpen(document.querySelector(".menu") !== null));
+    const observer = new MutationObserver(() => setOpen(document.querySelector(POPOVERS) !== null));
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, []);
