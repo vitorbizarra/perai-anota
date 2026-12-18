@@ -76,7 +76,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FocusIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
+import { ArrowLeftIcon, ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FocusIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { HistoryDialog } from "./history/HistoryDialog";
 import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
@@ -1270,10 +1270,11 @@ function App() {
   const drawerOpen = IS_MOBILE && !sidebarCollapsed;
   const canGoBackHere = tabsReady && canGoBack(tabsState);
   useBackButton(
-    dialogOpen || drawerOpen || canGoBackHere
+    dialogOpen || drawerOpen || trashedPage !== null || canGoBackHere
       ? () => {
           if (document.querySelector(".modal-backdrop, .tour")) pressEscape();
           else if (drawerOpen) setSidebarCollapsed(true);
+          else if (trashedPage) setTrashedPage(null);
           else changeTabs(goBack);
         }
       : null,
@@ -1510,6 +1511,18 @@ function App() {
         {trashedPage ? (
           <>
             <div className="trash-banner" role="status">
+              {/* Phones have no tab bar to leave by: back to where the page was opened from. */}
+              {IS_MOBILE && (
+                <button
+                  type="button"
+                  className="icon-button trash-banner-back"
+                  onClick={() => setTrashedPage(null)}
+                  aria-label={t("back")}
+                  title={t("back")}
+                >
+                  <ArrowLeftIcon />
+                </button>
+              )}
               <span className="trash-banner-icon">
                 <TrashIcon />
               </span>

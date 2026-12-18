@@ -9552,3 +9552,8 @@ kbd {
 .mobile .calendar.expanded .calendar-holiday:not([aria-hidden="true"]) {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
 }
+
+.mobile .trash-banner-back {
+  flex: none;
+  margin: -6px -4px -6px -8px;
+}
