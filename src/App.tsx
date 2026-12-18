@@ -99,7 +99,7 @@ import { printWithTitle } from "./print";
 import { NavBar } from "./tabs/NavBar";
 import { TabBar, type TabLabel } from "./tabs/TabBar";
 import { IS_MOBILE } from "./platform";
-import { pressEscape, useBackButton } from "./backButton";
+import { pressEscape, useBackButton, useMenuOpen } from "./backButton";
 import {
   activate,
   activateNumber,
@@ -1268,11 +1268,12 @@ function App() {
     moveTargetId !== null ||
     importSummary !== null;
   const drawerOpen = IS_MOBILE && !sidebarCollapsed;
+  const menuOpen = useMenuOpen();
   const canGoBackHere = tabsReady && canGoBack(tabsState);
   useBackButton(
-    dialogOpen || drawerOpen || trashedPage !== null || canGoBackHere
+    dialogOpen || menuOpen || drawerOpen || trashedPage !== null || canGoBackHere
       ? () => {
-          if (document.querySelector(".modal-backdrop, .tour")) pressEscape();
+          if (document.querySelector(".modal-backdrop, .tour, .menu")) pressEscape();
           else if (drawerOpen) setSidebarCollapsed(true);
           else if (trashedPage) setTrashedPage(null);
           else changeTabs(goBack);

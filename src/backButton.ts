@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { onBackButtonPress } from "@tauri-apps/api/app";
 import type { PluginListener } from "@tauri-apps/api/core";
 
@@ -52,4 +52,19 @@ export function useBackButton(handler: Handler | null) {
 export function pressEscape() {
   const target = document.activeElement ?? document.body;
   target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+}
+
+/**
+ * Whether a menu (`.menu`) is open, on a phone: back closes it before
+ * anything else, as Escape does.
+ */
+export function useMenuOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!IS_MOBILE) return;
+    const observer = new MutationObserver(() => setOpen(document.querySelector(".menu") !== null));
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+  return open;
 }
