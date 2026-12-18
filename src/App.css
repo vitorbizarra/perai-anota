@@ -9857,6 +9857,12 @@ kbd {
   height: 34px;
 }
 
+/* While arranging, a widget's content cannot be used and its controls sit
+   over it: the content fades, so they read clearly as on top. */
+.mobile .home-grid.editing .widget-body {
+  opacity: 0.35;
+}
+
 /* Phones: the trash banner keeps only what happened; restoring and deleting
    float at the bottom of the screen, within the thumb's reach. */
 .narrow .trash-banner {
