@@ -99,6 +99,7 @@ import { printWithTitle } from "./print";
 import { NavBar } from "./tabs/NavBar";
 import { TabBar, type TabLabel } from "./tabs/TabBar";
 import { IS_MOBILE } from "./platform";
+import { pressEscape, useBackButton } from "./backButton";
 import {
   activate,
   activateNumber,
@@ -1255,6 +1256,28 @@ function App() {
         return page ? [{ page, at }] : [];
       });
   };
+
+  // Android's back button: a dialog or menu first (as Escape), then the
+  // drawer, then the page before; with none of them the app goes to the background.
+  const dialogOpen =
+    settingsOpen ||
+    searchOpen ||
+    trashOpen ||
+    tourOpen ||
+    historyPageId !== null ||
+    moveTargetId !== null ||
+    importSummary !== null;
+  const drawerOpen = IS_MOBILE && !sidebarCollapsed;
+  const canGoBackHere = tabsReady && canGoBack(tabsState);
+  useBackButton(
+    dialogOpen || drawerOpen || canGoBackHere
+      ? () => {
+          if (document.querySelector(".modal-backdrop, .tour")) pressEscape();
+          else if (drawerOpen) setSidebarCollapsed(true);
+          else changeTabs(goBack);
+        }
+      : null,
+  );
 
   return (
     <div
