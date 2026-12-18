@@ -510,6 +510,7 @@ export const ptBR = {
   home: "Início",
   calendar: "Calendário",
   calendarToday: "Hoje",
+  calendarShowEventNames: "Mostrar nomes dos eventos",
   calendarPreviousMonth: "Mês anterior",
   calendarNextMonth: "Próximo mês",
   calendarMoreEvents: "+{count} mais",

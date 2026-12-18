@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type TouchEvent,
+} from "react";
 
 import {
   createEvent,
@@ -21,6 +30,7 @@ import {
   ChevronLeftIcon,
   ClockIcon,
   CloseIcon,
+  DensityIcon,
   PlusIcon,
   UndoIcon,
 } from "../sidebar/icons";
@@ -49,9 +59,15 @@ import {
 } from "./calendarDates";
 import { clickDay, isContiguous, singleDay, sortedDays, type DaySelection } from "./daySelection";
 import { EventDialog } from "./EventDialog";
+import { IS_MOBILE } from "../platform";
 
 /** Events shown in a day cell before "+N more". */
 const MAX_CHIPS = 3;
+
+/** On a phone, whether the month shows event names (expanded) or lines. */
+const EXPANDED_KEY = "calendarExpanded";
+/** How far a finger moves sideways over the month to change it, in pixels. */
+const SWIPE_DISTANCE = 60;
 
 /** How far ahead "Upcoming events" looks, and how many it lists. */
 const UPCOMING_DAYS = 60;
@@ -171,6 +187,10 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
     .join(" ");
   // The panel beside the month: always there, or opened by a click on a day until closed.
   const [panelOpened, setPanelOpened] = useState(false);
+  // Phones show the month compact, a line per event, like their own
+  // calendars; expanded, the cells grow to name the events.
+  const [expanded, setExpanded] = useState(() => localStorage.getItem(EXPANDED_KEY) === "true");
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const showPanel = preferences.dayPanel === "always" || panelOpened;
   const chosen = useMemo(() => sortedDays(selection), [selection]);
   // Load the days on screen and every chosen day, which may be in other months.
@@ -363,8 +383,30 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
   const lastWeekFirst = days.length - 7;
   const agendaCount = agenda.reduce((total, group) => total + group.events.length, 0);
 
+  const toggleExpanded = () => {
+    setExpanded((current) => {
+      localStorage.setItem(EXPANDED_KEY, String(!current));
+      return !current;
+    });
+  };
+
+  // A sideways swipe over the month goes to the next or previous one.
+  const handleTouchStart = (event: TouchEvent) => {
+    const touch = event.touches[0];
+    swipeStart.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+  const handleTouchEnd = (event: TouchEvent) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    const touch = event.changedTouches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) >= SWIPE_DISTANCE && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1);
+  };
+
   return (
-    <div className="calendar">
+    <div className={IS_MOBILE ? `calendar ${expanded ? "expanded" : "compact"}` : "calendar"}>
       <header className="calendar-header">
         <div className="calendar-heading">
           <h1 className="calendar-title">
@@ -401,6 +443,18 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
               <ChevronIcon expanded={false} />
             </button>
           </div>
+          {IS_MOBILE && (
+            <button
+              type="button"
+              className={expanded ? "button calendar-density active" : "button calendar-density"}
+              aria-pressed={expanded}
+              onClick={toggleExpanded}
+              aria-label={t("calendarShowEventNames")}
+              title={t("calendarShowEventNames")}
+            >
+              <DensityIcon />
+            </button>
+          )}
           <button
             type="button"
             className="button primary"
@@ -419,6 +473,8 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
           aria-multiselectable="true"
           aria-label={formatMonthTitle(month.year, month.month)}
           style={{ "--calendar-columns": gridColumns } as CSSProperties}
+          onTouchStart={IS_MOBILE ? handleTouchStart : undefined}
+          onTouchEnd={IS_MOBILE ? handleTouchEnd : undefined}
         >
           <div className="calendar-weekdays" role="row">
             {preferences.weekNumbers && (

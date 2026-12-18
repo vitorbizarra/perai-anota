@@ -509,6 +509,7 @@ export const en: Record<MessageKey, string> = {
   home: "Home",
   calendar: "Calendar",
   calendarToday: "Today",
+  calendarShowEventNames: "Show event names",
   calendarPreviousMonth: "Previous month",
   calendarNextMonth: "Next month",
   calendarMoreEvents: "+{count} more",

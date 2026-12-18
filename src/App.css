@@ -9398,3 +9398,157 @@ kbd {
   width: 34px;
   height: 34px;
 }
+
+/* Phones: the trash banner keeps only what happened; restoring and deleting
+   float at the bottom of the screen, within the thumb's reach. */
+.mobile .trash-banner {
+  align-items: flex-start;
+  padding: 12px 18px;
+}
+
+.mobile .trash-banner-icon {
+  margin-top: 2px;
+}
+
+.mobile .trash-banner-actions {
+  position: fixed;
+  right: 16px;
+  bottom: 20px;
+  left: 16px;
+  z-index: 20;
+  justify-content: center;
+  gap: 10px;
+}
+
+.mobile .trash-banner-actions .button {
+  flex: 1;
+  justify-content: center;
+  max-width: 220px;
+  min-height: 48px;
+  border-radius: 999px;
+  box-shadow: var(--shadow-popover);
+}
+
+.mobile .trash-banner-actions .button:not(.danger) {
+  background: var(--bg);
+}
+
+/* Phones: the month in narrow cells. Compact, each event is a colored line
+   and a tap picks the day, whose events show below; expanded, the cells
+   grow and name the events in up to two lines (calendar/CalendarView.tsx). */
+.mobile .calendar-weekdays span {
+  padding: 6px 0;
+  font-size: 11px;
+  text-align: center;
+}
+
+.mobile .calendar-day {
+  gap: 2px;
+  padding: 4px 2px;
+}
+
+.mobile .calendar-day-head {
+  justify-content: center;
+  margin-bottom: 0;
+}
+
+.mobile .calendar-day-number {
+  align-self: center;
+}
+
+.mobile .calendar-chip.span.continues-before {
+  margin-left: -3px;
+  padding-left: 3px;
+}
+
+.mobile .calendar-chip.span.continues-after {
+  margin-right: -3px;
+  padding-right: 3px;
+}
+
+.mobile .calendar.compact .calendar-day {
+  min-height: 56px;
+}
+
+.mobile .calendar.compact .calendar-chip,
+.mobile .calendar.compact .calendar-holiday {
+  flex: none;
+  height: 4px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  font-size: 0;
+  pointer-events: none;
+}
+
+.mobile .calendar.compact .calendar-chip {
+  background: var(--event-color);
+}
+
+.mobile .calendar.compact .calendar-chip::before,
+.mobile .calendar.compact .calendar-more {
+  display: none;
+}
+
+.mobile .calendar.compact .calendar-holiday {
+  background: var(--danger);
+}
+
+.mobile .calendar.compact .calendar-holiday.optional {
+  background: var(--text-muted);
+}
+
+.mobile .calendar.compact .calendar-holiday[aria-hidden="true"] {
+  background: transparent;
+}
+
+.mobile .calendar.expanded .calendar-day {
+  min-height: 120px;
+}
+
+.mobile .calendar.expanded .calendar-chip,
+.mobile .calendar.expanded .calendar-holiday {
+  flex: none;
+  align-items: flex-start;
+  padding: 1px 3px;
+  border-radius: 3px;
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.mobile .calendar.expanded .calendar-chip:not(.all-day) {
+  border-left: 2px solid var(--event-color);
+}
+
+.mobile .calendar.expanded .calendar-chip::before,
+.mobile .calendar.expanded .calendar-chip-time {
+  display: none;
+}
+
+.mobile .calendar.expanded .calendar-chip-title,
+.mobile .calendar.expanded .calendar-holiday {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mobile .calendar.expanded .calendar-more {
+  padding: 0 3px;
+  font-size: 10.5px;
+}
+
+.calendar-density {
+  padding-inline: 8px;
+}
+
+.calendar-density.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.mobile .calendar.expanded .calendar-holiday:not([aria-hidden="true"]) {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+}
