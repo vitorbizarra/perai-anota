@@ -1302,10 +1302,11 @@ function App() {
   const menuOpen = useMenuOpen();
   const canGoBackHere = tabsReady && canGoBack(tabsState);
   useBackButton(
-    dialogOpen || menuOpen || drawerOpen || trashedPage !== null || canGoBackHere
+    dialogOpen || menuOpen || drawerOpen || focused || trashedPage !== null || canGoBackHere
       ? () => {
           if (document.querySelector(`.modal-backdrop, .tour, ${POPOVERS}`)) pressEscape();
           else if (drawerOpen) setSidebarCollapsed(true);
+          else if (focused) setFocusMode(false);
           else if (trashedPage) setTrashedPage(null);
           else changeTabs(goBack);
         }
