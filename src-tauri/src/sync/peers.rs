@@ -85,6 +85,9 @@ pub fn synced(conn: &Connection, device_id: &str, name: &str, at: i64) -> Result
 #[derive(Debug, Clone, PartialEq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceInfo {
+    /// Its id on the device that sent it, which picks its default color.
+    #[serde(default)]
+    pub id: i64,
     pub uid: String,
     pub name: String,
     pub icon: Option<String>,
@@ -92,9 +95,9 @@ pub struct WorkspaceInfo {
 }
 
 pub fn workspaces(conn: &Connection) -> Result<Vec<WorkspaceInfo>> {
-    let mut stmt = conn.prepare("SELECT uid, name, icon, color FROM workspaces ORDER BY position, id")?;
+    let mut stmt = conn.prepare("SELECT id, uid, name, icon, color FROM workspaces ORDER BY position, id")?;
     let rows = stmt.query_map([], |row| {
-        Ok(WorkspaceInfo { uid: row.get(0)?, name: row.get(1)?, icon: row.get(2)?, color: row.get(3)? })
+        Ok(WorkspaceInfo { id: row.get(0)?, uid: row.get(1)?, name: row.get(2)?, icon: row.get(3)?, color: row.get(4)? })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }

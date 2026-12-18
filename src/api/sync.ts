@@ -86,6 +86,8 @@ export function syncWith(deviceId: string): Promise<SyncSummary> {
 
 /** Mirrors `sync::client::Choice`: a workspace in the list of what to sync. */
 export interface SyncChoice {
+  /** Its id here, or on the computer when only there: it picks the default color. */
+  id: number;
   /** Its uid on each side: two when each side had one of that name before ever syncing. */
   uids: string[];
   name: string;

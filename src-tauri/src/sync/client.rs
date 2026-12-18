@@ -235,6 +235,9 @@ pub enum Place {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Choice {
+    /// Its id here, or on the computer when it is only there: what picks
+    /// its default color on the device that shows it.
+    pub id: i64,
     /// Its uid on each side; two when each side made one of the same name
     /// before they ever synced, which the first sync makes one.
     pub uids: Vec<String>,
@@ -261,7 +264,15 @@ pub async fn choices(db: &Mutex<Connection>, transport: &impl Transport, peer: &
     let same_name = |a: &str, b: &str| a.trim().to_lowercase() == b.trim().to_lowercase();
     let mut list: Vec<Choice> = local
         .into_iter()
-        .map(|w| Choice { uids: vec![w.uid], name: w.name, icon: w.icon, color: w.color, place: Place::Phone, included: None })
+        .map(|w| Choice {
+            id: w.id,
+            uids: vec![w.uid],
+            name: w.name,
+            icon: w.icon,
+            color: w.color,
+            place: Place::Phone,
+            included: None,
+        })
         .collect();
     for w in remote {
         let matched = list.iter().position(|c| c.uids[0] == w.uid).or_else(|| {
@@ -276,6 +287,7 @@ pub async fn choices(db: &Mutex<Connection>, transport: &impl Transport, peer: &
                 }
             }
             None => list.push(Choice {
+                id: w.id,
                 uids: vec![w.uid],
                 name: w.name,
                 icon: w.icon,

@@ -298,7 +298,7 @@ interface Chooser {
 }
 
 function avatarOf(choice: SyncChoice) {
-  return { id: 0, name: choice.name, icon: choice.icon, color: choice.color };
+  return { id: choice.id, name: choice.name, icon: choice.icon, color: choice.color };
 }
 
 function ScopeChooser(props: {
