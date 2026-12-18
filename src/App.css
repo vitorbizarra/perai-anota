@@ -9295,3 +9295,106 @@ kbd {
   flex: 1 1 100%;
   padding-left: calc(var(--icon-tile-size, 34px) + 14px);
 }
+
+/* Phones have no hover: what a desktop shows under the pointer stays in
+   view, quieter. The calendar's per-day "+" stays out, the cells being too
+   small for it; "New event" covers it. */
+.mobile .add-icon,
+.mobile .label-add,
+.mobile .menu .workspace-favorite,
+.mobile .menu .label-filter-edit,
+.mobile .page-cover-controls {
+  opacity: 1;
+}
+
+.mobile .add-icon {
+  color: var(--text-muted);
+}
+
+.mobile .page-header-actions {
+  flex-wrap: wrap;
+}
+
+.mobile .calendar-day-add {
+  display: none;
+}
+
+/* Phones: the two wide dialogs take the whole screen, like Settings. */
+.mobile .modal-backdrop:has(> .history-modal, > .widget-gallery-dialog) {
+  padding-top: 0;
+}
+
+.mobile .history-modal,
+.mobile .dialog.widget-gallery-dialog {
+  width: 100vw;
+  height: 100dvh;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.mobile .dialog.widget-gallery-dialog {
+  overflow-y: auto;
+}
+
+/* Version history: the versions in a short strip above the comparison. */
+.mobile .history-body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 30%) minmax(0, 1fr);
+}
+
+.mobile .history-list {
+  border-right: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.mobile .history-compare-bar {
+  flex-wrap: wrap;
+  padding-inline: 16px;
+}
+
+.mobile .history-compare-label {
+  flex-wrap: wrap;
+}
+
+/* BlockNote's drag handle and "+" beside each block hang off the left edge
+   of a phone, and dragging needs a pointer; "/" adds blocks. */
+.mobile .bn-side-menu {
+  display: none;
+}
+
+/* Phones: a widget being arranged moves up or down with two arrows at its
+   corner, in place of dragging and the resize handle. */
+.widget-reorder {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.widget-reorder button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text-muted);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.widget-reorder svg {
+  width: 16px;
+  height: 16px;
+}
+
+.mobile .widget-remove {
+  top: 8px;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+}

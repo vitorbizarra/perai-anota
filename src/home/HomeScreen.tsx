@@ -11,6 +11,8 @@ import {
 import { format, t } from "../i18n";
 import { PageMenu } from "../editor/PageMenu";
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
   CheckIcon,
   CloseIcon,
   FullWidthIcon,
@@ -247,7 +249,8 @@ export function HomeScreen(props: HomeScreenProps) {
   // --- Dragging a widget to another place -----------------------------------------
 
   const handlePointerDown = (event: PointerEvent<HTMLElement>, id: string) => {
-    if (!editing || event.button !== 0) return;
+    // On a phone a finger on a widget scrolls the page; the arrows move it.
+    if (!editing || IS_MOBILE || event.button !== 0) return;
     if ((event.target as HTMLElement).closest("button, input, textarea")) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const next: Drag = {
@@ -370,7 +373,9 @@ export function HomeScreen(props: HomeScreenProps) {
         <div className={editing ? "home-toolbar editing" : "home-toolbar"}>
           {editing ? (
             <>
-              <span className="home-toolbar-hint settings-description">{t("homeEditHint")}</span>
+              <span className="home-toolbar-hint settings-description">
+                {t(IS_MOBILE ? "homeEditHintMobile" : "homeEditHint")}
+              </span>
               <button type="button" className="button" onClick={() => void handleReset()}>
                 <RefreshIcon />
                 {t("homeResetLayout")}
@@ -479,17 +484,38 @@ export function HomeScreen(props: HomeScreenProps) {
                       >
                         <CloseIcon />
                       </button>
-                      <span
-                        className="widget-resize"
-                        role="presentation"
-                        title={t("widgetResize")}
-                        onPointerDown={(event) => handleResizeDown(event, widget)}
-                        onPointerMove={handleResizeMove}
-                        onPointerUp={endResize}
-                        onPointerCancel={endResize}
-                      >
-                        <ResizeIcon />
-                      </span>
+                      {IS_MOBILE ? (
+                        <span className="widget-reorder">
+                          <button
+                            type="button"
+                            onClick={() => arrange((layout) => moveWidgetBy(layout, widget.id, -1))}
+                            aria-label={format("widgetMoveUp", { widget: t(info.title) })}
+                            title={format("widgetMoveUp", { widget: t(info.title) })}
+                          >
+                            <ArrowUpIcon />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => arrange((layout) => moveWidgetBy(layout, widget.id, 1))}
+                            aria-label={format("widgetMoveDown", { widget: t(info.title) })}
+                            title={format("widgetMoveDown", { widget: t(info.title) })}
+                          >
+                            <ArrowDownIcon />
+                          </button>
+                        </span>
+                      ) : (
+                        <span
+                          className="widget-resize"
+                          role="presentation"
+                          title={t("widgetResize")}
+                          onPointerDown={(event) => handleResizeDown(event, widget)}
+                          onPointerMove={handleResizeMove}
+                          onPointerUp={endResize}
+                          onPointerCancel={endResize}
+                        >
+                          <ResizeIcon />
+                        </span>
+                      )}
                       {resizePreview?.id === widget.id && (
                         <>
                           <span
