@@ -20,6 +20,12 @@ interface TourProps {
   steps: TourStep[];
   /** Called when the tour is finished or skipped. */
   onClose: () => void;
+  /**
+   * Called as each step shows, to bring its element into view (a narrow
+   * screen opens its drawer for the sidebar's steps). The element is looked
+   * for once the screen has redrawn.
+   */
+  onStepChange?: (step: TourStep) => void;
 }
 
 const CARD_WIDTH = 340;
@@ -65,7 +71,7 @@ function cardPosition(box: Box | null, cardHeight: number): CSSProperties {
  * and a card explaining it. Steps whose element is not on screen (a collapsed
  * sidebar, a hidden section) are shown as a centered card instead.
  */
-export function Tour({ steps, onClose }: TourProps) {
+export function Tour({ steps, onClose, onStepChange }: TourProps) {
   const [index, setIndex] = useState(0);
   const [box, setBox] = useState<Box | null>(null);
   const [cardHeight, setCardHeight] = useState(220);
@@ -85,6 +91,13 @@ export function Tour({ steps, onClose }: TourProps) {
   }, [step]);
 
   useLayoutEffect(measure, [measure]);
+
+  useEffect(() => {
+    if (!onStepChange) return;
+    onStepChange(step);
+    const frame = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(frame);
+  }, [measure, onStepChange, step]);
 
   useLayoutEffect(() => {
     if (cardRef.current) setCardHeight(cardRef.current.offsetHeight);

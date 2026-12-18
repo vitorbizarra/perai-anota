@@ -81,11 +81,11 @@ import { TrashDialog } from "./trash/TrashDialog";
 import { HistoryDialog } from "./history/HistoryDialog";
 import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
 import { hideSplash } from "./splash";
-import { Tour } from "./tour/Tour";
+import { Tour, type TourStep } from "./tour/Tour";
 import { Updates } from "./updates/UpdateDialogs";
 import { setUpdateDialogOpen } from "./updates/updates";
 import { markTourSeen, tourSeen } from "./tour/tourState";
-import { tourSteps } from "./tour/tourSteps";
+import { SIDEBAR_TOUR_TARGETS, tourSteps } from "./tour/tourSteps";
 import { MoveToDialog } from "./sidebar/MoveToDialog";
 import { FOCUS_SHORTCUT_LABEL, SEARCH_SHORTCUT_LABEL, Sidebar, SIDEBAR_SHORTCUT_LABEL } from "./sidebar/Sidebar";
 import { SidebarResizer, useSidebarWidth } from "./sidebar/SidebarResizer";
@@ -1292,6 +1292,13 @@ function App() {
     moveTargetId !== null ||
     importSummary !== null;
   const drawerOpen = narrow && !sidebarCollapsed;
+  // Built once: a step that changed at every render would redo its effects.
+  const tourStepList = useMemo(tourSteps, []);
+  /** On a narrow screen, the drawer is open for the tour's steps about the sidebar. */
+  const showTourStep = useCallback(
+    (step: TourStep) => setSidebarCollapsed(!SIDEBAR_TOUR_TARGETS.has(step.target ?? "")),
+    [],
+  );
   const menuOpen = useMenuOpen();
   const canGoBackHere = tabsReady && canGoBack(tabsState);
   useBackButton(
@@ -1661,7 +1668,16 @@ function App() {
 
       {notice && <Toast notice={notice} onDismiss={dismissNotice} />}
 
-      {tourOpen && <Tour steps={tourSteps()} onClose={closeTour} />}
+      {tourOpen && (
+        <Tour
+          steps={tourStepList}
+          onClose={() => {
+            closeTour();
+            if (narrow) setSidebarCollapsed(true);
+          }}
+          onStepChange={narrow ? showTourStep : undefined}
+        />
+      )}
 
       {settingsOpen && (
         <SettingsDialog
