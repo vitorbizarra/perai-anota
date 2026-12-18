@@ -11,6 +11,7 @@ import { getLanguage, t, type MessageKey } from "../i18n";
 import { translateError } from "../i18n/errors";
 import { ShuffleIcon, TrashIcon, UploadIcon } from "../sidebar/icons";
 import { supportedEmojiVersion } from "./emojiSupport";
+import { IS_MOBILE } from "../platform";
 
 // Emoji names and keywords in the UI language, bundled with BlockNote (no
 // network). Each language is loaded once, on first use.
@@ -234,7 +235,8 @@ export function EmojiPicker({ onSelect, onRemove, onClose }: EmojiPickerProps) {
         <input
           className="input"
           value={query}
-          autoFocus
+          // On a phone the keyboard would cover the list, which is tapped more than searched.
+          autoFocus={!IS_MOBILE}
           placeholder={t("searchEmoji")}
           aria-label={t("searchEmoji")}
           onChange={(event) => setQuery(event.target.value)}

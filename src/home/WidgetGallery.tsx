@@ -6,6 +6,7 @@ import { Dialog } from "../ui/Dialog";
 import { WIDGET_SPECS, type Widget, type WidgetKind } from "./layout";
 import { WIDGET_INFO } from "./widgetCatalog";
 import { WidgetSketch } from "./WidgetSketch";
+import { IS_MOBILE } from "../platform";
 
 /** The gallery's sections, in order; every kind belongs to one. */
 const CATEGORIES: { title: MessageKey; kinds: WidgetKind[] }[] = [
@@ -56,7 +57,8 @@ export function WidgetGallery(props: {
           value={query}
           placeholder={t("widgetGallerySearch")}
           aria-label={t("widgetGallerySearch")}
-          autoFocus
+          // On a phone the keyboard would cover the list, which is tapped more than searched.
+          autoFocus={!IS_MOBILE}
           onChange={(event) => setQuery(event.target.value)}
         />
       </label>

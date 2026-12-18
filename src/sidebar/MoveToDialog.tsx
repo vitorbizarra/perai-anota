@@ -7,6 +7,7 @@ import { MoveIcon } from "./icons";
 import { PageGlyph } from "./PageGlyph";
 import { buildChildrenMap, collectSubtreeIds, type ParentId } from "./tree";
 import { WorkspaceAvatar, workspaceLabel } from "./WorkspaceAvatar";
+import { IS_MOBILE } from "../platform";
 
 /** A place a page can be moved to: a workspace root or under a page. */
 interface Destination {
@@ -154,7 +155,8 @@ export function MoveToDialog(props: MoveToDialogProps) {
             value={query}
             placeholder={format("moveToPlaceholder", { title: pageTitle })}
             aria-label={format("moveToPlaceholder", { title: pageTitle })}
-            autoFocus
+            // On a phone the keyboard would cover the list, which is tapped more than searched.
+            autoFocus={!IS_MOBILE}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleKeyDown}
           />
