@@ -2,13 +2,15 @@
 //! locks the shared connection and delegates to the `db` module.
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use rusqlite::Connection;
 use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FilePath};
+use tauri_plugin_fs::{FsExt, OpenOptions};
 
 use crate::app_paths;
 use crate::auto_backup::{self, AutoBackup, Frequency};
@@ -351,21 +353,79 @@ pub async fn search_pages(
 // Native dialogs are opened from Rust, so the frontend never sends file paths
 // and needs no dialog or file system permissions.
 
-fn pick_save_path(
+/// Asks where to save a file. On a computer the answer is a path; on Android
+/// it is a document the system just made, reached by its content URI.
+fn pick_save_file(
     app: &AppHandle,
     title: String,
-    file_name: String,
+    file_name: &str,
     filter_name: &str,
     extension: &str,
-) -> Result<Option<PathBuf>, String> {
+) -> Option<FilePath> {
     app.dialog()
         .file()
         .set_title(title)
         .set_file_name(file_name)
         .add_filter(filter_name, &[extension])
         .blocking_save_file()
-        .map(|path| path.into_path().map_err(|e| format!("invalid path: {e}")))
-        .transpose()
+}
+
+/// Writes `bytes` to a file from `pick_save_file`, and says where it went: its
+/// path, or for an Android document, which has none to show, its name.
+fn write_picked(app: &AppHandle, file: FilePath, file_name: &str, bytes: &[u8]) -> Result<String, String> {
+    let shown = match &file {
+        FilePath::Path(path) => display_path(path),
+        FilePath::Url(_) => file_name.to_string(),
+    };
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    let mut out = app.fs().open(file, options).map_err(|e| format!("file error: {e}"))?;
+    out.write_all(bytes).map_err(|e| format!("file error: {e}"))?;
+    Ok(shown)
+}
+
+/// Reads a file picked in an open dialog: a path, or an Android document.
+fn read_picked(app: &AppHandle, file: FilePath) -> Result<Vec<u8>, String> {
+    app.fs().read(file).map_err(|e| format!("file error: {e}"))
+}
+
+/// The name of an Android document, when its content URI tells it (most do:
+/// `…/document/primary%3ADownload%2Fnotes.md`); empty otherwise.
+fn document_name(file: &FilePath) -> String {
+    let FilePath::Url(url) = file else { return String::new() };
+    let last = url.path_segments().and_then(|mut s| s.next_back()).unwrap_or_default();
+    let decoded = percent_decode(last);
+    let name = decoded.rsplit(['/', ':']).next().unwrap_or_default();
+    match name.rsplit_once('.') {
+        Some((stem, "md" | "markdown")) => stem.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok());
+        match (bytes[i], hex.and_then(|h| u8::from_str_radix(h, 16).ok())) {
+            (b'%', Some(byte)) => {
+                out.push(byte);
+                i += 3;
+            }
+            (byte, _) => {
+                out.push(byte);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// A folder for scratch files. The system's own is shut to apps on Android,
+/// so there this is the app's cache.
+fn scratch_dir(app: &AppHandle) -> PathBuf {
+    app.path().app_cache_dir().unwrap_or_else(|_| std::env::temp_dir())
 }
 
 fn display_path(path: &Path) -> String {
@@ -387,11 +447,10 @@ pub async fn export_page_markdown(
     markdown: String,
 ) -> Result<Option<String>, String> {
     let file_name = format!("{}.md", export::sanitize_file_name(&title, &untitled_name));
-    let Some(path) = pick_save_path(&app, dialog_title, file_name, "Markdown", "md")? else {
+    let Some(file) = pick_save_file(&app, dialog_title, &file_name, "Markdown", "md") else {
         return Ok(None);
     };
-    fs::write(&path, markdown).map_err(|e| format!("file error: {e}"))?;
-    Ok(Some(display_path(&path)))
+    write_picked(&app, file, &file_name, markdown.as_bytes()).map(Some)
 }
 
 /// Asks for a folder and writes every page into a new export folder inside it.
@@ -512,8 +571,16 @@ pub async fn import_markdown_files(
     };
     let mut pages = Vec::with_capacity(files.len());
     for file in files {
-        let path = file.into_path().map_err(|e| format!("invalid path: {e}"))?;
-        pages.push(import::read_file(&path).map_err(|e| format!("file error: {e}"))?);
+        let page = match file {
+            FilePath::Path(path) => import::read_file(&path).map_err(|e| format!("file error: {e}"))?,
+            // An Android document has no path, so no folder to find its images in.
+            document => {
+                let name = document_name(&document);
+                let bytes = read_picked(&app, document)?;
+                import::parse_page(&String::from_utf8_lossy(&bytes), &name)
+            }
+        };
+        pages.push(page);
     }
     store_import(
         &db,
@@ -618,12 +685,21 @@ pub async fn import_notion_export(
     else {
         return Ok(None);
     };
-    let zip = file.into_path().map_err(|e| format!("invalid path: {e}"))?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let temp =
-        std::env::temp_dir().join(format!("perai-anota-notion-{}-{stamp}", std::process::id()));
+    let temp = scratch_dir(&app).join(format!("perai-anota-notion-{}-{stamp}", std::process::id()));
+    // An Android document has no path: its bytes go to a scratch copy first.
+    let (zip, copied) = match file {
+        FilePath::Path(path) => (path, None),
+        document => {
+            let copy = temp.with_extension("zip");
+            let bytes = read_picked(&app, document)?;
+            fs::create_dir_all(scratch_dir(&app)).map_err(|e| format!("file error: {e}"))?;
+            fs::write(&copy, bytes).map_err(|e| format!("file error: {e}"))?;
+            (copy.clone(), Some(copy))
+        }
+    };
     let result = import::extract_zip(&zip, &temp)
         .and_then(|()| import::export_root(&temp))
         .map_err(|e| format!("file error: {e}"))
@@ -638,6 +714,9 @@ pub async fn import_notion_export(
             )
         });
     let _ = fs::remove_dir_all(&temp);
+    if let Some(copy) = copied {
+        let _ = fs::remove_file(copy);
+    }
     result.map(Some)
 }
 
@@ -652,8 +731,19 @@ pub async fn backup_database(
 ) -> Result<Option<String>, String> {
     let file_name = format!("perai-anota-backup-{}.db", today(&db)?);
     // Keep the database unlocked while the dialog is open, so autosave keeps working.
-    let Some(path) = pick_save_path(&app, dialog_title, file_name, "SQLite", "db")? else {
+    let Some(file) = pick_save_file(&app, dialog_title, &file_name, "SQLite", "db") else {
         return Ok(None);
+    };
+    let FilePath::Path(path) = file else {
+        // An Android document takes bytes, not a path: back up to a scratch
+        // file and copy it over. The media files stay behind, as there is no
+        // folder beside such a document to put them in.
+        fs::create_dir_all(scratch_dir(&app)).map_err(|e| format!("file error: {e}"))?;
+        let scratch = scratch_dir(&app).join(&file_name);
+        backup::backup_to(&*db.lock()?, &scratch).map_err(to_message)?;
+        let bytes = fs::read(&scratch).map_err(|e| format!("file error: {e}"));
+        let _ = fs::remove_file(&scratch);
+        return write_picked(&app, file, &file_name, &bytes?).map(Some);
     };
     let conn = db.lock()?;
     backup::backup_to(&conn, &path).map_err(to_message)?;
@@ -952,4 +1042,24 @@ pub async fn clean_up_unused_media(
     media::remove_unreferenced(&*db.lock()?, &media.0, &urls)
         .map(|_| ())
         .map_err(|e| format!("file error: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn url(text: &str) -> FilePath {
+        FilePath::Url(text.parse().unwrap())
+    }
+
+    #[test]
+    fn an_android_document_is_named_from_its_uri_when_it_tells() {
+        let named = url("content://com.android.externalstorage.documents/document/primary%3ADownload%2FMinhas%20notas.md");
+        assert_eq!(document_name(&named), "Minhas notas");
+        let raw = url("content://com.android.providers.downloads.documents/document/raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2Fideias.markdown");
+        assert_eq!(document_name(&raw), "ideias");
+        let opaque = url("content://com.android.providers.downloads.documents/document/msf%3A31");
+        assert_eq!(document_name(&opaque), "");
+        assert_eq!(document_name(&FilePath::Path("C:/notes/a.md".into())), "");
+    }
 }
