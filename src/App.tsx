@@ -1346,7 +1346,7 @@ function App() {
             <WorkspaceSwitcher
               workspaces={workspaces}
               currentId={workspaceId}
-              onSwitch={switchWorkspace}
+              onSwitch={fromDrawer(switchWorkspace)}
               onCreate={handleCreateWorkspace}
               onUpdate={handleUpdateWorkspace}
               onToggleFavorite={(id, favorite) => void handleToggleWorkspaceFavorite(id, favorite)}
