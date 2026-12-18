@@ -1,4 +1,5 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { IS_MOBILE } from "../platform";
 
 /** Mirrors `media::URL_PREFIX` in Rust: how pages refer to stored files. */
 const URL_PREFIX = "perai-media://";
@@ -10,9 +11,23 @@ const SCHEME = "perai-media";
  * returns the `perai-media://` URL to keep in the page.
  */
 export async function saveMedia(file: File): Promise<string> {
+  // Android's IPC drops a raw body, so there the bytes travel as base64.
+  if (IS_MOBILE) {
+    return invoke<string>("save_media", { name: encodeURIComponent(file.name), data: await toBase64(file) });
+  }
   const bytes = new Uint8Array(await file.arrayBuffer());
   return invoke<string>("save_media", bytes, {
     headers: { "x-file-name": encodeURIComponent(file.name) },
+  });
+}
+
+/** A file's bytes in base64, without the `data:` prefix a FileReader adds. */
+function toBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
   });
 }
 

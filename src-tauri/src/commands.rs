@@ -975,15 +975,28 @@ pub async fn save_media(
     media: State<'_, MediaDir>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<String, String> {
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
-        return Err("expected the file as raw bytes".into());
+    let (name, bytes) = match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => {
+            let name = request
+                .headers()
+                .get("x-file-name")
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or("");
+            (name.to_string(), std::borrow::Cow::Borrowed(bytes.as_slice()))
+        }
+        // Android's IPC carries no raw body: there the file comes as
+        // `{ name, data }`, its bytes in base64.
+        tauri::ipc::InvokeBody::Json(args) => {
+            use base64::Engine;
+            let name = args.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let data = args.get("data").and_then(|v| v.as_str()).ok_or("expected the file's bytes")?;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(data)
+                .map_err(|e| format!("invalid file data: {e}"))?;
+            (name, std::borrow::Cow::Owned(bytes))
+        }
     };
-    let name = request
-        .headers()
-        .get("x-file-name")
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or("");
-    media::save(&media.0, name, bytes).map_err(|e| format!("file error: {e}"))
+    media::save(&media.0, &name, &bytes).map_err(|e| format!("file error: {e}"))
 }
 
 /// Answers a `perai-media` request from the webview, honoring `Range` so video
