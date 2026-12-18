@@ -9130,7 +9130,7 @@ kbd {
 .mobile .app,
 .mobile .app.sidebar-collapsed {
   grid-template-columns: 1fr;
-  height: 100%;
+  height: 100dvh;
 }
 
 .mobile .sidebar {
@@ -9172,4 +9172,126 @@ kbd {
 .mobile .menu-item-shortcut,
 .mobile .bn-suggestion-menu-item .mantine-Badge-root {
   display: none;
+}
+
+/* Phones: narrower margins. The page's 54px side margins leave BlockNote room
+   for its side menu (drag handle and "+"), which a phone does not show. */
+.mobile .home,
+.mobile .home.full-width {
+  width: calc(100% - 24px);
+}
+
+.mobile .home-screen {
+  padding-top: 8px;
+}
+
+.mobile .page-editor,
+.mobile .page-editor.full-width {
+  padding: 16px 0 96px;
+}
+
+.mobile .page-header,
+.mobile .page-title,
+.mobile .page-labels {
+  padding-inline: 18px;
+}
+
+.mobile .page-title {
+  font-size: 30px;
+}
+
+.mobile .page-footer {
+  margin-inline: 18px;
+}
+
+.mobile .page-editor .bn-editor {
+  padding-inline: 18px;
+}
+
+.mobile .calendar {
+  padding: 16px 12px 24px;
+}
+
+/* Phones: the settings fill the screen, showing either the list of sections
+   or one section with a way back (settings/SettingsDialog.tsx). */
+.mobile .settings-modal {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100vw;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+}
+
+.mobile .settings-modal.showing-section .settings-nav,
+.mobile .settings-modal:not(.showing-section) .settings-main {
+  display: none;
+}
+
+.mobile .settings-nav {
+  overflow-y: auto;
+  padding: 8px 12px 24px;
+  border-right: 0;
+  background: var(--bg);
+}
+
+.mobile .settings-nav-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 12px 10px;
+  font-size: 18px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+.mobile .settings-nav button {
+  padding: 12px 10px;
+  font-size: 16px;
+}
+
+.mobile .settings-nav .settings-nav-title .icon-button {
+  padding: 8px;
+}
+
+.mobile .settings-header {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.mobile .settings-header h2 {
+  flex: 1;
+}
+
+.mobile .settings-content {
+  padding: 8px 16px 24px;
+}
+
+/* Phones: a list to choose from goes under its row's title, full width,
+   instead of squeezing the title beside it. */
+.mobile .setting-row:has(.select) {
+  flex-wrap: wrap;
+}
+
+.mobile .setting-row-action:has(.select),
+.mobile .setting-row > .select {
+  flex: 1 1 100%;
+}
+
+.mobile .setting-row .select,
+.mobile .setting-row .select select {
+  width: 100%;
+}
+
+/* Phones: a row's button goes under its text, lined up with it, so the
+   description keeps the row's width. */
+.mobile .setting-row:has(> .setting-row-action .button) {
+  flex-wrap: wrap;
+}
+
+.mobile .setting-row-action:has(.button) {
+  flex: 1 1 100%;
+  padding-left: calc(var(--icon-tile-size, 34px) + 14px);
 }

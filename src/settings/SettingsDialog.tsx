@@ -24,6 +24,7 @@ import {
   type MessageKey,
 } from "../i18n";
 import {
+  ArrowLeftIcon,
   AlertIcon,
   BellIcon,
   CheckIcon,
@@ -182,7 +183,9 @@ interface SettingsDialogProps {
 
 export function SettingsDialog(props: SettingsDialogProps) {
   const { onClose } = props;
-  const [section, setSection] = useState<SectionId>("language");
+  // On a phone the settings open on the list of sections, and a section
+  // replaces the list, with a way back to it.
+  const [section, setSection] = useState<SectionId | null>(IS_MOBILE ? null : "language");
   const [info, setInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
@@ -193,25 +196,40 @@ export function SettingsDialog(props: SettingsDialogProps) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      // On a phone (where Escape is the back button) a section goes back to the list.
+      if (IS_MOBILE && section !== null) setSection(null);
+      else onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, section]);
 
   const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
 
   return (
     <div className="modal-backdrop centered" onMouseDown={onClose}>
       <div
-        className="settings-modal"
+        className={section === null ? "settings-modal" : "settings-modal showing-section"}
         role="dialog"
         aria-modal="true"
         aria-label={t("settings")}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <nav className="settings-nav" aria-label={t("settings")}>
-          <div className="settings-nav-title">{t("settings")}</div>
+          <div className="settings-nav-title">
+            {t("settings")}
+            {IS_MOBILE && (
+              <button
+                type="button"
+                className="icon-button"
+                onClick={onClose}
+                aria-label={t("dismiss")}
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </div>
           {NAV.map((entry) => {
             if (!("children" in entry)) {
               return <NavButton key={entry.id} item={entry} current={section} onSelect={setSection} />;
@@ -241,6 +259,16 @@ export function SettingsDialog(props: SettingsDialogProps) {
 
         <div className="settings-main">
           <header className="settings-header">
+            {IS_MOBILE && (
+              <button
+                type="button"
+                className="icon-button settings-back"
+                onClick={() => setSection(null)}
+                aria-label={t("navBack")}
+              >
+                <ArrowLeftIcon />
+              </button>
+            )}
             <h2>
               {current.parent && (
                 <span className="settings-header-parent">
@@ -279,7 +307,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   );
 }
 
-function NavButton(props: { item: Section; current: SectionId; onSelect: (id: SectionId) => void }) {
+function NavButton(props: { item: Section; current: SectionId | null; onSelect: (id: SectionId) => void }) {
   const { item, current } = props;
   return (
     <button
@@ -958,22 +986,26 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
       <section className="settings-group">
         <h3>{t("dataActions")}</h3>
         <div className="setting-rows">
-          <SettingRow
-            icon={<DownloadIcon />}
-            title={t("exportAll")}
-            description={format("exportAllDescription", { workspace: workspaceName })}
-            action={
-              <button
-                type="button"
-                className="button"
-                onClick={onExportAll}
-                disabled={busy || !canExportAll}
-              >
-                <DownloadIcon />
-                {t("export")}
-              </button>
-            }
-          />
+          {/* Exporting, the scheduled backup and two of the imports work on a
+              folder, which a phone's app cannot be given. */}
+          {!IS_MOBILE && (
+            <SettingRow
+              icon={<DownloadIcon />}
+              title={t("exportAll")}
+              description={format("exportAllDescription", { workspace: workspaceName })}
+              action={
+                <button
+                  type="button"
+                  className="button"
+                  onClick={onExportAll}
+                  disabled={busy || !canExportAll}
+                >
+                  <DownloadIcon />
+                  {t("export")}
+                </button>
+              }
+            />
+          )}
           <SettingRow
             icon={<DatabaseIcon />}
             title={t("backup")}
@@ -988,7 +1020,7 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
         </div>
       </section>
 
-      <AutoBackupGroup />
+      {!IS_MOBILE && <AutoBackupGroup />}
 
       <section className="settings-group">
         <h3>{t("importTitle")}</h3>
@@ -1004,17 +1036,19 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
               </button>
             }
           />
-          <SettingRow
-            icon={<FolderIcon />}
-            title={t("importFolder")}
-            description={t("importFolderDescription")}
-            action={
-              <button type="button" className="button" onClick={onImportFolder} disabled={busy}>
-                <FolderIcon />
-                {t("importAction")}
-              </button>
-            }
-          />
+          {!IS_MOBILE && (
+            <SettingRow
+              icon={<FolderIcon />}
+              title={t("importFolder")}
+              description={t("importFolderDescription")}
+              action={
+                <button type="button" className="button" onClick={onImportFolder} disabled={busy}>
+                  <FolderIcon />
+                  {t("importAction")}
+                </button>
+              }
+            />
+          )}
           <SettingRow
             icon={<ArchiveIcon />}
             title={t("importNotion")}
@@ -1026,17 +1060,19 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
               </button>
             }
           />
-          <SettingRow
-            icon={<NotebookIcon />}
-            title={t("importObsidian")}
-            description={t("importObsidianDescription")}
-            action={
-              <button type="button" className="button" onClick={onImportObsidian} disabled={busy}>
-                <NotebookIcon />
-                {t("importAction")}
-              </button>
-            }
-          />
+          {!IS_MOBILE && (
+            <SettingRow
+              icon={<NotebookIcon />}
+              title={t("importObsidian")}
+              description={t("importObsidianDescription")}
+              action={
+                <button type="button" className="button" onClick={onImportObsidian} disabled={busy}>
+                  <NotebookIcon />
+                  {t("importAction")}
+                </button>
+              }
+            />
+          )}
         </div>
       </section>
 

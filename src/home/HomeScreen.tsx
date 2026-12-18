@@ -39,9 +39,15 @@ import { WIDGET_INFO } from "./widgetCatalog";
 import type { HomeContext } from "./widgetTypes";
 import { WIDGET_COMPONENTS } from "./widgets";
 import { useGridFlip } from "./useGridFlip";
+import { IS_MOBILE } from "../platform";
 
 /** Height of a grid row and the space between cells, in pixels; App.css uses the same. */
 const ROW_HEIGHT = 132;
+/**
+ * On a phone the widgets stack in one column, at most this many rows tall,
+ * so a tall widget never fills the screen with empty space.
+ */
+const MOBILE_MAX_ROWS = 3;
 const GAP = 12;
 /** Narrowest a column gets before the grid shows one column less (two at least). */
 const MIN_COLUMN_WIDTH = 220;
@@ -168,7 +174,7 @@ export function HomeScreen(props: HomeScreenProps) {
     if (!grid) return;
     const observer = new ResizeObserver(([entry]) => {
       const fit = Math.floor((entry.contentRect.width + GAP) / (MIN_COLUMN_WIDTH + GAP));
-      setColumns(Math.max(2, Math.min(fullWidth ? MAX_COLUMNS : GRID_COLUMNS, fit)));
+      setColumns(IS_MOBILE ? 1 : Math.max(2, Math.min(fullWidth ? MAX_COLUMNS : GRID_COLUMNS, fit)));
     });
     observer.observe(grid);
     return () => observer.disconnect();
@@ -442,7 +448,10 @@ export function HomeScreen(props: HomeScreenProps) {
                   data-widget-id={widget.id}
                   data-tour={widget.kind === "templates" ? "templates" : undefined}
                   className={classes.join(" ")}
-                  style={{ gridColumn: `span ${w}`, gridRow: `span ${widget.h}` }}
+                  style={{
+                    gridColumn: `span ${w}`,
+                    gridRow: `span ${IS_MOBILE ? Math.min(widget.h, MOBILE_MAX_ROWS) : widget.h}`,
+                  }}
                   tabIndex={editing ? 0 : undefined}
                   aria-label={editing ? format("widgetPosition", { widget: t(info.title), w: String(w), h: String(widget.h) }) : undefined}
                   onPointerDown={(event) => handlePointerDown(event, widget.id)}
