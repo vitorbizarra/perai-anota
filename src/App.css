@@ -9397,6 +9397,12 @@ kbd {
   height: 16px;
 }
 
+/* Arranged with the arrows, not by dragging: a finger on a widget still
+   scrolls the screen. */
+.mobile .home-grid.editing .widget {
+  touch-action: auto;
+}
+
 .mobile .widget-remove {
   top: 8px;
   right: 8px;
