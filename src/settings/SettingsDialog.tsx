@@ -1020,7 +1020,7 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
           <SettingRow
             icon={<DatabaseIcon />}
             title={t("backup")}
-            description={t("backupDescription")}
+            description={t(IS_MOBILE ? "backupDescriptionMobile" : "backupDescription")}
             action={
               <button type="button" className="button" onClick={onBackup} disabled={busy}>
                 <DatabaseIcon />
@@ -1092,9 +1092,10 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
         <div className="storage-card">
           <LockIcon />
           <div>
-            <div className="setting-row-title">{t("storageTitle")}</div>
-            <p className="settings-description">{t("storageDescription")}</p>
-            {info?.databasePath && (
+            <div className="setting-row-title">{t(IS_MOBILE ? "storageTitleMobile" : "storageTitle")}</div>
+            <p className="settings-description">{t(IS_MOBILE ? "storageDescriptionMobile" : "storageDescription")}</p>
+            {/* A phone's app folder is shut to the person, so its path is no help. */}
+            {!IS_MOBILE && info?.databasePath && (
               <code className="storage-path" title={info.databasePath}>
                 {info.databasePath}
               </code>

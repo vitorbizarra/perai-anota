@@ -160,6 +160,9 @@ export const ptBR = {
   storageTitle: "Seus dados ficam só neste computador",
   storageDescription:
     "O app não usa contas nem servidores. Todas as páginas ficam neste arquivo:",
+  storageTitleMobile: "Seus dados ficam só neste aparelho",
+  storageDescriptionMobile: "O app não usa contas nem servidores. As páginas ficam guardadas no próprio app, e só saem dele quando você sincroniza com um computador ou faz um backup.",
+  backupDescriptionMobile: "Copia o banco de dados inteiro, com todos os workspaces, para um arquivo. As imagens e os arquivos das páginas não vão junto.",
   integrations: "Integrações",
   mcpTitle: "Conectar a assistentes de IA (MCP)",
   mcpDescription:

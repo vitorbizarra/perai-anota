@@ -159,6 +159,9 @@ export const en: Record<MessageKey, string> = {
   storage: "Storage",
   storageTitle: "Your data stays on this computer",
   storageDescription: "The app uses no accounts or servers. All pages are kept in this file:",
+  storageTitleMobile: "Your data stays on this device",
+  storageDescriptionMobile: "The app uses no accounts and no servers. Your pages are kept inside the app, and leave it only when you sync with a computer or make a backup.",
+  backupDescriptionMobile: "Copies the whole database, with every workspace, to a file. The pictures and files in pages are left out.",
   integrations: "Integrations",
   mcpTitle: "Connect AI assistants (MCP)",
   mcpDescription:
