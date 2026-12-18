@@ -191,6 +191,16 @@ pub async fn sync(
     Ok(summary)
 }
 
+/// Tells the computer `peer` this device forgets it, so it forgets this one.
+pub async fn forget(db: &Mutex<Connection>, transport: &impl Transport, peer: &str) -> Result<(), Failure> {
+    let (device_id, key) = {
+        let conn = lock(db);
+        let key = peers::key(&conn, peer).map_err(other)?.ok_or(Failure::NotPaired)?;
+        (peers::device_id(&conn).map_err(other)?, key)
+    };
+    ask(transport, &key, &device_id, FORGET, b"").await.map(|_| ())
+}
+
 /// Media files the pages and workspaces of the workspaces in `scope` use.
 fn referenced_in(conn: &Connection, scope: &HashSet<String>) -> rusqlite::Result<HashSet<String>> {
     let mut stmt = conn.prepare(
@@ -441,6 +451,10 @@ mod tests {
         let list = block_on(choices(&phone, &link, &computer_id)).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].included, Some(true));
+
+        // Forgetting the computer on the phone forgets the phone on the computer.
+        block_on(forget(&phone, &link, &computer_id)).unwrap();
+        assert!(peers::list(&lock(&computer)).unwrap().is_empty());
 
         // A device the computer does not know is turned away.
         let stranger = Mutex::new(open_in_memory().unwrap());

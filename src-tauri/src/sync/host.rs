@@ -44,6 +44,8 @@ pub enum PairingState {
 pub enum Outcome {
     Paired { name: String },
     Synced { name: String, applied: Applied },
+    /// The phone forgot this computer, and so this computer the phone.
+    Forgotten,
 }
 
 #[derive(Debug, PartialEq)]
@@ -123,7 +125,7 @@ impl Host {
         match path {
             PAIR_START => self.pair_start(db, body).map(|reply| (reply, None)),
             PAIR_FINISH => self.pair_finish(db, device, body),
-            WORKSPACES | HELLO | PUSH | MEDIA_GET | MEDIA_PUT => {
+            WORKSPACES | HELLO | PUSH | MEDIA_GET | MEDIA_PUT | FORGET => {
                 let key = peers::key(&lock(db), device).map_err(db_error)?.ok_or(Refused(403, "not paired"))?;
                 let message = crypto::open(&key, path.as_bytes(), body).ok_or(Refused(403, "not sealed"))?;
                 let (reply, outcome) = self.sealed(db, media_dir, path, device, &message)?;
@@ -183,6 +185,10 @@ impl Host {
         let bad = || Refused(400, "bad request");
         match path {
             WORKSPACES => Ok((json(&peers::workspaces(&lock(db)).map_err(db_error)?), None)),
+            FORGET => {
+                peers::remove(&lock(db), device).map_err(db_error)?;
+                Ok((Vec::new(), Some(Outcome::Forgotten)))
+            }
             HELLO => {
                 let hello: Hello = serde_json::from_slice(message).map_err(|_| bad())?;
                 let scope: HashSet<String> = hello.scope.into_iter().collect();

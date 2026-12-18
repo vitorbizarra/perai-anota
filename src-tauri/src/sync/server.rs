@@ -17,6 +17,7 @@ use crate::commands::{Db, MediaDir};
 
 /// Sent to the window when a phone paired or synced.
 pub const PAIRED_EVENT: &str = "sync-paired";
+const FORGOTTEN_EVENT: &str = "sync-forgotten";
 pub const SYNCED_EVENT: &str = "sync-synced";
 
 #[derive(Clone, Serialize)]
@@ -92,6 +93,9 @@ fn serve(app: &AppHandle, host: &Host, mut request: tiny_http::Request) {
             match outcome {
                 Some(Outcome::Paired { name }) => {
                     let _ = app.emit(PAIRED_EVENT, name);
+                }
+                Some(Outcome::Forgotten) => {
+                    let _ = app.emit(FORGOTTEN_EVENT, ());
                 }
                 Some(Outcome::Synced { name, applied }) => {
                     let _ = app.emit("pages-changed", ());

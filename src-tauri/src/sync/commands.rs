@@ -29,9 +29,27 @@ pub async fn sync_info(db: State<'_, Db>) -> Result<SyncInfo, String> {
     Ok(SyncInfo { device_name: peers::device_name(), peers })
 }
 
+/// Forgets a paired device. On the phone, the computer hears of it when it is
+/// on the network, and forgets the phone too.
 #[tauri::command]
-pub async fn sync_forget(db: State<'_, Db>, device_id: String) -> Result<(), String> {
+pub async fn sync_forget(
+    db: State<'_, Db>,
+    discovery: State<'_, DiscoveryState>,
+    device_id: String,
+) -> Result<(), String> {
+    if let Ok(found) = address(&discovery, &device_id) {
+        let _ = client::forget(&db.0, &Http::new(found), &device_id).await;
+    }
     peers::remove(&lock(&db.0), &device_id).map_err(|e| e.to_string())
+}
+
+/// A computer that no longer knows this phone was forgotten there: the phone
+/// forgets it too, so it shows up again to pair.
+fn forgotten_there<T>(db: &Db, device_id: &str, result: Result<T, Failure>) -> Result<T, Failure> {
+    if matches!(result, Err(Failure::NotPaired)) {
+        let _ = peers::remove(&lock(&db.0), device_id);
+    }
+    result
 }
 
 // --- The computer -------------------------------------------------------------
@@ -95,7 +113,7 @@ pub async fn sync_workspaces(
     device_id: String,
 ) -> Result<Vec<Choice>, Failure> {
     let http = Http::new(address(&discovery, &device_id)?);
-    client::choices(&db.0, &http, &device_id).await
+    forgotten_there(&db, &device_id, client::choices(&db.0, &http, &device_id).await)
 }
 
 #[derive(serde::Deserialize)]
@@ -122,7 +140,7 @@ pub async fn sync_now(
     device_id: String,
 ) -> Result<Summary, Failure> {
     let http = Http::new(address(&discovery, &device_id)?);
-    let summary = client::sync(&db.0, &media.0, &http, &device_id).await?;
+    let summary = forgotten_there(&db, &device_id, client::sync(&db.0, &media.0, &http, &device_id).await)?;
     let _ = app.emit("pages-changed", ());
     Ok(summary)
 }

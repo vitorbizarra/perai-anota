@@ -12,6 +12,7 @@
 //!   wants, and the media files it has.
 //! - `/push`: the rows the computer wanted.
 //! - `/media/get` and `/media/put`: one media file each.
+//! - `/forget`: the phone forgot the computer, which forgets it back.
 //!
 //! All but `/pair/start` travel sealed with the pair's key, bound to the
 //! path, and their answers to the path with `/reply`.
@@ -31,6 +32,7 @@ pub const HELLO: &str = "/hello";
 pub const PUSH: &str = "/push";
 pub const MEDIA_GET: &str = "/media/get";
 pub const MEDIA_PUT: &str = "/media/put";
+pub const FORGET: &str = "/forget";
 
 /// What proves, sealed, that both sides have the same key.
 pub const PAIRED: &[u8] = b"paired";
