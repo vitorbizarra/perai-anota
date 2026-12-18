@@ -29,6 +29,7 @@ import {
   BellIcon,
   CheckIcon,
   CalendarIcon,
+  SyncIcon,
   TrayIcon,
   ChevronIcon,
   DensityIcon,
@@ -101,6 +102,7 @@ import { LayoutSection, TextSection } from "./TextLayoutSections";
 import { BackgroundSection } from "./BackgroundSection";
 import { Switch } from "../ui/Switch";
 import { IntegrationsSection } from "./IntegrationsSection";
+import { SyncSection } from "./SyncSection";
 import { UpdateSettings } from "../updates/UpdateSettings";
 import { IS_MOBILE, isNarrow, useNarrow } from "../platform";
 // The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
@@ -113,6 +115,7 @@ type SectionId =
   | "appearance-layout"
   | "calendar"
   | "background"
+  | "sync"
   | "data"
   | "integrations"
   | "updates"
@@ -143,6 +146,7 @@ const ALL_NAV: NavEntry[] = [
   },
   { id: "calendar", label: "calendar", icon: <CalendarIcon /> },
   { id: "background", label: "backgroundSection", icon: <TrayIcon /> },
+  { id: "sync", label: "syncSection", icon: <SyncIcon /> },
   { id: "integrations", label: "integrations", icon: <PlugIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
   { id: "updates", label: "updatesTitle", icon: <RefreshIcon /> },
@@ -302,6 +306,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {section === "appearance-layout" && <LayoutSection />}
             {section === "calendar" && <CalendarGroup />}
             {section === "background" && <BackgroundSection onOpenPage={props.onOpenPage} />}
+            {section === "sync" && <SyncSection />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
             {section === "updates" && <UpdateSettings />}

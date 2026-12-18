@@ -6491,6 +6491,98 @@ kbd {
   color: var(--danger);
 }
 
+/* Settings › Sync. A computer on the phone is a row, with the pairing code
+   field under it once Pair is tapped; rows in one list are split by lines. */
+.sync-computer + .sync-computer,
+.sync-computer + .setting-row,
+.setting-row + .sync-computer {
+  border-top: 1px solid var(--border);
+}
+
+.sync-computer .setting-row-action,
+.setting-row-action:has(.icon-button + *),
+.setting-row-action:has(* + .icon-button) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sync-code-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 0 16px 14px 64px;
+}
+
+.sync-code-form label {
+  flex-basis: 100%;
+}
+
+.sync-code-input {
+  width: calc(6ch + 6 * 0.2em + 24px);
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
+}
+
+.sync-code-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 18px 16px;
+  border-radius: 10px;
+  background: var(--bg-sidebar);
+  text-align: center;
+}
+
+.sync-code {
+  font-size: 34px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+}
+
+.sync-pair-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.sync-result {
+  margin-top: 10px;
+}
+
+/* A ring that turns while the phone looks for computers. */
+.sync-searching {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: sync-searching 0.9s linear infinite;
+}
+
+@keyframes sync-searching {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.narrow .sync-code-form {
+  padding-left: 16px;
+}
+
 /* Long paths, like the automatic backup folder, wrap instead of overflowing. */
 .setting-row-text .settings-description {
   overflow-wrap: anywhere;

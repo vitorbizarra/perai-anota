@@ -126,7 +126,7 @@ function dateTime(date: Date, style: DateStyle | "iso", hourCycle: DateFormats["
 }
 
 /** "5 minutes ago", "yesterday"... in the UI language. */
-function relative(date: Date): string {
+export function relative(date: Date): string {
   const seconds = Math.round((date.getTime() - Date.now()) / 1000);
   const units: [Intl.RelativeTimeFormatUnit, number][] = [
     ["day", 86400],

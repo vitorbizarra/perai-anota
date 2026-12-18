@@ -836,3 +836,23 @@ export function TabIcon() {
     </svg>
   );
 }
+
+/** A phone. */
+export function PhoneIcon() {
+  return (
+    <svg {...common}>
+      <rect x="4.2" y="1.5" width="7.6" height="13" rx="1.6" />
+      <path d="M7 12.3h2" />
+    </svg>
+  );
+}
+
+/** Two arrows chasing each other round, for syncing. */
+export function SyncIcon() {
+  return (
+    <svg {...common}>
+      <path d="M13.2 6.2A5.3 5.3 0 0 0 3.4 4.6M2.8 9.8a5.3 5.3 0 0 0 9.8 1.6" />
+      <path d="M3.2 1.9v2.9h2.9M12.8 14.1v-2.9H9.9" />
+    </svg>
+  );
+}
