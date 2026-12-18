@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { injectCustomTheme, loadCustomTheme, saveCustomTheme, type CustomTheme } from "./customTheme";
 import { saveSplashColors } from "./splash";
+import { paintSystemBars } from "./systemBars";
 
 /** Light and dark, color palettes built on one of them, and the user's own theme. */
 export type ThemePreference =
@@ -91,6 +92,7 @@ export function applyTheme(preference: ThemePreference): ResolvedTheme {
     delete root.dataset.palette;
   }
   saveSplashColors(resolved === "dark");
+  paintSystemBars();
   getCurrentWindow()
     .setTheme(preference === "system" ? null : resolved)
     .catch((error: unknown) => console.error("Failed to set window theme", error));
