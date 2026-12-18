@@ -1510,6 +1510,15 @@ body.is-resizing-sidebar {
   text-align: right;
 }
 
+/* On a phone the two links stack, each as wide as the page. */
+.narrow .page-sequence {
+  grid-template-columns: 1fr;
+}
+
+.narrow .page-sequence-link.next {
+  grid-column: auto;
+}
+
 .page-sequence-label {
   display: flex;
   align-items: center;
@@ -6273,6 +6282,18 @@ kbd {
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+}
+
+/* On a phone a row of choices fits the width, its buttons sharing it. */
+.narrow .segmented {
+  display: flex;
+  max-width: 100%;
+}
+
+.narrow .segmented button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 6px;
 }
 
 .segmented button.selected {
