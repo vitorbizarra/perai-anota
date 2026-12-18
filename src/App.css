@@ -6579,6 +6579,50 @@ kbd {
   }
 }
 
+/* The workspaces chosen to sync with a computer, under its row. */
+.sync-choices {
+  margin: 0 16px 14px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--bg-sidebar);
+}
+
+.sync-choice-list {
+  margin-top: 10px;
+}
+
+.sync-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.sync-choice + .sync-choice {
+  border-top: 1px solid var(--border);
+}
+
+.sync-choice-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sync-choice-name {
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sync-choices-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .narrow .sync-code-form {
   padding-left: 16px;
 }

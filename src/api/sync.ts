@@ -83,3 +83,27 @@ export function pairWith(deviceId: string, code: string): Promise<string> {
 export function syncWith(deviceId: string): Promise<SyncSummary> {
   return invoke("sync_now", { deviceId });
 }
+
+/** Mirrors `sync::client::Choice`: a workspace in the list of what to sync. */
+export interface SyncChoice {
+  /** Its uid on each side: two when each side had one of that name before ever syncing. */
+  uids: string[];
+  name: string;
+  icon: string | null;
+  color: string | null;
+  place: "both" | "computer" | "phone";
+  /** `null` for a workspace never asked about. */
+  included: boolean | null;
+}
+
+/** The workspaces here and on the computer, with which were chosen to sync. */
+export function syncWorkspaces(deviceId: string): Promise<SyncChoice[]> {
+  return invoke("sync_workspaces", { deviceId });
+}
+
+export function setSyncScope(
+  deviceId: string,
+  choices: { uids: string[]; included: boolean }[],
+): Promise<void> {
+  return invoke("sync_set_scope", { deviceId, choices });
+}
