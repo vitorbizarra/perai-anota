@@ -1451,12 +1451,17 @@ function App() {
                           checked: openPageFavorite,
                           onSelect: () => void handleToggleFavorite(openPage.id, !openPageFavorite),
                         },
-                        {
-                          label: "fullWidth",
-                          icon: <FullWidthIcon />,
-                          checked: openPage.fullWidth,
-                          onSelect: () => void handleToggleFullWidth(),
-                        },
+                        // On a phone every page already takes the whole width.
+                        ...(narrow
+                          ? []
+                          : [
+                              {
+                                label: "fullWidth" as const,
+                                icon: <FullWidthIcon />,
+                                checked: openPage.fullWidth,
+                                onSelect: () => void handleToggleFullWidth(),
+                              },
+                            ]),
                         {
                           label: "focusMode",
                           icon: <FocusIcon />,
