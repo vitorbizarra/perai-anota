@@ -748,7 +748,7 @@ export const en: Record<MessageKey, string> = {
   tourPagesTitle: "Pages",
   tourPagesBody:
     "Create pages with the +. Drag a page to reorder it or put it inside another, and right-click for more options.",
-  tourPagesBodyMobile: "Create pages with the +. Tap the ⋯ beside the open page to add subpages, rename, move or delete it.",
+  tourPagesBodyMobile: "Create pages with the +. Tap the ⋯ beside a page to add subpages, rename, move or delete it.",
   tourTemplatesTitle: "Templates",
   tourTemplatesBody:
     "Start from a ready-made template, such as a meeting, a journal or a reading list. You can hide this section in Settings › Appearance › Start screen.",

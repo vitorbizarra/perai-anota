@@ -9157,7 +9157,8 @@ kbd {
   background: rgb(0 0 0 / 0.35);
 }
 
-.mobile .tree-row.selected .tree-actions {
+/* No hover on a touch screen: every page shows its + and ⋯. */
+.mobile .tree-row .tree-actions {
   display: inline-flex;
 }
 

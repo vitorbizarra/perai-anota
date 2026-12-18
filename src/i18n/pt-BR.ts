@@ -747,7 +747,7 @@ export const ptBR = {
   tourPagesTitle: "Páginas",
   tourPagesBody:
     "Crie páginas com o +. Arraste uma página para reorganizar ou colocá-la dentro de outra, e clique com o botão direito para mais opções.",
-  tourPagesBodyMobile: "Crie páginas com o +. Toque no ⋯ ao lado da página aberta para criar subpáginas, renomear, mover ou excluir.",
+  tourPagesBodyMobile: "Crie páginas com o +. Toque no ⋯ ao lado de uma página para criar subpáginas, renomear, mover ou excluir.",
   tourTemplatesTitle: "Modelos",
   tourTemplatesBody:
     "Comece de um modelo pronto, como reunião, diário ou lista de leitura. Dá para ocultar esta seção em Configurações › Aparência › Tela inicial.",
