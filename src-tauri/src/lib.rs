@@ -123,8 +123,16 @@ pub fn run() {
             app.manage(Db(Mutex::new(conn)));
             app.manage(MediaDir(media_dir));
             app.manage(auto_backup::State::load(&data_dir));
+            app.manage(sync::commands::DiscoveryState::default());
             #[cfg(desktop)]
             {
+                // A computer paired with a phone listens for it from the start.
+                let paired = sync::peers::list(&app.state::<Db>().0.lock().expect("database lock"))
+                    .is_ok_and(|peers| !peers.is_empty());
+                app.manage(sync::server::Server::default());
+                if paired && let Err(e) = sync::server::ensure_running(app.handle()) {
+                    eprintln!("perai-anota: cannot listen for synced devices: {e}");
+                }
                 let background = background::State::load(&data_dir);
                 let settings = background.get();
                 app.manage(background);
@@ -219,6 +227,17 @@ pub fn run() {
             commands::save_media,
             commands::clean_up_unused_media,
             window_guard::acknowledge_close,
+            sync::commands::sync_info,
+            sync::commands::sync_forget,
+            sync::commands::sync_nearby,
+            sync::commands::sync_pair,
+            sync::commands::sync_now,
+            #[cfg(desktop)]
+            sync::commands::sync_start_pairing,
+            #[cfg(desktop)]
+            sync::commands::sync_stop_pairing,
+            #[cfg(desktop)]
+            sync::commands::sync_pairing_state,
             #[cfg(desktop)]
             updater::check_for_update,
             #[cfg(desktop)]

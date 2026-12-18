@@ -106,16 +106,6 @@ pub struct Changes {
     pub deleted: Vec<(String, i64)>,
 }
 
-impl Changes {
-    pub fn is_empty(&self) -> bool {
-        self.workspaces.is_empty()
-            && self.labels.is_empty()
-            && self.pages.is_empty()
-            && self.events.is_empty()
-            && self.deleted.is_empty()
-    }
-}
-
 /// How many rows a device took in.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -923,6 +913,9 @@ mod tests {
         let id = a.last_insert_rowid();
         a.execute("INSERT INTO event_exceptions (event_id, date) VALUES (?1, '2026-12-08')", [id]).unwrap();
 
+        // The first sync merges the two first workspaces; the second evens out
+        // which of them changed last.
+        sync(&mut a, &mut b);
         sync(&mut a, &mut b);
 
         let skipped: String = b.query_row("SELECT date FROM event_exceptions", [], |r| r.get(0)).unwrap();

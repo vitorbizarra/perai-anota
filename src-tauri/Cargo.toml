@@ -34,6 +34,9 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "system-proxy"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tauri-plugin-opener = "2"
+spake2 = "0.4.0"
+chacha20poly1305 = "0.11.0"
+mdns-sd = "0.23.1"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -54,6 +57,7 @@ tauri-plugin-updater = "2.14.1"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-global-shortcut = "2"
+tiny_http = "0.12.0"
 
 # The version Tauri uses, to watch the WebView2 for renderer crashes.
 [target.'cfg(windows)'.dependencies]

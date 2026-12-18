@@ -1,6 +1,8 @@
 package io.github.vitorbizarra.perai_anota
 
+import android.content.Context
 import android.graphics.Color
+import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -11,6 +13,27 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
+  /**
+   * Android drops multicast packets unless an app holds this lock, and those
+   * packets are how the app finds the computers it syncs with (mDNS).
+   */
+  private var multicastLock: WifiManager.MulticastLock? = null
+
+  override fun onResume() {
+    super.onResume()
+    val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    multicastLock = wifi.createMulticastLock("perai-anota-sync").apply {
+      setReferenceCounted(false)
+      acquire()
+    }
+  }
+
+  override fun onPause() {
+    multicastLock?.release()
+    multicastLock = null
+    super.onPause()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
