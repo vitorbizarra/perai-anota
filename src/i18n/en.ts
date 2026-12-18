@@ -710,6 +710,7 @@ export const en: Record<MessageKey, string> = {
   trashCountOne: "1 page",
   restore: "Restore",
   deleteForever: "Delete permanently",
+  deleteForeverShort: "Delete",
   deleteForeverTitle: "Delete permanently?",
   deleteForeverDescription: "“{title}” and its subpages will be erased. This cannot be undone.",
   emptyTrash: "Empty trash",

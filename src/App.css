@@ -9431,10 +9431,13 @@ kbd {
   gap: 10px;
 }
 
+/* Two buttons of one width; the delete button says only "Delete" here, as
+   its confirmation spells out that it is permanent. */
 .narrow .trash-banner-actions .button {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   justify-content: center;
-  max-width: 220px;
+  max-width: 200px;
   min-height: 48px;
   border-radius: 999px;
   box-shadow: var(--shadow-popover);

@@ -1585,7 +1585,7 @@ function App() {
                   onClick={() => void handleDeleteTrashedPage(trashedPage)}
                 >
                   <TrashIcon />
-                  {t("deleteForever")}
+                  {t(narrow ? "deleteForeverShort" : "deleteForever")}
                 </button>
               </div>
             </div>

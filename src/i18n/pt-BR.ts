@@ -711,6 +711,7 @@ export const ptBR = {
   trashCountOne: "1 página",
   restore: "Restaurar",
   deleteForever: "Excluir permanentemente",
+  deleteForeverShort: "Excluir",
   deleteForeverTitle: "Excluir permanentemente?",
   deleteForeverDescription:
     "“{title}” e suas subpáginas serão apagadas. Isso não pode ser desfeito.",
