@@ -536,6 +536,7 @@ export const ptBR = {
   coverGallery: "Galeria",
   coverUpload: "Enviar imagem",
   coverUploadHint: "Clique ou arraste aqui · PNG, JPG, GIF ou WebP, até 10 MB",
+  coverUploadHintMobile: "Toque para escolher · PNG, JPG, GIF ou WebP, até 10 MB",
   coverUploading: "Enviando…",
   coverPreset: "Capa {number}",
   coverDragHint: "Arraste a imagem para reposicionar",

@@ -2229,6 +2229,8 @@ body.is-selecting-blocks {
 
 .page-cover.is-repositioning {
   cursor: grab;
+  /* A finger drags the image instead of scrolling the page. */
+  touch-action: none;
 }
 
 .page-cover.is-repositioning:active {
@@ -9733,6 +9735,21 @@ kbd {
 
 .mobile .add-icon {
   color: var(--text-muted);
+}
+
+/* On a phone the cover's buttons share the cover's width, so three of them
+   (an image cover can be repositioned) stay on the screen. */
+.narrow .page-cover-controls {
+  right: 12px;
+  left: 12px;
+}
+
+.narrow .page-cover-controls button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: 0;
+  padding: 8px 6px;
+  white-space: nowrap;
 }
 
 .mobile .page-header-actions {

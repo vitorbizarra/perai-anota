@@ -535,6 +535,7 @@ export const en: Record<MessageKey, string> = {
   coverGallery: "Gallery",
   coverUpload: "Upload image",
   coverUploadHint: "Click or drop it here · PNG, JPG, GIF or WebP, up to 10 MB",
+  coverUploadHintMobile: "Tap to choose one · PNG, JPG, GIF or WebP, up to 10 MB",
   coverUploading: "Uploading…",
   coverPreset: "Cover {number}",
   coverDragHint: "Drag the image to reposition it",

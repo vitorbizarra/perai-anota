@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 
 import { resolveMediaUrl, saveMedia } from "../api/media";
 import { format, t } from "../i18n";
 import { translateError } from "../i18n/errors";
 import { ArrowsMoveIcon, CheckIcon, CloseIcon, ImageIcon, TrashIcon } from "../sidebar/icons";
 import { isImageIcon } from "../ui/IconContent";
+import { IS_MOBILE } from "../platform";
 
 /** Backgrounds offered in the cover gallery, stored as `preset:<name>`. */
 export const COVER_PRESETS: Record<string, string> = {
@@ -68,23 +69,27 @@ export function PageCover({ cover, position, onChange, readOnly = false }: PageC
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [draft]);
 
-  const startDrag = (event: MouseEvent) => {
+  // Pointer events, so a finger drags the image as a mouse does.
+  const startDrag = (event: PointerEvent) => {
     if (draft === null || event.button !== 0 || (event.target as HTMLElement).closest("button")) return;
     event.preventDefault();
     const height = bannerRef.current?.clientHeight ?? 1;
     const startY = event.clientY;
     const startPosition = draft;
-    const handleMove = (move: globalThis.MouseEvent) => {
+    const handleMove = (move: globalThis.PointerEvent) => {
+      if (move.pointerId !== event.pointerId) return;
       // Dragging the image down shows more of its top, as in Notion.
       const next = startPosition - ((move.clientY - startY) / height) * 100;
       setDraft(Math.min(100, Math.max(0, next)));
     };
     const handleUp = () => {
-      window.removeEventListener("mousemove", handleMove);
-      window.removeEventListener("mouseup", handleUp);
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleUp);
     };
-    window.addEventListener("mousemove", handleMove);
-    window.addEventListener("mouseup", handleUp);
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleUp);
   };
 
   const shownPosition = draft ?? position;
@@ -95,7 +100,7 @@ export function PageCover({ cover, position, onChange, readOnly = false }: PageC
       className={draft === null ? "page-cover" : "page-cover is-repositioning"}
       ref={bannerRef}
       style={style}
-      onMouseDown={startDrag}
+      onPointerDown={startDrag}
     >
       {isImage && (
         <img
@@ -264,7 +269,7 @@ function CoverPicker({
         </span>
         <span className="cover-upload-text">
           <span className="cover-upload-title">{uploading ? t("coverUploading") : t("coverUpload")}</span>
-          <span className="settings-description">{t("coverUploadHint")}</span>
+          <span className="settings-description">{t(IS_MOBILE ? "coverUploadHintMobile" : "coverUploadHint")}</span>
         </span>
       </button>
       <input
