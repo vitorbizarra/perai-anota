@@ -59,7 +59,7 @@ import {
 } from "./calendarDates";
 import { clickDay, isContiguous, singleDay, sortedDays, type DaySelection } from "./daySelection";
 import { EventDialog } from "./EventDialog";
-import { IS_MOBILE } from "../platform";
+import { IS_MOBILE, useNarrow } from "../platform";
 
 /** Events shown in a day cell before "+N more". */
 const MAX_CHIPS = 3;
@@ -189,6 +189,7 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
   const [panelOpened, setPanelOpened] = useState(false);
   // Phones show the month compact, a line per event, like their own
   // calendars; expanded, the cells grow to name the events.
+  const narrow = useNarrow();
   const [expanded, setExpanded] = useState(() => localStorage.getItem(EXPANDED_KEY) === "true");
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const showPanel = preferences.dayPanel === "always" || panelOpened;
@@ -406,7 +407,7 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
   };
 
   return (
-    <div className={IS_MOBILE ? `calendar ${expanded ? "expanded" : "compact"}` : "calendar"}>
+    <div className={narrow ? `calendar ${expanded ? "expanded" : "compact"}` : "calendar"}>
       <header className="calendar-header">
         <div className="calendar-heading">
           <h1 className="calendar-title">
@@ -443,7 +444,7 @@ export function CalendarView({ initialDay, workspaceId, workspaceName, revision,
               <ChevronIcon expanded={false} />
             </button>
           </div>
-          {IS_MOBILE && (
+          {narrow && (
             <button
               type="button"
               className={expanded ? "button calendar-density active" : "button calendar-density"}

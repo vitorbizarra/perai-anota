@@ -102,7 +102,7 @@ import { BackgroundSection } from "./BackgroundSection";
 import { Switch } from "../ui/Switch";
 import { IntegrationsSection } from "./IntegrationsSection";
 import { UpdateSettings } from "../updates/UpdateSettings";
-import { IS_MOBILE } from "../platform";
+import { IS_MOBILE, isNarrow, useNarrow } from "../platform";
 // The MIT license requires its notice to ship with the app icon (see THIRD_PARTY_NOTICES.md).
 import fluentEmojiLicense from "../../licenses/fluent-emoji.txt?raw";
 
@@ -183,9 +183,15 @@ interface SettingsDialogProps {
 
 export function SettingsDialog(props: SettingsDialogProps) {
   const { onClose } = props;
-  // On a phone the settings open on the list of sections, and a section
-  // replaces the list, with a way back to it.
-  const [section, setSection] = useState<SectionId | null>(IS_MOBILE ? null : "language");
+  // On a narrow screen the settings open on the list of sections, and a
+  // section replaces the list, with a way back to it. A wide one always shows
+  // a section beside the list.
+  const narrow = useNarrow();
+  const [section, setSection] = useState<SectionId | null>(isNarrow() ? null : "language");
+
+  useEffect(() => {
+    if (!narrow) setSection((current) => current ?? "language");
+  }, [narrow]);
   const [info, setInfo] = useState<AppInfo | null>(null);
 
   useEffect(() => {
@@ -197,13 +203,13 @@ export function SettingsDialog(props: SettingsDialogProps) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      // On a phone (where Escape is the back button) a section goes back to the list.
-      if (IS_MOBILE && section !== null) setSection(null);
+      // On a narrow screen (where Escape is the back button) a section goes back to the list.
+      if (narrow && section !== null) setSection(null);
       else onClose();
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, section]);
+  }, [narrow, onClose, section]);
 
   const current = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
 
@@ -219,7 +225,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
         <nav className="settings-nav" aria-label={t("settings")}>
           <div className="settings-nav-title">
             {t("settings")}
-            {IS_MOBILE && (
+            {narrow && (
               <button
                 type="button"
                 className="icon-button"
@@ -259,7 +265,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
 
         <div className="settings-main">
           <header className="settings-header">
-            {IS_MOBILE && (
+            {narrow && (
               <button
                 type="button"
                 className="icon-button settings-back"

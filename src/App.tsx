@@ -98,7 +98,7 @@ import { cleanUpUnusedMedia, saveMedia } from "./api/media";
 import { printWithTitle } from "./print";
 import { NavBar } from "./tabs/NavBar";
 import { TabBar, type TabLabel } from "./tabs/TabBar";
-import { IS_MOBILE } from "./platform";
+import { IS_MOBILE, isNarrow, useNarrow } from "./platform";
 import { POPOVERS, pressEscape, useBackButton, useMenuOpen } from "./backButton";
 import {
   activate,
@@ -239,9 +239,10 @@ function App() {
   const confirm = useConfirm();
   // Re-render the whole app when the UI language changes.
   const language = useLanguage();
-  // On a phone the sidebar is a drawer over the page, closed at the start.
+  // On a narrow screen the sidebar is a drawer over the page, closed at the start.
+  const narrow = useNarrow();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
-    () => IS_MOBILE || localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
+    () => isNarrow() || localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
   );
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth();
   /**
@@ -250,13 +251,28 @@ function App() {
    */
   const [focusMode, setFocusMode] = useState(false);
 
+  // Only the wide screen's choice is kept. When the screen has just turned
+  // wide, the sidebar still shows the drawer's state: the next effect brings
+  // back the kept one, which this one must not overwrite first.
+  const savedFor = useRef(narrow);
   useEffect(() => {
-    if (!IS_MOBILE) localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
-  }, [sidebarCollapsed]);
+    if (savedFor.current !== narrow) {
+      savedFor.current = narrow;
+      return;
+    }
+    if (!narrow) localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(sidebarCollapsed));
+  }, [narrow, sidebarCollapsed]);
 
-  /** On a phone, `action` with the drawer closed first, since it covers the screen. */
+  // Turning a tablet or folding a phone switches layouts: the drawer starts
+  // closed, and the sidebar comes back as it was left on the wide screen.
+  useEffect(() => {
+    if (!IS_MOBILE) return;
+    setSidebarCollapsed(narrow || localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true");
+  }, [narrow]);
+
+  /** On a narrow screen, `action` with the drawer closed first, since it covers the screen. */
   const fromDrawer = <A extends unknown[], R>(action: (...args: A) => R) =>
-    IS_MOBILE
+    narrow
       ? (...args: A): R => {
           setSidebarCollapsed(true);
           return action(...args);
@@ -1275,7 +1291,7 @@ function App() {
     historyPageId !== null ||
     moveTargetId !== null ||
     importSummary !== null;
-  const drawerOpen = IS_MOBILE && !sidebarCollapsed;
+  const drawerOpen = narrow && !sidebarCollapsed;
   const menuOpen = useMenuOpen();
   const canGoBackHere = tabsReady && canGoBack(tabsState);
   useBackButton(
@@ -1297,7 +1313,7 @@ function App() {
       {!sidebarCollapsed && !focused && !IS_MOBILE && (
         <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} />
       )}
-      {!sidebarCollapsed && !focused && IS_MOBILE && (
+      {!sidebarCollapsed && !focused && narrow && (
         <div className="drawer-backdrop" onClick={() => setSidebarCollapsed(true)} aria-hidden="true" />
       )}
       {!sidebarCollapsed && !focused && (
@@ -1397,8 +1413,10 @@ function App() {
             onBack={() => changeTabs(goBack)}
             onForward={() => changeTabs(goForward)}
             onOpenPage={selectPage}
+            // No tab bar holds the button that brings the sidebar back.
             leading={
-              IS_MOBILE && (
+              IS_MOBILE &&
+              sidebarCollapsed && (
                 <button
                   type="button"
                   className="icon-button"

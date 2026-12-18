@@ -9124,16 +9124,21 @@ kbd {
   height: 12px;
 }
 
-/* Phones (platform.ts). One column: the sidebar is a drawer over the page,
-   above a dimmed backdrop and below dialogs, and there are no tabs. A row's
-   actions show on the selected page, since there is no hover. */
-.mobile .app,
-.mobile .app.sidebar-collapsed {
-  grid-template-columns: 1fr;
+/* Phones and tablets (platform.ts). `.mobile` is any of them, used by
+   touch: what a desktop shows on hover stays in view. `.narrow` is the phone
+   layout, on a narrow screen: one column, the sidebar a drawer over the page,
+   above a dimmed backdrop and below dialogs. A wide tablet keeps the
+   desktop's layout. Neither has tabs. */
+.mobile .app {
   height: 100dvh;
 }
 
-.mobile .sidebar {
+.narrow .app,
+.narrow .app.sidebar-collapsed {
+  grid-template-columns: 1fr;
+}
+
+.narrow .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 90;
@@ -9141,7 +9146,7 @@ kbd {
   box-shadow: 0 0 24px rgb(0 0 0 / 0.25);
 }
 
-.mobile .drawer-backdrop {
+.narrow .drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 89;
@@ -9176,45 +9181,45 @@ kbd {
 
 /* Phones: narrower margins. The page's 54px side margins leave BlockNote room
    for its side menu (drag handle and "+"), which a phone does not show. */
-.mobile .home,
-.mobile .home.full-width {
+.narrow .home,
+.narrow .home.full-width {
   width: calc(100% - 24px);
 }
 
-.mobile .home-screen {
+.narrow .home-screen {
   padding-top: 8px;
 }
 
-.mobile .page-editor,
-.mobile .page-editor.full-width {
+.narrow .page-editor,
+.narrow .page-editor.full-width {
   padding: 16px 0 96px;
 }
 
-.mobile .page-header,
-.mobile .page-title,
-.mobile .page-labels {
+.narrow .page-header,
+.narrow .page-title,
+.narrow .page-labels {
   padding-inline: 18px;
 }
 
-.mobile .page-title {
+.narrow .page-title {
   font-size: 30px;
 }
 
-.mobile .page-footer {
+.narrow .page-footer {
   margin-inline: 18px;
 }
 
-.mobile .page-editor .bn-editor {
+.narrow .page-editor .bn-editor {
   padding-inline: 18px;
 }
 
-.mobile .calendar {
+.narrow .calendar {
   padding: 16px 12px 24px;
 }
 
 /* Phones: the settings fill the screen, showing either the list of sections
    or one section with a way back (settings/SettingsDialog.tsx). */
-.mobile .settings-modal {
+.narrow .settings-modal {
   grid-template-columns: minmax(0, 1fr);
   width: 100vw;
   height: 100dvh;
@@ -9222,19 +9227,19 @@ kbd {
   border-radius: 0;
 }
 
-.mobile .settings-modal.showing-section .settings-nav,
-.mobile .settings-modal:not(.showing-section) .settings-main {
+.narrow .settings-modal.showing-section .settings-nav,
+.narrow .settings-modal:not(.showing-section) .settings-main {
   display: none;
 }
 
-.mobile .settings-nav {
+.narrow .settings-nav {
   overflow-y: auto;
   padding: 8px 12px 24px;
   border-right: 0;
   background: var(--bg);
 }
 
-.mobile .settings-nav-title {
+.narrow .settings-nav-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -9246,52 +9251,52 @@ kbd {
   color: var(--text);
 }
 
-.mobile .settings-nav button {
+.narrow .settings-nav button {
   padding: 12px 10px;
   font-size: 16px;
 }
 
-.mobile .settings-nav .settings-nav-title .icon-button {
+.narrow .settings-nav .settings-nav-title .icon-button {
   padding: 8px;
 }
 
-.mobile .settings-header {
+.narrow .settings-header {
   justify-content: flex-start;
   gap: 8px;
   padding: 8px 12px;
 }
 
-.mobile .settings-header h2 {
+.narrow .settings-header h2 {
   flex: 1;
 }
 
-.mobile .settings-content {
+.narrow .settings-content {
   padding: 8px 16px 24px;
 }
 
 /* Phones: a list to choose from goes under its row's title, full width,
    instead of squeezing the title beside it. */
-.mobile .setting-row:has(.select) {
+.narrow .setting-row:has(.select) {
   flex-wrap: wrap;
 }
 
-.mobile .setting-row-action:has(.select),
-.mobile .setting-row > .select {
+.narrow .setting-row-action:has(.select),
+.narrow .setting-row > .select {
   flex: 1 1 100%;
 }
 
-.mobile .setting-row .select,
-.mobile .setting-row .select select {
+.narrow .setting-row .select,
+.narrow .setting-row .select select {
   width: 100%;
 }
 
 /* Phones: a row's button goes under its text, lined up with it, so the
    description keeps the row's width. */
-.mobile .setting-row:has(> .setting-row-action .button) {
+.narrow .setting-row:has(> .setting-row-action .button) {
   flex-wrap: wrap;
 }
 
-.mobile .setting-row-action:has(.button) {
+.narrow .setting-row-action:has(.button) {
   flex: 1 1 100%;
   padding-left: calc(var(--icon-tile-size, 34px) + 14px);
 }
@@ -9320,12 +9325,12 @@ kbd {
 }
 
 /* Phones: the two wide dialogs take the whole screen, like Settings. */
-.mobile .modal-backdrop:has(> .history-modal, > .widget-gallery-dialog) {
+.narrow .modal-backdrop:has(> .history-modal, > .widget-gallery-dialog) {
   padding-top: 0;
 }
 
-.mobile .history-modal,
-.mobile .dialog.widget-gallery-dialog {
+.narrow .history-modal,
+.narrow .dialog.widget-gallery-dialog {
   width: 100vw;
   height: 100dvh;
   min-height: 0;
@@ -9333,27 +9338,27 @@ kbd {
   border-radius: 0;
 }
 
-.mobile .dialog.widget-gallery-dialog {
+.narrow .dialog.widget-gallery-dialog {
   overflow-y: auto;
 }
 
 /* Version history: the versions in a short strip above the comparison. */
-.mobile .history-body {
+.narrow .history-body {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 30%) minmax(0, 1fr);
 }
 
-.mobile .history-list {
+.narrow .history-list {
   border-right: 0;
   border-bottom: 1px solid var(--border);
 }
 
-.mobile .history-compare-bar {
+.narrow .history-compare-bar {
   flex-wrap: wrap;
   padding-inline: 16px;
 }
 
-.mobile .history-compare-label {
+.narrow .history-compare-label {
   flex-wrap: wrap;
 }
 
@@ -9401,16 +9406,16 @@ kbd {
 
 /* Phones: the trash banner keeps only what happened; restoring and deleting
    float at the bottom of the screen, within the thumb's reach. */
-.mobile .trash-banner {
+.narrow .trash-banner {
   align-items: flex-start;
   padding: 12px 18px;
 }
 
-.mobile .trash-banner-icon {
+.narrow .trash-banner-icon {
   margin-top: 2px;
 }
 
-.mobile .trash-banner-actions {
+.narrow .trash-banner-actions {
   position: fixed;
   right: 16px;
   bottom: 20px;
@@ -9420,7 +9425,7 @@ kbd {
   gap: 10px;
 }
 
-.mobile .trash-banner-actions .button {
+.narrow .trash-banner-actions .button {
   flex: 1;
   justify-content: center;
   max-width: 220px;
@@ -9429,49 +9434,49 @@ kbd {
   box-shadow: var(--shadow-popover);
 }
 
-.mobile .trash-banner-actions .button:not(.danger) {
+.narrow .trash-banner-actions .button:not(.danger) {
   background: var(--bg);
 }
 
 /* Phones: the month in narrow cells. Compact, each event is a colored line
    and a tap picks the day, whose events show below; expanded, the cells
    grow and name the events in up to two lines (calendar/CalendarView.tsx). */
-.mobile .calendar-weekdays span {
+.narrow .calendar-weekdays span {
   padding: 6px 0;
   font-size: 11px;
   text-align: center;
 }
 
-.mobile .calendar-day {
+.narrow .calendar-day {
   gap: 2px;
   padding: 4px 2px;
 }
 
-.mobile .calendar-day-head {
+.narrow .calendar-day-head {
   justify-content: center;
   margin-bottom: 0;
 }
 
-.mobile .calendar-day-number {
+.narrow .calendar-day-number {
   align-self: center;
 }
 
-.mobile .calendar-chip.span.continues-before {
+.narrow .calendar-chip.span.continues-before {
   margin-left: -3px;
   padding-left: 3px;
 }
 
-.mobile .calendar-chip.span.continues-after {
+.narrow .calendar-chip.span.continues-after {
   margin-right: -3px;
   padding-right: 3px;
 }
 
-.mobile .calendar.compact .calendar-day {
+.narrow .calendar.compact .calendar-day {
   min-height: 56px;
 }
 
-.mobile .calendar.compact .calendar-chip,
-.mobile .calendar.compact .calendar-holiday {
+.narrow .calendar.compact .calendar-chip,
+.narrow .calendar.compact .calendar-holiday {
   flex: none;
   height: 4px;
   padding: 0;
@@ -9481,33 +9486,33 @@ kbd {
   pointer-events: none;
 }
 
-.mobile .calendar.compact .calendar-chip {
+.narrow .calendar.compact .calendar-chip {
   background: var(--event-color);
 }
 
-.mobile .calendar.compact .calendar-chip::before,
-.mobile .calendar.compact .calendar-more {
+.narrow .calendar.compact .calendar-chip::before,
+.narrow .calendar.compact .calendar-more {
   display: none;
 }
 
-.mobile .calendar.compact .calendar-holiday {
+.narrow .calendar.compact .calendar-holiday {
   background: var(--danger);
 }
 
-.mobile .calendar.compact .calendar-holiday.optional {
+.narrow .calendar.compact .calendar-holiday.optional {
   background: var(--text-muted);
 }
 
-.mobile .calendar.compact .calendar-holiday[aria-hidden="true"] {
+.narrow .calendar.compact .calendar-holiday[aria-hidden="true"] {
   background: transparent;
 }
 
-.mobile .calendar.expanded .calendar-day {
+.narrow .calendar.expanded .calendar-day {
   min-height: 120px;
 }
 
-.mobile .calendar.expanded .calendar-chip,
-.mobile .calendar.expanded .calendar-holiday {
+.narrow .calendar.expanded .calendar-chip,
+.narrow .calendar.expanded .calendar-holiday {
   flex: none;
   align-items: flex-start;
   padding: 1px 3px;
@@ -9516,17 +9521,17 @@ kbd {
   line-height: 1.3;
 }
 
-.mobile .calendar.expanded .calendar-chip:not(.all-day) {
+.narrow .calendar.expanded .calendar-chip:not(.all-day) {
   border-left: 2px solid var(--event-color);
 }
 
-.mobile .calendar.expanded .calendar-chip::before,
-.mobile .calendar.expanded .calendar-chip-time {
+.narrow .calendar.expanded .calendar-chip::before,
+.narrow .calendar.expanded .calendar-chip-time {
   display: none;
 }
 
-.mobile .calendar.expanded .calendar-chip-title,
-.mobile .calendar.expanded .calendar-holiday {
+.narrow .calendar.expanded .calendar-chip-title,
+.narrow .calendar.expanded .calendar-holiday {
   display: -webkit-box;
   overflow: hidden;
   white-space: normal;
@@ -9535,7 +9540,7 @@ kbd {
   -webkit-line-clamp: 2;
 }
 
-.mobile .calendar.expanded .calendar-more {
+.narrow .calendar.expanded .calendar-more {
   padding: 0 3px;
   font-size: 10.5px;
 }
@@ -9549,7 +9554,7 @@ kbd {
   color: var(--accent);
 }
 
-.mobile .calendar.expanded .calendar-holiday:not([aria-hidden="true"]) {
+.narrow .calendar.expanded .calendar-holiday:not([aria-hidden="true"]) {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
 }
 

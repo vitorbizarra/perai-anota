@@ -41,7 +41,7 @@ import { WIDGET_INFO } from "./widgetCatalog";
 import type { HomeContext } from "./widgetTypes";
 import { WIDGET_COMPONENTS } from "./widgets";
 import { useGridFlip } from "./useGridFlip";
-import { IS_MOBILE } from "../platform";
+import { IS_MOBILE, useNarrow } from "../platform";
 
 /** Height of a grid row and the space between cells, in pixels; App.css uses the same. */
 const ROW_HEIGHT = 132;
@@ -135,6 +135,7 @@ function resizeWidget(layout: HomeLayout, id: string, w: number, h: number): Hom
 
 /** The start screen: a grid of widgets the user arranges, per workspace. */
 export function HomeScreen(props: HomeScreenProps) {
+  const narrow = useNarrow();
   const { workspaceId, onError, onNotice } = props;
   const [layout, update, reset] = useHomeLayout(workspaceId, onError);
   const [editing, setEditing] = useState(false);
@@ -176,11 +177,11 @@ export function HomeScreen(props: HomeScreenProps) {
     if (!grid) return;
     const observer = new ResizeObserver(([entry]) => {
       const fit = Math.floor((entry.contentRect.width + GAP) / (MIN_COLUMN_WIDTH + GAP));
-      setColumns(IS_MOBILE ? 1 : Math.max(2, Math.min(fullWidth ? MAX_COLUMNS : GRID_COLUMNS, fit)));
+      setColumns(narrow ? 1 : Math.max(2, Math.min(fullWidth ? MAX_COLUMNS : GRID_COLUMNS, fit)));
     });
     observer.observe(grid);
     return () => observer.disconnect();
-  }, [grid, fullWidth]);
+  }, [grid, fullWidth, narrow]);
 
   useEffect(() => {
     const id = addedId.current;
@@ -455,7 +456,7 @@ export function HomeScreen(props: HomeScreenProps) {
                   className={classes.join(" ")}
                   style={{
                     gridColumn: `span ${w}`,
-                    gridRow: `span ${IS_MOBILE ? Math.min(widget.h, MOBILE_MAX_ROWS) : widget.h}`,
+                    gridRow: `span ${narrow ? Math.min(widget.h, MOBILE_MAX_ROWS) : widget.h}`,
                   }}
                   tabIndex={editing ? 0 : undefined}
                   aria-label={editing ? format("widgetPosition", { widget: t(info.title), w: String(w), h: String(widget.h) }) : undefined}
