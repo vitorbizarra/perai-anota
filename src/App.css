@@ -9569,12 +9569,11 @@ kbd {
   margin: -6px -4px -6px -8px;
 }
 
-/* Phones: an open menu or popover dims the rest of the screen, as a dialog
+/* Phones: an open popover or menu dims the rest of the screen, as a dialog
    does. Its shadow hardly shows on a dark theme, and taller touch rows make
-   menus reach over what lies under them (the drawer's page tree). The
-   dimming is a fixed layer, so a scrolling area around the menu does not
-   clip it. */
-.mobile .menu,
+   menus reach over what lies under them (the drawer's page tree). For a
+   popover the dimming is a fixed layer, so a scrolling area around it does
+   not clip it; menus, which scroll, dim with a shadow (below). */
 .mobile .label-picker,
 .mobile .label-filter-popover,
 .mobile .cover-picker,
@@ -9585,7 +9584,6 @@ kbd {
   box-shadow: none;
 }
 
-.mobile .menu::before,
 .mobile .label-picker::before,
 .mobile .label-filter-popover::before,
 .mobile .cover-picker::before,
@@ -9601,7 +9599,6 @@ kbd {
 
 /* The dimming paints over the menu's own background and border too, so
    they are painted again above it. */
-.mobile .menu::after,
 .mobile .label-picker::after,
 .mobile .label-filter-popover::after,
 .mobile .cover-picker::after,
@@ -9622,4 +9619,24 @@ kbd {
 .mobile .emoji-picker {
   overflow: clip;
   overflow-clip-margin: border-box;
+}
+
+/* Menus can be longer than a phone turned sideways: they scroll. Their
+   dimming is a spread shadow, which never covers the menu itself, so its
+   background stays right while it scrolls. */
+.mobile .menu {
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.4);
+}
+
+/* In the drawer the workspaces menu is fixed, so the drawer's scrolling
+   list does not clip its dimming. */
+.narrow .workspace-menu {
+  position: fixed;
+  top: 44px;
+  right: auto;
+  left: 8px;
+  width: calc(min(85vw, 320px) - 16px);
 }
