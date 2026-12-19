@@ -46,7 +46,13 @@ pub fn seal(key: &[u8], context: &[u8], message: &[u8]) -> Vec<u8> {
     let cipher = ChaCha20Poly1305::new_from_slice(key).expect("a 32-byte key");
     let nonce = Nonce::generate();
     let sealed = cipher
-        .encrypt(&nonce, Payload { msg: message, aad: context })
+        .encrypt(
+            &nonce,
+            Payload {
+                msg: message,
+                aad: context,
+            },
+        )
         .expect("a message within the cipher's limits");
     let mut out = Vec::with_capacity(NONCE_LEN + sealed.len());
     out.extend_from_slice(&nonce);
@@ -63,7 +69,15 @@ pub fn open(key: &[u8], context: &[u8], sealed: &[u8]) -> Option<Vec<u8>> {
     let cipher = ChaCha20Poly1305::new_from_slice(key).ok()?;
     let (nonce, message) = sealed.split_at(NONCE_LEN);
     let nonce = Nonce::try_from(nonce).ok()?;
-    cipher.decrypt(&nonce, Payload { msg: message, aad: context }).ok()
+    cipher
+        .decrypt(
+            &nonce,
+            Payload {
+                msg: message,
+                aad: context,
+            },
+        )
+        .ok()
 }
 
 #[cfg(test)]

@@ -34,16 +34,25 @@ struct PairingSession {
 #[serde(rename_all = "camelCase", tag = "state")]
 pub enum PairingState {
     Idle,
-    Waiting { code: String },
+    Waiting {
+        code: String,
+    },
     /// Too many wrong codes: start again for a new one.
     Locked,
-    Paired { name: String },
+    Paired {
+        name: String,
+    },
 }
 
 /// Something that happened while answering, for the app to show.
 pub enum Outcome {
-    Paired { name: String },
-    Synced { name: String, applied: Applied },
+    Paired {
+        name: String,
+    },
+    Synced {
+        name: String,
+        applied: Applied,
+    },
     /// The phone forgot this computer, and so this computer the phone.
     Forgotten,
 }
@@ -58,12 +67,17 @@ pub struct Host {
 
 impl Default for Host {
     fn default() -> Self {
-        Host { pairing: Mutex::new(None), last_pairing: Mutex::new(PairingState::Idle) }
+        Host {
+            pairing: Mutex::new(None),
+            last_pairing: Mutex::new(PairingState::Idle),
+        }
     }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 fn json<T: Serialize>(value: &T) -> Vec<u8> {
@@ -106,7 +120,9 @@ impl Host {
     }
 
     pub fn pairing_state(&self) -> PairingState {
-        let expired = lock(&self.pairing).as_ref().is_some_and(|s| s.started.elapsed() > PAIRING_TIME);
+        let expired = lock(&self.pairing)
+            .as_ref()
+            .is_some_and(|s| s.started.elapsed() > PAIRING_TIME);
         if expired {
             self.stop_pairing();
         }
@@ -126,17 +142,24 @@ impl Host {
             PAIR_START => self.pair_start(db, body).map(|reply| (reply, None)),
             PAIR_FINISH => self.pair_finish(db, device, body),
             WORKSPACES | HELLO | PUSH | MEDIA_GET | MEDIA_PUT | FORGET => {
-                let key = peers::key(&lock(db), device).map_err(db_error)?.ok_or(Refused(403, "not paired"))?;
-                let message = crypto::open(&key, path.as_bytes(), body).ok_or(Refused(403, "not sealed"))?;
+                let key = peers::key(&lock(db), device)
+                    .map_err(db_error)?
+                    .ok_or(Refused(403, "not paired"))?;
+                let message =
+                    crypto::open(&key, path.as_bytes(), body).ok_or(Refused(403, "not sealed"))?;
                 let (reply, outcome) = self.sealed(db, media_dir, path, device, &message)?;
-                Ok((crypto::seal(&key, reply_context(path).as_bytes(), &reply), outcome))
+                Ok((
+                    crypto::seal(&key, reply_context(path).as_bytes(), &reply),
+                    outcome,
+                ))
             }
             _ => Err(Refused(404, "no such request")),
         }
     }
 
     fn pair_start(&self, db: &Mutex<Connection>, body: &[u8]) -> Result<Vec<u8>, Refused> {
-        let request: PairStart = serde_json::from_slice(body).map_err(|_| Refused(400, "bad request"))?;
+        let request: PairStart =
+            serde_json::from_slice(body).map_err(|_| Refused(400, "bad request"))?;
         let their_message = from_hex(&request.message).ok_or(Refused(400, "bad request"))?;
         let mut session = lock(&self.pairing);
         let session = session
@@ -144,10 +167,18 @@ impl Host {
             .filter(|s| s.started.elapsed() <= PAIRING_TIME)
             .ok_or(Refused(409, "not pairing"))?;
         let (pairing, message) = Pairing::start(&session.code);
-        let key = pairing.finish(&their_message).ok_or(Refused(400, "bad request"))?;
-        session.pending.insert(request.device_id, (key, request.name));
+        let key = pairing
+            .finish(&their_message)
+            .ok_or(Refused(400, "bad request"))?;
+        session
+            .pending
+            .insert(request.device_id, (key, request.name));
         let device_id = peers::device_id(&lock(db)).map_err(db_error)?;
-        Ok(json(&PairStart { device_id, name: peers::device_name(), message: to_hex(&message) }))
+        Ok(json(&PairStart {
+            device_id,
+            name: peers::device_name(),
+            message: to_hex(&message),
+        }))
     }
 
     fn pair_finish(
@@ -158,7 +189,10 @@ impl Host {
     ) -> Result<(Vec<u8>, Option<Outcome>), Refused> {
         let mut guard = lock(&self.pairing);
         let session = guard.as_mut().ok_or(Refused(409, "not pairing"))?;
-        let (key, name) = session.pending.remove(device).ok_or(Refused(409, "not pairing"))?;
+        let (key, name) = session
+            .pending
+            .remove(device)
+            .ok_or(Refused(409, "not pairing"))?;
         if crypto::open(&key, PAIR_FINISH.as_bytes(), body).as_deref() != Some(PAIRED) {
             session.tries_left = session.tries_left.saturating_sub(1);
             if session.tries_left == 0 {
@@ -194,10 +228,19 @@ impl Host {
                 let scope: HashSet<String> = hello.scope.into_iter().collect();
                 let conn = lock(db);
                 let mine = data::manifest(&conn, Some(&scope)).map_err(db_error)?;
-                let changes = data::export(&conn, &data::newer(&mine, &hello.manifest)).map_err(db_error)?;
+                let changes =
+                    data::export(&conn, &data::newer(&mine, &hello.manifest)).map_err(db_error)?;
                 let wanted = data::newer(&hello.manifest, &mine).into_iter().collect();
                 let media = media_files(media_dir).into_iter().collect();
-                Ok((json(&HelloReply { name: peers::device_name(), changes, wanted, media }), None))
+                Ok((
+                    json(&HelloReply {
+                        name: peers::device_name(),
+                        changes,
+                        wanted,
+                        media,
+                    }),
+                    None,
+                ))
             }
             PUSH => {
                 let push: Push = serde_json::from_slice(message).map_err(|_| bad())?;
@@ -209,15 +252,20 @@ impl Host {
                     .find(|peer| peer.device_id == device)
                     .map(|peer| peer.name)
                     .unwrap_or_default();
-                peers::synced(&conn, device, &name, crate::db::versions::now_ms()).map_err(db_error)?;
-                Ok((json(&PushReply { applied }), Some(Outcome::Synced { name, applied })))
+                peers::synced(&conn, device, &name, crate::db::versions::now_ms())
+                    .map_err(db_error)?;
+                Ok((
+                    json(&PushReply { applied }),
+                    Some(Outcome::Synced { name, applied }),
+                ))
             }
             MEDIA_GET => {
                 let name = std::str::from_utf8(message).map_err(|_| bad())?;
                 if !crate::media::is_valid_name(name) {
                     return Err(bad());
                 }
-                let bytes = std::fs::read(media_dir.join(name)).map_err(|_| Refused(404, "no such file"))?;
+                let bytes = std::fs::read(media_dir.join(name))
+                    .map_err(|_| Refused(404, "no such file"))?;
                 Ok((bytes, None))
             }
             MEDIA_PUT => {

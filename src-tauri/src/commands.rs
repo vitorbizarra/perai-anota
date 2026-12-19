@@ -372,15 +372,24 @@ fn pick_save_file(
 
 /// Writes `bytes` to a file from `pick_save_file`, and says where it went: its
 /// path, or for an Android document, which has none to show, its name.
-fn write_picked(app: &AppHandle, file: FilePath, file_name: &str, bytes: &[u8]) -> Result<String, String> {
+fn write_picked(
+    app: &AppHandle,
+    file: FilePath,
+    file_name: &str,
+    bytes: &[u8],
+) -> Result<String, String> {
     let shown = match &file {
         FilePath::Path(path) => display_path(path),
         FilePath::Url(_) => file_name.to_string(),
     };
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(true);
-    let mut out = app.fs().open(file, options).map_err(|e| format!("file error: {e}"))?;
-    out.write_all(bytes).map_err(|e| format!("file error: {e}"))?;
+    let mut out = app
+        .fs()
+        .open(file, options)
+        .map_err(|e| format!("file error: {e}"))?;
+    out.write_all(bytes)
+        .map_err(|e| format!("file error: {e}"))?;
     Ok(shown)
 }
 
@@ -392,8 +401,13 @@ fn read_picked(app: &AppHandle, file: FilePath) -> Result<Vec<u8>, String> {
 /// The name of an Android document, when its content URI tells it (most do:
 /// `…/document/primary%3ADownload%2Fnotes.md`); empty otherwise.
 fn document_name(file: &FilePath) -> String {
-    let FilePath::Url(url) = file else { return String::new() };
-    let last = url.path_segments().and_then(|mut s| s.next_back()).unwrap_or_default();
+    let FilePath::Url(url) = file else {
+        return String::new();
+    };
+    let last = url
+        .path_segments()
+        .and_then(|mut s| s.next_back())
+        .unwrap_or_default();
     let decoded = percent_decode(last);
     let name = decoded.rsplit(['/', ':']).next().unwrap_or_default();
     match name.rsplit_once('.') {
@@ -407,7 +421,9 @@ fn percent_decode(text: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        let hex = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok());
+        let hex = bytes
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok());
         match (bytes[i], hex.and_then(|h| u8::from_str_radix(h, 16).ok())) {
             (b'%', Some(byte)) => {
                 out.push(byte);
@@ -425,7 +441,9 @@ fn percent_decode(text: &str) -> String {
 /// A folder for scratch files. The system's own is shut to apps on Android,
 /// so there this is the app's cache.
 fn scratch_dir(app: &AppHandle) -> PathBuf {
-    app.path().app_cache_dir().unwrap_or_else(|_| std::env::temp_dir())
+    app.path()
+        .app_cache_dir()
+        .unwrap_or_else(|_| std::env::temp_dir())
 }
 
 fn display_path(path: &Path) -> String {
@@ -572,7 +590,9 @@ pub async fn import_markdown_files(
     let mut pages = Vec::with_capacity(files.len());
     for file in files {
         let page = match file {
-            FilePath::Path(path) => import::read_file(&path).map_err(|e| format!("file error: {e}"))?,
+            FilePath::Path(path) => {
+                import::read_file(&path).map_err(|e| format!("file error: {e}"))?
+            }
             // An Android document has no path, so no folder to find its images in.
             document => {
                 let name = document_name(&document);
@@ -982,14 +1002,24 @@ pub async fn save_media(
                 .get("x-file-name")
                 .and_then(|value| value.to_str().ok())
                 .unwrap_or("");
-            (name.to_string(), std::borrow::Cow::Borrowed(bytes.as_slice()))
+            (
+                name.to_string(),
+                std::borrow::Cow::Borrowed(bytes.as_slice()),
+            )
         }
         // Android's IPC carries no raw body: there the file comes as
         // `{ name, data }`, its bytes in base64.
         tauri::ipc::InvokeBody::Json(args) => {
             use base64::Engine;
-            let name = args.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
-            let data = args.get("data").and_then(|v| v.as_str()).ok_or("expected the file's bytes")?;
+            let name = args
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let data = args
+                .get("data")
+                .and_then(|v| v.as_str())
+                .ok_or("expected the file's bytes")?;
             let bytes = base64::engine::general_purpose::STANDARD
                 .decode(data)
                 .map_err(|e| format!("invalid file data: {e}"))?;
@@ -1067,9 +1097,13 @@ mod tests {
 
     #[test]
     fn an_android_document_is_named_from_its_uri_when_it_tells() {
-        let named = url("content://com.android.externalstorage.documents/document/primary%3ADownload%2FMinhas%20notas.md");
+        let named = url(
+            "content://com.android.externalstorage.documents/document/primary%3ADownload%2FMinhas%20notas.md",
+        );
         assert_eq!(document_name(&named), "Minhas notas");
-        let raw = url("content://com.android.providers.downloads.documents/document/raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2Fideias.markdown");
+        let raw = url(
+            "content://com.android.providers.downloads.documents/document/raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2Fideias.markdown",
+        );
         assert_eq!(document_name(&raw), "ideias");
         let opaque = url("content://com.android.providers.downloads.documents/document/msf%3A31");
         assert_eq!(document_name(&opaque), "");

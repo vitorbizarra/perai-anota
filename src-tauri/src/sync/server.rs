@@ -41,7 +41,11 @@ pub fn ensure_running(app: &AppHandle) -> Result<(), String> {
         return Ok(());
     }
     let http = tiny_http::Server::http("0.0.0.0:0").map_err(|e| e.to_string())?;
-    let port = http.server_addr().to_ip().map(|a| a.port()).ok_or("no port")?;
+    let port = http
+        .server_addr()
+        .to_ip()
+        .map(|a| a.port())
+        .ok_or("no port")?;
 
     let device_id = {
         let db = app.state::<Db>();
@@ -50,9 +54,16 @@ pub fn ensure_running(app: &AppHandle) -> Result<(), String> {
     };
     let daemon = ServiceDaemon::new().map_err(|e| e.to_string())?;
     let properties = [("id", device_id.as_str()), ("name", &peers::device_name())];
-    let info = ServiceInfo::new(SERVICE_TYPE, &device_id, &format!("{device_id}.local."), "", port, &properties[..])
-        .map_err(|e| e.to_string())?
-        .enable_addr_auto();
+    let info = ServiceInfo::new(
+        SERVICE_TYPE,
+        &device_id,
+        &format!("{device_id}.local."),
+        "",
+        port,
+        &properties[..],
+    )
+    .map_err(|e| e.to_string())?
+    .enable_addr_auto();
     daemon.register(info).map_err(|e| e.to_string())?;
     *running = Some(daemon);
 
@@ -81,7 +92,10 @@ fn serve(app: &AppHandle, host: &Host, mut request: tiny_http::Request) {
         .unwrap_or_default();
     let path = request.url().to_string();
     let mut body = Vec::new();
-    let read = request.as_reader().take(MAX_REQUEST_BYTES as u64 + 1).read_to_end(&mut body);
+    let read = request
+        .as_reader()
+        .take(MAX_REQUEST_BYTES as u64 + 1)
+        .read_to_end(&mut body);
     if read.is_err() || body.len() > MAX_REQUEST_BYTES {
         return respond(request, 413, Vec::new());
     }

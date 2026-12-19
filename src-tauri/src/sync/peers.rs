@@ -7,7 +7,11 @@ use crate::db::Result;
 
 /// This device's id, made by the migration that added syncing.
 pub fn device_id(conn: &Connection) -> Result<String> {
-    Ok(conn.query_row("SELECT value FROM sync_meta WHERE key = 'device_id'", [], |row| row.get(0))?)
+    Ok(conn.query_row(
+        "SELECT value FROM sync_meta WHERE key = 'device_id'",
+        [],
+        |row| row.get(0),
+    )?)
 }
 
 /// The name other devices show for this one: the computer's name, or the
@@ -22,7 +26,11 @@ pub fn device_name() -> String {
             .and_then(|out| String::from_utf8(out.stdout).ok())
             .map(|name| name.trim().to_string())
             .unwrap_or_default();
-        if model.is_empty() { "Android".into() } else { model }
+        if model.is_empty() {
+            "Android".into()
+        } else {
+            model
+        }
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -44,16 +52,25 @@ pub struct Peer {
 }
 
 pub fn list(conn: &Connection) -> Result<Vec<Peer>> {
-    let mut stmt = conn.prepare("SELECT device_id, name, last_sync FROM sync_peers ORDER BY name")?;
+    let mut stmt =
+        conn.prepare("SELECT device_id, name, last_sync FROM sync_peers ORDER BY name")?;
     let rows = stmt.query_map([], |row| {
-        Ok(Peer { device_id: row.get(0)?, name: row.get(1)?, last_sync: row.get(2)? })
+        Ok(Peer {
+            device_id: row.get(0)?,
+            name: row.get(1)?,
+            last_sync: row.get(2)?,
+        })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 pub fn key(conn: &Connection, device_id: &str) -> Result<Option<Vec<u8>>> {
     Ok(conn
-        .query_row("SELECT key FROM sync_peers WHERE device_id = ?1", [device_id], |row| row.get(0))
+        .query_row(
+            "SELECT key FROM sync_peers WHERE device_id = ?1",
+            [device_id],
+            |row| row.get(0),
+        )
         .optional()?)
 }
 
@@ -95,17 +112,28 @@ pub struct WorkspaceInfo {
 }
 
 pub fn workspaces(conn: &Connection) -> Result<Vec<WorkspaceInfo>> {
-    let mut stmt = conn.prepare("SELECT id, uid, name, icon, color FROM workspaces ORDER BY position, id")?;
+    let mut stmt =
+        conn.prepare("SELECT id, uid, name, icon, color FROM workspaces ORDER BY position, id")?;
     let rows = stmt.query_map([], |row| {
-        Ok(WorkspaceInfo { id: row.get(0)?, uid: row.get(1)?, name: row.get(2)?, icon: row.get(3)?, color: row.get(4)? })
+        Ok(WorkspaceInfo {
+            id: row.get(0)?,
+            uid: row.get(1)?,
+            name: row.get(2)?,
+            icon: row.get(3)?,
+            color: row.get(4)?,
+        })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 /// For the paired computer `device_id`: each workspace uid chosen to sync
 /// (true) or not (false). Workspaces missing here were never asked about.
-pub fn scope(conn: &Connection, device_id: &str) -> Result<std::collections::HashMap<String, bool>> {
-    let mut stmt = conn.prepare("SELECT workspace_uid, included FROM sync_scope WHERE device_id = ?1")?;
+pub fn scope(
+    conn: &Connection,
+    device_id: &str,
+) -> Result<std::collections::HashMap<String, bool>> {
+    let mut stmt =
+        conn.prepare("SELECT workspace_uid, included FROM sync_scope WHERE device_id = ?1")?;
     let rows = stmt.query_map([device_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }

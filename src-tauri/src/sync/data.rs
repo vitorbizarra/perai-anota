@@ -138,10 +138,14 @@ pub fn manifest(conn: &Connection, scope: Option<&HashSet<String>>) -> Result<Ma
         let sql = if table == "workspaces" {
             "SELECT uid, changed_at, uid FROM workspaces".to_string()
         } else {
-            format!("SELECT t.uid, t.changed_at, w.uid FROM {table} AS t JOIN workspaces AS w ON w.id = t.workspace_id")
+            format!(
+                "SELECT t.uid, t.changed_at, w.uid FROM {table} AS t JOIN workspaces AS w ON w.id = t.workspace_id"
+            )
         };
         let mut stmt = conn.prepare(&sql)?;
-        let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get(2)?)))?;
+        let rows = stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get(2)?))
+        })?;
         for row in rows {
             let (uid, changed_at, workspace): (String, i64, Option<String>) = row?;
             if in_scope(workspace.as_ref()) {
@@ -150,7 +154,9 @@ pub fn manifest(conn: &Connection, scope: Option<&HashSet<String>>) -> Result<Ma
         }
     }
     let mut stmt = conn.prepare("SELECT uid, deleted_at, workspace_uid FROM sync_tombstones")?;
-    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get(2)?)))?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get(2)?))
+    })?;
     for row in rows {
         let (uid, deleted_at, workspace): (String, i64, Option<String>) = row?;
         if in_scope(workspace.as_ref()) {
@@ -192,7 +198,9 @@ impl State {
 pub fn newer(mine: &Manifest, theirs: &Manifest) -> HashSet<String> {
     let mut uids = HashSet::new();
     for uid in mine.rows.keys().chain(mine.deleted.keys()) {
-        let Some(state) = State::of(mine, uid) else { continue };
+        let Some(state) = State::of(mine, uid) else {
+            continue;
+        };
         let newer = match State::of(theirs, uid) {
             Some(other) => state.beats(other),
             // A row the other side never had; a deletion of one it never had
@@ -265,8 +273,18 @@ pub fn export(conn: &Connection, uids: &HashSet<String>) -> Result<Changes> {
         if !uids.contains(&uid) {
             continue;
         }
-        let Some(workspace) = workspace_uids.get(&workspace_id).cloned() else { continue };
-        changes.labels.push(LabelRow { uid, workspace, name, color, position, carried, changed_at });
+        let Some(workspace) = workspace_uids.get(&workspace_id).cloned() else {
+            continue;
+        };
+        changes.labels.push(LabelRow {
+            uid,
+            workspace,
+            name,
+            color,
+            position,
+            carried,
+            changed_at,
+        });
     }
 
     let mut page_labels: HashMap<i64, Vec<String>> = HashMap::new();
@@ -291,8 +309,12 @@ pub fn export(conn: &Connection, uids: &HashSet<String>) -> Result<Changes> {
             continue;
         }
         let id: i64 = row.get(0)?;
-        let Some(workspace) = workspace_uids.get(&row.get::<_, i64>(2)?).cloned() else { continue };
-        let parent = row.get::<_, Option<i64>>(3)?.and_then(|id| page_uids.get(&id).cloned());
+        let Some(workspace) = workspace_uids.get(&row.get::<_, i64>(2)?).cloned() else {
+            continue;
+        };
+        let parent = row
+            .get::<_, Option<i64>>(3)?
+            .and_then(|id| page_uids.get(&id).cloned());
         let content: String = row.get(6)?;
         changes.pages.push(PageRow {
             uid,
@@ -316,7 +338,9 @@ pub fn export(conn: &Connection, uids: &HashSet<String>) -> Result<Changes> {
 
     let mut exceptions: HashMap<i64, Vec<String>> = HashMap::new();
     let mut stmt = conn.prepare("SELECT event_id, date FROM event_exceptions ORDER BY date")?;
-    let rows = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+    })?;
     for row in rows {
         let (event_id, date) = row?;
         exceptions.entry(event_id).or_default().push(date);
@@ -334,7 +358,9 @@ pub fn export(conn: &Connection, uids: &HashSet<String>) -> Result<Changes> {
             continue;
         }
         let id: i64 = row.get(0)?;
-        let Some(workspace) = workspace_uids.get(&row.get::<_, i64>(2)?).cloned() else { continue };
+        let Some(workspace) = workspace_uids.get(&row.get::<_, i64>(2)?).cloned() else {
+            continue;
+        };
         changes.events.push(EventRow {
             uid,
             workspace,
@@ -355,7 +381,9 @@ pub fn export(conn: &Connection, uids: &HashSet<String>) -> Result<Changes> {
     }
 
     let mut stmt = conn.prepare("SELECT uid, deleted_at, workspace_uid FROM sync_tombstones")?;
-    let rows = stmt.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get(2)?)))?;
+    let rows = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get(2)?))
+    })?;
     for row in rows {
         let (uid, deleted_at, workspace) = row?;
         if uids.contains(&uid) {
@@ -373,12 +401,20 @@ fn links_to_uids(content: &str, page_uids: &HashMap<i64, String>) -> String {
     };
     let mut changed = false;
     links::visit_page_links(&mut document, &mut |props| {
-        if let Some(uid) = props.get("pageId").and_then(Value::as_i64).and_then(|id| page_uids.get(&id)) {
+        if let Some(uid) = props
+            .get("pageId")
+            .and_then(Value::as_i64)
+            .and_then(|id| page_uids.get(&id))
+        {
             props.insert("pageId".into(), Value::from(uid.clone()));
             changed = true;
         }
     });
-    if changed { document.to_string() } else { content.to_string() }
+    if changed {
+        document.to_string()
+    } else {
+        content.to_string()
+    }
 }
 
 /// The other way: each page link's uid back to this device's id for that
@@ -405,7 +441,11 @@ impl Ids<'_> {
         }
         Ok(self
             .tx
-            .query_row(&format!("SELECT id FROM {table} WHERE uid = ?1"), [uid], |row| row.get(0))
+            .query_row(
+                &format!("SELECT id FROM {table} WHERE uid = ?1"),
+                [uid],
+                |row| row.get(0),
+            )
             .optional()?)
     }
 
@@ -431,7 +471,10 @@ const WRITING: i64 = -1;
 pub fn apply(conn: &mut Connection, changes: &Changes) -> Result<Applied> {
     let tx = conn.transaction()?;
     let mut applied = Applied::default();
-    let mut ids = Ids { tx: &tx, aliases: HashMap::new() };
+    let mut ids = Ids {
+        tx: &tx,
+        aliases: HashMap::new(),
+    };
 
     for row in &changes.workspaces {
         if apply_workspace(&mut ids, row)? {
@@ -477,8 +520,14 @@ pub fn apply(conn: &mut Connection, changes: &Changes) -> Result<Applied> {
     Ok(applied)
 }
 
-fn same_name_uid(tx: &Transaction, sql: &str, args: impl rusqlite::Params) -> Result<Option<(i64, String)>> {
-    Ok(tx.query_row(sql, args, |row| Ok((row.get(0)?, row.get(1)?))).optional()?)
+fn same_name_uid(
+    tx: &Transaction,
+    sql: &str,
+    args: impl rusqlite::Params,
+) -> Result<Option<(i64, String)>> {
+    Ok(tx
+        .query_row(sql, args, |row| Ok((row.get(0)?, row.get(1)?)))
+        .optional()?)
 }
 
 /// Two devices that made a workspace or a label of the same name each
@@ -487,20 +536,33 @@ fn same_name_uid(tx: &Transaction, sql: &str, args: impl rusqlite::Params) -> Re
 /// the local row takes it; otherwise the incoming uid stands for the local
 /// row from now on (`aliases`), and the other device takes the local uid
 /// when this one sends its row.
-fn merge_by_name(ids: &mut Ids, table: &str, local: Option<(i64, String)>, uid: &str) -> Result<()> {
-    let Some((id, local_uid)) = local else { return Ok(()) };
+fn merge_by_name(
+    ids: &mut Ids,
+    table: &str,
+    local: Option<(i64, String)>,
+    uid: &str,
+) -> Result<()> {
+    let Some((id, local_uid)) = local else {
+        return Ok(());
+    };
     if local_uid == uid {
         return Ok(());
     }
     if uid < local_uid.as_str() {
-        ids.tx.execute(&format!("UPDATE {table} SET uid = ?2 WHERE id = ?1"), params![id, uid])?;
+        ids.tx.execute(
+            &format!("UPDATE {table} SET uid = ?2 WHERE id = ?1"),
+            params![id, uid],
+        )?;
         if table == "workspaces" {
             // What named the workspace by its old uid now names it by the new one.
             ids.tx.execute(
                 "UPDATE OR IGNORE sync_scope SET workspace_uid = ?2 WHERE workspace_uid = ?1",
                 params![local_uid, uid],
             )?;
-            ids.tx.execute("DELETE FROM sync_scope WHERE workspace_uid = ?1", [&local_uid])?;
+            ids.tx.execute(
+                "DELETE FROM sync_scope WHERE workspace_uid = ?1",
+                [&local_uid],
+            )?;
             ids.tx.execute(
                 "UPDATE sync_tombstones SET workspace_uid = ?2 WHERE workspace_uid = ?1",
                 params![local_uid, uid],
@@ -531,7 +593,16 @@ fn apply_workspace(ids: &mut Ids, row: &WorkspaceRow) -> Result<bool> {
                 "UPDATE workspaces SET name = ?2, icon = ?3, color = ?4, theme = ?5, favorite = ?6,
                      position = ?7, changed_at = ?8
                  WHERE id = ?1",
-                params![id, row.name, row.icon, row.color, row.theme, row.favorite, row.position, row.changed_at],
+                params![
+                    id,
+                    row.name,
+                    row.icon,
+                    row.color,
+                    row.theme,
+                    row.favorite,
+                    row.position,
+                    row.changed_at
+                ],
             )?;
             Ok(true)
         }
@@ -544,14 +615,17 @@ fn apply_workspace(ids: &mut Ids, row: &WorkspaceRow) -> Result<bool> {
                     row.created_at, row.changed_at
                 ],
             )?;
-            ids.tx.execute("DELETE FROM sync_tombstones WHERE uid = ?1", [&row.uid])?;
+            ids.tx
+                .execute("DELETE FROM sync_tombstones WHERE uid = ?1", [&row.uid])?;
             Ok(true)
         }
     }
 }
 
 fn apply_label(ids: &mut Ids, row: &LabelRow) -> Result<bool> {
-    let Some(workspace_id) = ids.get("workspaces", &row.workspace)? else { return Ok(false) };
+    let Some(workspace_id) = ids.get("workspaces", &row.workspace)? else {
+        return Ok(false);
+    };
     if ids.get("labels", &row.uid)?.is_none() {
         let local = same_name_uid(
             ids.tx,
@@ -577,7 +651,16 @@ fn apply_label(ids: &mut Ids, row: &LabelRow) -> Result<bool> {
                 "UPDATE labels SET workspace_id = ?2, name = CASE WHEN ?3 THEN name ELSE ?4 END,
                      color = ?5, position = ?6, carried = ?7, changed_at = ?8
                  WHERE id = ?1",
-                params![id, workspace_id, taken, row.name, row.color, row.position, row.carried, row.changed_at],
+                params![
+                    id,
+                    workspace_id,
+                    taken,
+                    row.name,
+                    row.color,
+                    row.position,
+                    row.carried,
+                    row.changed_at
+                ],
             )?;
             Ok(true)
         }
@@ -585,9 +668,18 @@ fn apply_label(ids: &mut Ids, row: &LabelRow) -> Result<bool> {
             ids.tx.execute(
                 "INSERT INTO labels (uid, workspace_id, name, color, position, carried, changed_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![row.uid, workspace_id, row.name, row.color, row.position, row.carried, row.changed_at],
+                params![
+                    row.uid,
+                    workspace_id,
+                    row.name,
+                    row.color,
+                    row.position,
+                    row.carried,
+                    row.changed_at
+                ],
             )?;
-            ids.tx.execute("DELETE FROM sync_tombstones WHERE uid = ?1", [&row.uid])?;
+            ids.tx
+                .execute("DELETE FROM sync_tombstones WHERE uid = ?1", [&row.uid])?;
             Ok(true)
         }
     }
@@ -596,7 +688,9 @@ fn apply_label(ids: &mut Ids, row: &LabelRow) -> Result<bool> {
 /// First pass of a page: its own fields, if the incoming row is newer.
 /// Returns the page's id when it was written.
 fn write_page_fields(ids: &Ids, row: &PageRow) -> Result<Option<i64>> {
-    let Some(workspace_id) = ids.get("workspaces", &row.workspace)? else { return Ok(None) };
+    let Some(workspace_id) = ids.get("workspaces", &row.workspace)? else {
+        return Ok(None);
+    };
     match ids.changed_at("pages", &row.uid)? {
         Some((_, changed_at)) if changed_at >= row.changed_at => Ok(None),
         Some((id, _)) => {
@@ -606,8 +700,17 @@ fn write_page_fields(ids: &Ids, row: &PageRow) -> Result<Option<i64>> {
                      updated_at = ?10, changed_at = ?11
                  WHERE id = ?1",
                 params![
-                    id, workspace_id, row.icon, row.position, row.cover, row.cover_position,
-                    row.full_width, row.favorite, row.deleted_at, row.updated_at, WRITING
+                    id,
+                    workspace_id,
+                    row.icon,
+                    row.position,
+                    row.cover,
+                    row.cover_position,
+                    row.full_width,
+                    row.favorite,
+                    row.deleted_at,
+                    row.updated_at,
+                    WRITING
                 ],
             )?;
             Ok(Some(id))
@@ -627,7 +730,8 @@ fn write_page_fields(ids: &Ids, row: &PageRow) -> Result<Option<i64>> {
                 "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, '')",
                 params![id, row.title],
             )?;
-            ids.tx.execute("DELETE FROM sync_tombstones WHERE uid = ?1", [&row.uid])?;
+            ids.tx
+                .execute("DELETE FROM sync_tombstones WHERE uid = ?1", [&row.uid])?;
             Ok(Some(id))
         }
     }
@@ -637,20 +741,35 @@ fn write_page_fields(ids: &Ids, row: &PageRow) -> Result<Option<i64>> {
 /// time the row came with. What the page held before goes to its history.
 fn finish_page(ids: &Ids, id: i64, row: &PageRow) -> Result<()> {
     let tx = ids.tx;
-    let workspace_id: i64 = tx.query_row("SELECT workspace_id FROM pages WHERE id = ?1", [id], |r| r.get(0))?;
+    let workspace_id: i64 =
+        tx.query_row("SELECT workspace_id FROM pages WHERE id = ?1", [id], |r| {
+            r.get(0)
+        })?;
     // A parent this device lacks, or one now in another workspace: the page
     // goes to the top.
     let parent_id = match &row.parent {
         Some(uid) => ids.get("pages", uid)?.filter(|parent| {
-            tx.query_row("SELECT workspace_id FROM pages WHERE id = ?1", [parent], |r| r.get::<_, i64>(0))
-                .is_ok_and(|w| w == workspace_id)
+            tx.query_row(
+                "SELECT workspace_id FROM pages WHERE id = ?1",
+                [parent],
+                |r| r.get::<_, i64>(0),
+            )
+            .is_ok_and(|w| w == workspace_id)
         }),
         None => None,
     };
-    let mut document = serde_json::from_str::<Value>(&row.content).unwrap_or(Value::Array(Vec::new()));
+    let mut document =
+        serde_json::from_str::<Value>(&row.content).unwrap_or(Value::Array(Vec::new()));
     links_to_ids(&mut document, &|uid| ids.get("pages", uid).ok().flatten());
     let content = document.to_string();
-    versions::before_save(tx, id, &row.title, &content, versions::Keep::Always, versions::now_ms())?;
+    versions::before_save(
+        tx,
+        id,
+        &row.title,
+        &content,
+        versions::Keep::Always,
+        versions::now_ms(),
+    )?;
 
     tx.execute("DELETE FROM page_labels WHERE page_id = ?1", [id])?;
     for uid in &row.labels {
@@ -698,7 +817,9 @@ fn break_cycles(tx: &Transaction) -> Result<()> {
 }
 
 fn apply_event(ids: &Ids, row: &EventRow) -> Result<bool> {
-    let Some(workspace_id) = ids.get("workspaces", &row.workspace)? else { return Ok(false) };
+    let Some(workspace_id) = ids.get("workspaces", &row.workspace)? else {
+        return Ok(false);
+    };
     let id = match ids.changed_at("events", &row.uid)? {
         Some((_, changed_at)) if changed_at >= row.changed_at => return Ok(false),
         Some((id, _)) => {
@@ -708,8 +829,19 @@ fn apply_event(ids: &Ids, row: &EventRow) -> Result<bool> {
                      reminder = ?11, updated_at = ?12, changed_at = ?13
                  WHERE id = ?1",
                 params![
-                    id, workspace_id, row.title, row.start_date, row.end_date, row.start_time, row.end_time,
-                    row.notes, row.color, row.recurrence, row.reminder, row.updated_at, WRITING
+                    id,
+                    workspace_id,
+                    row.title,
+                    row.start_date,
+                    row.end_date,
+                    row.start_time,
+                    row.end_time,
+                    row.notes,
+                    row.color,
+                    row.recurrence,
+                    row.reminder,
+                    row.updated_at,
+                    WRITING
                 ],
             )?;
             id
@@ -725,24 +857,34 @@ fn apply_event(ids: &Ids, row: &EventRow) -> Result<bool> {
                     row.updated_at, WRITING
                 ],
             )?;
-            ids.tx.execute("DELETE FROM sync_tombstones WHERE uid = ?1", [&row.uid])?;
+            ids.tx
+                .execute("DELETE FROM sync_tombstones WHERE uid = ?1", [&row.uid])?;
             ids.tx.last_insert_rowid()
         }
     };
-    ids.tx.execute("DELETE FROM event_exceptions WHERE event_id = ?1", [id])?;
+    ids.tx
+        .execute("DELETE FROM event_exceptions WHERE event_id = ?1", [id])?;
     for date in &row.exceptions {
         ids.tx.execute(
             "INSERT OR IGNORE INTO event_exceptions (event_id, date) VALUES (?1, ?2)",
             params![id, date],
         )?;
     }
-    ids.tx.execute("UPDATE events SET changed_at = ?2 WHERE id = ?1", params![id, row.changed_at])?;
+    ids.tx.execute(
+        "UPDATE events SET changed_at = ?2 WHERE id = ?1",
+        params![id, row.changed_at],
+    )?;
     Ok(true)
 }
 
 /// Deletes the row with `uid`, unless it changed here after `deleted_at`.
 /// The last workspace stays, as the app always has one.
-fn apply_deletion(tx: &Transaction, uid: &str, deleted_at: i64, workspace: Option<&str>) -> Result<bool> {
+fn apply_deletion(
+    tx: &Transaction,
+    uid: &str,
+    deleted_at: i64,
+    workspace: Option<&str>,
+) -> Result<bool> {
     for table in SYNCED_TABLES {
         let found: Option<(i64, i64)> = tx
             .query_row(
@@ -751,7 +893,9 @@ fn apply_deletion(tx: &Transaction, uid: &str, deleted_at: i64, workspace: Optio
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()?;
-        let Some((id, changed_at)) = found else { continue };
+        let Some((id, changed_at)) = found else {
+            continue;
+        };
         if changed_at > deleted_at {
             return Ok(false);
         }
@@ -805,20 +949,32 @@ mod tests {
     }
 
     fn titles(conn: &Connection) -> Vec<String> {
-        let mut stmt = conn.prepare("SELECT title FROM pages ORDER BY title").unwrap();
-        stmt.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect()
+        let mut stmt = conn
+            .prepare("SELECT title FROM pages ORDER BY title")
+            .unwrap();
+        stmt.query_map([], |r| r.get(0))
+            .unwrap()
+            .map(|r| r.unwrap())
+            .collect()
     }
 
     fn id_of(conn: &Connection, title: &str) -> i64 {
-        conn.query_row("SELECT id FROM pages WHERE title = ?1", [title], |r| r.get(0)).unwrap()
+        conn.query_row("SELECT id FROM pages WHERE title = ?1", [title], |r| {
+            r.get(0)
+        })
+        .unwrap()
     }
 
     fn content_of(conn: &Connection, title: &str) -> String {
-        conn.query_row("SELECT content FROM pages WHERE title = ?1", [title], |r| r.get(0)).unwrap()
+        conn.query_row("SELECT content FROM pages WHERE title = ?1", [title], |r| {
+            r.get(0)
+        })
+        .unwrap()
     }
 
     fn workspace_count(conn: &Connection) -> i64 {
-        conn.query_row("SELECT count(*) FROM workspaces", [], |r| r.get(0)).unwrap()
+        conn.query_row("SELECT count(*) FROM workspaces", [], |r| r.get(0))
+            .unwrap()
     }
 
     fn settle() {
@@ -850,15 +1006,33 @@ mod tests {
         sync(&mut a, &mut b);
         let on_b = id_of(&b, "Notes");
 
-        pages::save_page(&mut a, page.id, "Notes", r#"[{"id":"x","type":"paragraph","content":"older"}]"#, "older").unwrap();
+        pages::save_page(
+            &mut a,
+            page.id,
+            "Notes",
+            r#"[{"id":"x","type":"paragraph","content":"older"}]"#,
+            "older",
+        )
+        .unwrap();
         settle();
-        pages::save_page(&mut b, on_b, "Notes", r#"[{"id":"y","type":"paragraph","content":"newer"}]"#, "newer").unwrap();
+        pages::save_page(
+            &mut b,
+            on_b,
+            "Notes",
+            r#"[{"id":"y","type":"paragraph","content":"newer"}]"#,
+            "newer",
+        )
+        .unwrap();
         sync(&mut a, &mut b);
 
         assert!(content_of(&a, "Notes").contains("newer"));
         assert!(content_of(&b, "Notes").contains("newer"));
         let kept: i64 = a
-            .query_row("SELECT count(*) FROM page_versions WHERE content LIKE '%older%'", [], |r| r.get(0))
+            .query_row(
+                "SELECT count(*) FROM page_versions WHERE content LIKE '%older%'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(kept, 1);
     }
@@ -898,7 +1072,11 @@ mod tests {
         let target_on_b = id_of(&b, "Target");
         assert_ne!(target_on_b, target.id);
         let parent: i64 = b
-            .query_row("SELECT parent_id FROM pages WHERE title = 'Child'", [], |r| r.get(0))
+            .query_row(
+                "SELECT parent_id FROM pages WHERE title = 'Child'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(parent, target_on_b);
         let link: Value = serde_json::from_str(&content_of(&b, "Child")).unwrap();
@@ -921,9 +1099,13 @@ mod tests {
         sync(&mut a, &mut b);
 
         for conn in [&a, &b] {
-            let count: i64 = conn.query_row("SELECT count(*) FROM labels", [], |r| r.get(0)).unwrap();
+            let count: i64 = conn
+                .query_row("SELECT count(*) FROM labels", [], |r| r.get(0))
+                .unwrap();
             assert_eq!(count, 1);
-            let tagged: i64 = conn.query_row("SELECT count(*) FROM page_labels", [], |r| r.get(0)).unwrap();
+            let tagged: i64 = conn
+                .query_row("SELECT count(*) FROM page_labels", [], |r| r.get(0))
+                .unwrap();
             assert_eq!(tagged, 2);
         }
         assert_eq!(manifest(&a, None).unwrap(), manifest(&b, None).unwrap());
@@ -939,14 +1121,20 @@ mod tests {
         )
         .unwrap();
         let id = a.last_insert_rowid();
-        a.execute("INSERT INTO event_exceptions (event_id, date) VALUES (?1, '2026-12-08')", [id]).unwrap();
+        a.execute(
+            "INSERT INTO event_exceptions (event_id, date) VALUES (?1, '2026-12-08')",
+            [id],
+        )
+        .unwrap();
 
         // The first sync merges the two first workspaces; the second evens out
         // which of them changed last.
         sync(&mut a, &mut b);
         sync(&mut a, &mut b);
 
-        let skipped: String = b.query_row("SELECT date FROM event_exceptions", [], |r| r.get(0)).unwrap();
+        let skipped: String = b
+            .query_row("SELECT date FROM event_exceptions", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(skipped, "2026-12-08");
         assert_eq!(manifest(&a, None).unwrap(), manifest(&b, None).unwrap());
     }
@@ -964,7 +1152,10 @@ mod tests {
         };
         let mut scope = uids(a);
         scope.extend(uids(b));
-        let (ma, mb) = (manifest(a, Some(&scope)).unwrap(), manifest(b, Some(&scope)).unwrap());
+        let (ma, mb) = (
+            manifest(a, Some(&scope)).unwrap(),
+            manifest(b, Some(&scope)).unwrap(),
+        );
         let to_b = export(a, &newer(&ma, &mb)).unwrap();
         let to_a = export(b, &newer(&mb, &ma)).unwrap();
         apply(b, &to_b).unwrap();
@@ -974,9 +1165,15 @@ mod tests {
     #[test]
     fn only_the_chosen_workspaces_sync_and_a_dropped_one_stays_whole() {
         let (mut a, mut b) = (open_in_memory().unwrap(), open_in_memory().unwrap());
-        a.execute("UPDATE workspaces SET name = 'Home'", []).unwrap();
-        b.execute("UPDATE workspaces SET name = 'Home'", []).unwrap();
-        a.execute("INSERT INTO workspaces (name, position) VALUES ('Work', 2)", []).unwrap();
+        a.execute("UPDATE workspaces SET name = 'Home'", [])
+            .unwrap();
+        b.execute("UPDATE workspaces SET name = 'Home'", [])
+            .unwrap();
+        a.execute(
+            "INSERT INTO workspaces (name, position) VALUES ('Work', 2)",
+            [],
+        )
+        .unwrap();
         let work = a.last_insert_rowid();
         pages::create_page(&mut a, 1, None, "Home page").unwrap();
         let report = pages::create_page(&mut a, work, None, "Report").unwrap();
@@ -1001,7 +1198,11 @@ mod tests {
         let (mut a, mut b) = (open_in_memory().unwrap(), open_in_memory().unwrap());
         let parent = pages::create_page(&mut a, 1, None, "Parent").unwrap();
         pages::create_page(&mut a, 1, Some(parent.id), "Child").unwrap();
-        let mut changes = export(&a, &newer(&manifest(&a, None).unwrap(), &Manifest::default())).unwrap();
+        let mut changes = export(
+            &a,
+            &newer(&manifest(&a, None).unwrap(), &Manifest::default()),
+        )
+        .unwrap();
         changes.pages.sort_by_key(|page| page.parent.is_none());
         assert_eq!(changes.pages[0].title, "Child");
 
@@ -1009,7 +1210,11 @@ mod tests {
 
         let parent_on_b = id_of(&b, "Parent");
         let child_parent: i64 = b
-            .query_row("SELECT parent_id FROM pages WHERE title = 'Child'", [], |r| r.get(0))
+            .query_row(
+                "SELECT parent_id FROM pages WHERE title = 'Child'",
+                [],
+                |r| r.get(0),
+            )
             .unwrap();
         assert_eq!(child_parent, parent_on_b);
     }
