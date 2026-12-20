@@ -620,6 +620,10 @@ impl Builder<'_> {
             }
             Frame::CodeBlock { language, text } => {
                 let text = text.strip_suffix('\n').unwrap_or(&text).to_string();
+                if language.eq_ignore_ascii_case(QUIZ_LANGUAGE) {
+                    self.push_block(quiz_from_markdown(&text));
+                    return;
+                }
                 let language = code_block_language(&language);
                 self.push_block(json!({
                     "type": "codeBlock",
@@ -914,6 +918,7 @@ fn block_to_markdown(block: &Value, indent: &str, number: usize) -> String {
             (format!("```{language}\n{text}\n```"), false)
         }
         "divider" => ("---".to_string(), false),
+        "quiz" => (quiz_to_markdown(props), false),
         "math" => {
             let latex = props["latex"].as_str().unwrap_or("").trim();
             (format!("$$\n{latex}\n$$"), false)
@@ -1034,6 +1039,136 @@ pub fn refresh_page_link_titles(blocks: &mut [Value], title_of: &impl Fn(i64) ->
     }
 }
 
+// --- Quizzes -------------------------------------------------------------------
+
+/// A quiz is a `quiz` block in BlockNote (`src/editor/Quiz.tsx`) and a fenced
+/// block in Markdown, so assistants can write one:
+///
+/// ````markdown
+/// ```quiz
+/// What is the capital of France?
+/// - [ ] Lyon
+/// - [x] Paris
+/// > Paris has been the capital since 987.
+/// ```
+/// ````
+///
+/// The lines before the first alternative are the question; `- [x]` marks the
+/// right alternative; `>` lines are the explanation shown after a wrong answer.
+/// Mirrors `src/editor/quizFormat.ts`.
+const QUIZ_LANGUAGE: &str = "quiz";
+
+struct Quiz {
+    question: String,
+    options: Vec<String>,
+    /// Index of the right alternative in `options`; -1 while none is marked.
+    correct: i64,
+    explanation: String,
+}
+
+impl Quiz {
+    fn from_props(props: &Value) -> Self {
+        let text = |key: &str| props[key].as_str().unwrap_or("").to_string();
+        // The alternatives are kept as a JSON array in a string prop:
+        // BlockNote props hold only strings, numbers and booleans.
+        let options = props["options"]
+            .as_str()
+            .and_then(|json| serde_json::from_str::<Vec<String>>(json).ok())
+            .unwrap_or_default();
+        Quiz {
+            question: text("question"),
+            options,
+            correct: props["correct"].as_i64().unwrap_or(-1),
+            explanation: text("explanation"),
+        }
+    }
+
+    fn into_block(self) -> Value {
+        json!({
+            "type": "quiz",
+            "props": {
+                "question": self.question,
+                "options": Value::String(json!(self.options).to_string()),
+                "correct": self.correct,
+                "explanation": self.explanation,
+            },
+        })
+    }
+}
+
+/// An alternative line, as `(right, text)`: `- [ ] text` or `- [x] text`
+/// (also with `*` or `+`).
+fn quiz_option(line: &str) -> Option<(bool, &str)> {
+    let rest = line
+        .trim_start()
+        .strip_prefix(['-', '*', '+'])?
+        .trim_start();
+    let rest = rest.strip_prefix('[')?;
+    let (mark, text) = rest.split_once(']')?;
+    let right = match mark.trim() {
+        "" => false,
+        "x" | "X" => true,
+        _ => return None,
+    };
+    Some((right, text.trim()))
+}
+
+fn quiz_from_markdown(text: &str) -> Value {
+    let mut question: Vec<&str> = Vec::new();
+    let mut options = Vec::new();
+    let mut correct = -1;
+    let mut explanation: Vec<&str> = Vec::new();
+    for line in text.lines() {
+        if let Some((right, option)) = quiz_option(line) {
+            if right && correct < 0 {
+                correct = options.len() as i64;
+            }
+            options.push(option.to_string());
+        } else if let Some(rest) = line.trim_start().strip_prefix('>') {
+            explanation.push(rest.strip_prefix(' ').unwrap_or(rest).trim_end());
+        } else if options.is_empty() {
+            question.push(line.trim());
+        } else if !line.trim().is_empty() {
+            // Text after the alternatives that is not marked with `>`.
+            explanation.push(line.trim());
+        }
+    }
+    Quiz {
+        question: question.join("\n").trim().to_string(),
+        options,
+        correct,
+        explanation: explanation.join("\n").trim().to_string(),
+    }
+    .into_block()
+}
+
+fn quiz_to_markdown(props: &Value) -> String {
+    let quiz = Quiz::from_props(props);
+    let mut lines: Vec<String> = quiz
+        .question
+        .lines()
+        .map(|line| line.trim().to_string())
+        .filter(|line| !line.is_empty())
+        .collect();
+    for (index, option) in quiz.options.iter().enumerate() {
+        let mark = if index as i64 == quiz.correct {
+            "x"
+        } else {
+            " "
+        };
+        lines.push(format!("- [{mark}] {}", option.replace('\n', " ")));
+    }
+    lines.extend(quiz.explanation.trim().lines().map(|line| {
+        let line = line.trim_end();
+        if line.is_empty() {
+            ">".to_string()
+        } else {
+            format!("> {line}")
+        }
+    }));
+    format!("```{QUIZ_LANGUAGE}\n{}\n```", lines.join("\n"))
+}
+
 /// Renders BlockNote blocks as Markdown.
 pub fn blocks_to_markdown(blocks: &[Value]) -> String {
     blocks_to_markdown_indented(blocks, "")
@@ -1070,6 +1205,18 @@ fn collect_plain_text(blocks: &[Value], lines: &mut Vec<String>) {
             let latex = block["props"]["latex"].as_str().unwrap_or("").trim();
             if !latex.is_empty() {
                 lines.push(latex.to_string());
+            }
+        } else if block["type"] == "quiz" {
+            // A quiz is found by its question, alternatives and explanation.
+            let quiz = Quiz::from_props(&block["props"]);
+            let text: Vec<String> = std::iter::once(quiz.question)
+                .chain(quiz.options)
+                .chain(std::iter::once(quiz.explanation))
+                .map(|part| part.trim().to_string())
+                .filter(|part| !part.is_empty())
+                .collect();
+            if !text.is_empty() {
+                lines.push(text.join(" "));
             }
         } else if block["type"] == "linkCard" {
             // A link card is found by what it shows.
@@ -1468,5 +1615,51 @@ Depois"
             "[Exemplo](https://example.com/a)"
         );
         assert_eq!(plain_text(&[card]), "Exemplo Um site Example");
+    }
+
+    #[test]
+    fn quizzes_round_trip_through_markdown() {
+        let markdown = "```quiz\nQual é a capital da França?\n- [ ] Lyon\n- [x] Paris\n- [ ] Marselha\n> Paris é a capital desde 987.\n>\n> Lyon é a terceira maior cidade.\n```";
+        let blocks = markdown_to_blocks(markdown);
+        assert_eq!(types(&blocks), vec!["quiz"]);
+        let props = &blocks[0]["props"];
+        assert_eq!(props["question"], "Qual é a capital da França?");
+        assert_eq!(props["options"], r#"["Lyon","Paris","Marselha"]"#);
+        assert_eq!(props["correct"], 1);
+        assert_eq!(
+            props["explanation"],
+            "Paris é a capital desde 987.\n\nLyon é a terceira maior cidade."
+        );
+        assert_eq!(blocks_to_markdown(&blocks), markdown);
+    }
+
+    #[test]
+    fn quizzes_accept_loose_writing() {
+        let blocks = markdown_to_blocks(
+            "```Quiz\n\nQuanto é $2+2$?\n\n* [ ] 3\n* [X] 4\n+ [x] 5\nPorque sim.\n```",
+        );
+        let props = &blocks[0]["props"];
+        assert_eq!(props["question"], "Quanto é $2+2$?");
+        assert_eq!(props["options"], r#"["3","4","5"]"#);
+        // Only the first marked alternative is the right one.
+        assert_eq!(props["correct"], 1);
+        assert_eq!(props["explanation"], "Porque sim.");
+    }
+
+    #[test]
+    fn quizzes_without_a_right_alternative_keep_none() {
+        let blocks = markdown_to_blocks("```quiz\nPergunta\n- [ ] a\n- [ ] b\n```");
+        assert_eq!(blocks[0]["props"]["correct"], -1);
+        assert_eq!(
+            blocks_to_markdown(&blocks),
+            "```quiz\nPergunta\n- [ ] a\n- [ ] b\n```"
+        );
+    }
+
+    #[test]
+    fn quizzes_are_searchable() {
+        let blocks =
+            markdown_to_blocks("```quiz\nCapital?\n- [x] Paris\n- [ ] Lyon\n> Desde 987.\n```");
+        assert_eq!(plain_text(&blocks), "Capital? Paris Lyon Desde 987.");
     }
 }

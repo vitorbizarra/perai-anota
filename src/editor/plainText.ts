@@ -1,6 +1,8 @@
 // Extracts the plain text of a BlockNote document, used to feed the search index.
 // Typed loosely on purpose so it also copes with custom blocks and inline content.
 
+import { quizToText } from "./quizFormat";
+
 interface InlineLike {
   type: string;
   text?: string;
@@ -57,6 +59,10 @@ function blockToLines(block: BlockLike, lines: string[]): void {
   if (block.type === "math") {
     const latex = block.props?.latex;
     if (typeof latex === "string" && latex.trim()) lines.push(latex.trim());
+  } else if (block.type === "quiz") {
+    // A quiz is found by its question, alternatives and explanation.
+    const text = quizToText(block.props ?? {});
+    if (text) lines.push(text);
   } else if (block.type === "linkCard") {
     // A link card is found by what it shows.
     const { title, description, siteName } = block.props ?? {};

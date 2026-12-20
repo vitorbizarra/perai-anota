@@ -836,3 +836,13 @@ export function TabIcon() {
     </svg>
   );
 }
+
+/** A question mark in a speech bubble: a quiz. */
+export function QuizIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2.5 3.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7l-3 2.5v-2.5h-.5a1 1 0 0 1-1-1z" />
+      <path d="M6.6 5.4a1.45 1.45 0 1 1 1.9 1.4c-.35.13-.5.4-.5.75v.25M8 9.6v.1" />
+    </svg>
+  );
+}

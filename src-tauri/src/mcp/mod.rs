@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS: &str = "Peraí, Anota! is the user's local notes app. Pages are organized in \
-workspaces and can be nested. Content is exchanged as Markdown; [[Page title]] links to the page with that title, or to one created when the link is clicked; $...$ and $$...$$ are LaTeX formulas and a ```mermaid code block is drawn as a diagram. To find a page the user mentions \
+workspaces and can be nested. Content is exchanged as Markdown; [[Page title]] links to the page with that title, or to one created when the link is clicked; $...$ and $$...$$ are LaTeX formulas a ```mermaid code block is drawn as a diagram, and a ```quiz code block is an interactive multiple-choice question: the question on the first lines, then one alternative per line as - [ ] (wrong) or - [x] (the one right answer), then > lines with the explanation shown after a wrong answer; $...$ formulas work inside it. To find a page the user mentions \
 (e.g. their book list), use search_pages, then read_page. To jot something down, prefer \
 append_to_page on a fitting page, or create_page. update_page replaces the whole content, so read \
 the page first and send the complete updated Markdown. Deleting only moves pages to the trash. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
