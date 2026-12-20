@@ -27,19 +27,26 @@ pub struct SearchResult {
 /// the input are treated as plain separators. Returns `None` when nothing
 /// searchable is left.
 pub fn to_fts_query(input: &str) -> Option<String> {
+    let terms = fts_terms(input);
+    (!terms.is_empty()).then(|| terms.join(" "))
+}
+
+/// Like `to_fts_query`, but any one of the words is enough. Pages with more
+/// of them rank first.
+pub fn to_fts_query_any(input: &str) -> Option<String> {
+    let terms = fts_terms(input);
+    (!terms.is_empty()).then(|| terms.join(" OR "))
+}
+
+fn fts_terms(input: &str) -> Vec<String> {
     let cleaned: String = input
         .chars()
         .map(|c| if c.is_alphanumeric() { c } else { ' ' })
         .collect();
-    let terms: Vec<String> = cleaned
+    cleaned
         .split_whitespace()
         .map(|term| format!("\"{term}\"*"))
-        .collect();
-    if terms.is_empty() {
-        None
-    } else {
-        Some(terms.join(" "))
-    }
+        .collect()
 }
 
 /// Full-text search over page titles and bodies, best matches first.
@@ -61,9 +68,32 @@ pub fn search_labeled_pages(
     query: &str,
     label_ids: &[i64],
 ) -> Result<Vec<SearchResult>> {
-    let Some(fts_query) = to_fts_query(query) else {
-        return Ok(Vec::new());
-    };
+    match to_fts_query(query) {
+        Some(fts_query) => run_search(conn, workspace_id, &fts_query, label_ids),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// Like `search_labeled_pages`, but pages with any one of the words match:
+/// for when no page has them all.
+pub fn search_labeled_pages_any(
+    conn: &Connection,
+    workspace_id: i64,
+    query: &str,
+    label_ids: &[i64],
+) -> Result<Vec<SearchResult>> {
+    match to_fts_query_any(query) {
+        Some(fts_query) => run_search(conn, workspace_id, &fts_query, label_ids),
+        None => Ok(Vec::new()),
+    }
+}
+
+fn run_search(
+    conn: &Connection,
+    workspace_id: i64,
+    fts_query: &str,
+    label_ids: &[i64],
+) -> Result<Vec<SearchResult>> {
     // A JSON array, read with json_each; empty means no label filter.
     let labels = if label_ids.is_empty() {
         String::new()
@@ -128,6 +158,29 @@ mod tests {
         );
         assert_eq!(to_fts_query("  \"()*: -  ").as_deref(), None);
         assert_eq!(to_fts_query("").as_deref(), None);
+        assert_eq!(
+            to_fts_query_any("bolo cenoura").as_deref(),
+            Some("\"bolo\"* OR \"cenoura\"*")
+        );
+        assert_eq!(to_fts_query_any(" () ").as_deref(), None);
+    }
+
+    #[test]
+    fn any_word_search_ranks_pages_with_more_words_first() {
+        let mut conn = open_in_memory().unwrap();
+        let one = create_page(&mut conn, 1, None, "Um").unwrap();
+        save_page(&mut conn, one.id, "Um", "[]", "bolo de fubá").unwrap();
+        let two = create_page(&mut conn, 1, None, "Dois").unwrap();
+        save_page(&mut conn, two.id, "Dois", "[]", "bolo de cenoura").unwrap();
+        create_page(&mut conn, 1, None, "Nada").unwrap();
+
+        assert!(
+            search_pages(&conn, 1, "bolo cenoura chocolate")
+                .unwrap()
+                .is_empty()
+        );
+        let found = search_labeled_pages_any(&conn, 1, "bolo cenoura chocolate", &[]).unwrap();
+        assert_eq!(ids(&found), vec![two.id, one.id]);
     }
 
     #[test]

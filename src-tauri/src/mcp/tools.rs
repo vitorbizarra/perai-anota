@@ -8,6 +8,7 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use crate::db::events::{self, Event, EventFields, MAX_REMINDER_MINUTES, Scope, Target};
+use crate::db::home;
 use crate::db::labels;
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::recurrence::{Frequency, Recurrence};
@@ -16,7 +17,8 @@ use crate::db::trash;
 use crate::db::versions::Keep;
 use crate::db::workspaces::{self, WORKSPACE_COLORS, Workspace};
 use crate::markdown::{
-    blocks_to_markdown, is_blank, markdown_to_blocks, plain_text, refresh_page_link_titles,
+    blocks_to_markdown, inline_plain_text, is_blank, markdown_to_blocks, plain_text,
+    refresh_page_link_titles, splice_markdown_edit,
 };
 use crate::media;
 
@@ -24,6 +26,8 @@ use crate::media;
 const UNNAMED_WORKSPACE: &str = "My workspace";
 /// Names an assistant may use for the unnamed default workspace.
 const UNNAMED_ALIASES: &[&str] = &["my workspace", "meu workspace", "default"];
+/// Most open tasks list_open_tasks shows; the rest are counted.
+const MAX_OPEN_TASKS: usize = 200;
 /// Days list_events covers after `from` when no `to` is given.
 const DEFAULT_EVENT_RANGE_DAYS: i64 = 30;
 
@@ -107,7 +111,7 @@ pub fn definitions() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "query": { "type": "string", "description": "Words to look for; every word must match (prefixes count). May be left out when labels are given." },
+                    "query": { "type": "string", "description": "Words to look for; pages with every word come first (prefixes count, case and accents do not). When no page has them all, pages with some of them are listed instead, and the answer says so. May be left out when labels are given." },
                     "labels": { "type": "array", "items": { "type": "string" }, "description": "Label names: only pages with at least one of them. Without query, lists every page with them." },
                     "workspace": workspace_arg
                 }
@@ -117,8 +121,15 @@ pub fn definitions() -> Value {
         {
             "name": "read_page",
             "title": "Read page",
-            "description": "Returns a page's title, location, labels, the pages that link to it (backlinks) and its content as Markdown.",
-            "inputSchema": { "type": "object", "properties": { "page_id": page_id_arg }, "required": ["page_id"] },
+            "description": "Returns a page's title, location, labels, the pages that link to it (backlinks), its sections (headings) and its content as Markdown. Give `section` to read only the part under one heading, for long pages.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "page_id": page_id_arg,
+                    "section": { "type": "string", "description": "A heading's text, as listed in Sections: returns only that heading and what follows it, up to the next heading of the same level or a higher one. Case does not matter." }
+                },
+                "required": ["page_id"]
+            },
             "annotations": { "readOnlyHint": true }
         },
         {
@@ -156,7 +167,7 @@ pub fn definitions() -> Value {
         {
             "name": "update_page",
             "title": "Update page",
-            "description": "Renames a page, changes its icon or labels and/or replaces its whole content with new Markdown. To edit part of a page (e.g. a list), read_page first and send the complete updated Markdown. Markdown has no columns: replacing the content of a page that uses columns puts their blocks one after another.",
+            "description": "Renames a page, changes its icon or labels and/or replaces its whole content with new Markdown. To change part of a page, prefer edit_page. Markdown has no columns: replacing the content of a page that uses columns puts their blocks one after another.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -171,11 +182,59 @@ pub fn definitions() -> Value {
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
         },
         {
+            "name": "edit_page",
+            "title": "Edit page",
+            "description": "Changes part of a page: replaces pieces of its Markdown, as read_page shows it, with new Markdown, without sending the whole page. Best for small changes: fixing a sentence, ticking a to-do, adding a line under a heading. Edits apply in order; each old_text must appear exactly once in the page as it stands when that edit applies (include surrounding text to make it unique). If any edit cannot be applied, nothing changes. Only the blocks an edit touches are rewritten from Markdown: the rest keep their colors, alignment and columns.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "page_id": page_id_arg,
+                    "edits": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "The replacements, applied in order.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "old_text": { "type": "string", "description": "The exact Markdown to replace, copied from read_page. Must appear exactly once." },
+                                "new_text": { "type": "string", "description": "The Markdown to put in its place; empty deletes old_text." }
+                            },
+                            "required": ["old_text", "new_text"]
+                        }
+                    }
+                },
+                "required": ["page_id", "edits"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true }
+        },
+        {
             "name": "move_page_to_trash",
             "title": "Move page to trash",
             "description": "Moves a page and its subpages to the trash. The user can restore them from the app.",
             "inputSchema": { "type": "object", "properties": { "page_id": page_id_arg }, "required": ["page_id"] },
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
+        },
+        {
+            "name": "list_open_tasks",
+            "title": "List open tasks",
+            "description": "Lists the to-dos not checked yet (- [ ] items) of all pages, grouped by page, the most recently edited page first, as the app's Open tasks widget does. Searches all workspaces unless one is given.",
+            "inputSchema": { "type": "object", "properties": { "workspace": workspace_arg } },
+            "annotations": { "readOnlyHint": true }
+        },
+        {
+            "name": "toggle_task",
+            "title": "Check or uncheck a to-do",
+            "description": "Checks or unchecks one to-do of a page, found by its text, without rewriting the page. Without `checked`, flips it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "page_id": page_id_arg,
+                    "text": { "type": "string", "description": "The to-do's text, as list_open_tasks or read_page shows it (without \"- [ ]\"). Case does not matter; a part of it is enough when only one to-do of the page contains it." },
+                    "checked": { "type": "boolean", "description": "true checks it, false unchecks it. Leave out to flip it." }
+                },
+                "required": ["page_id", "text"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false }
         },
         {
             "name": "list_events",
@@ -227,7 +286,10 @@ pub fn call(conn: &mut Connection, name: &str, args: &Value) -> Option<ToolResul
         "create_page" => create_page(conn, args),
         "append_to_page" => append_to_page(conn, args),
         "update_page" => update_page(conn, args),
+        "edit_page" => edit_page(conn, args),
         "move_page_to_trash" => move_page_to_trash(conn, args),
+        "list_open_tasks" => list_open_tasks(conn, args),
+        "toggle_task" => toggle_task(conn, args),
         "list_events" => list_events(conn, args),
         "create_event" => create_event(conn, args),
         "update_event" => update_event(conn, args),
@@ -380,6 +442,19 @@ fn page_path(conn: &Connection, page: &Page) -> String {
     titles.join(" / ")
 }
 
+/// The page's blocks as read_page writes them: page links show the linked
+/// page's current title, as in the app.
+fn markdown_blocks(conn: &Connection, page: &Page) -> Vec<Value> {
+    let mut blocks = page_blocks(page);
+    refresh_page_link_titles(&mut blocks, &|id| {
+        pages::get_page(conn, id)
+            .ok()
+            .filter(|p| p.deleted_at.is_none())
+            .map(|p| page_title(&p.title).to_string())
+    });
+    blocks
+}
+
 fn page_blocks(page: &Page) -> Vec<Value> {
     serde_json::from_str::<Value>(&page.content)
         .ok()
@@ -515,49 +590,65 @@ fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
         Some(arg) => vec![resolve_workspace(conn, Some(arg))?],
     };
     let mut lines = Vec::new();
-    for workspace in &scope {
-        // Labels belong to a workspace: match the names in each one.
-        let label_ids: Vec<i64> = labels::list_labels(conn, workspace.id)
-            .map_err(db_error)?
-            .into_iter()
-            .filter(|label| {
-                label_names
-                    .iter()
-                    .any(|name| name.to_lowercase() == label.name.to_lowercase())
-            })
-            .map(|label| label.id)
-            .collect();
-        if !label_names.is_empty() && label_ids.is_empty() {
-            continue;
+    // When no page has every word, any one of them will do.
+    let mut widened = false;
+    for any_word in [false, true] {
+        if any_word && (query.is_empty() || !lines.is_empty()) {
+            break;
         }
-        if query.is_empty() {
-            for page in pages::list_pages(conn, workspace.id).map_err(db_error)? {
-                if page.labels.iter().any(|id| label_ids.contains(id)) {
-                    lines.push(format!(
-                        "- {} (id {}, workspace “{}”)",
-                        page_title(&page.title),
-                        page.id,
-                        workspace_label(workspace)
-                    ));
-                }
+        widened = any_word;
+        for workspace in &scope {
+            // Labels belong to a workspace: match the names in each one.
+            let label_ids: Vec<i64> = labels::list_labels(conn, workspace.id)
+                .map_err(db_error)?
+                .into_iter()
+                .filter(|label| {
+                    label_names
+                        .iter()
+                        .any(|name| name.to_lowercase() == label.name.to_lowercase())
+                })
+                .map(|label| label.id)
+                .collect();
+            if !label_names.is_empty() && label_ids.is_empty() {
+                continue;
             }
-            continue;
-        }
-        let results = search::search_labeled_pages(conn, workspace.id, query, &label_ids)
+            if query.is_empty() {
+                for page in pages::list_pages(conn, workspace.id).map_err(db_error)? {
+                    if page.labels.iter().any(|id| label_ids.contains(id)) {
+                        lines.push(format!(
+                            "- {} ({})",
+                            page_title(&page.title),
+                            result_location(conn, page.id, workspace)
+                        ));
+                    }
+                }
+                continue;
+            }
+            let results = if any_word {
+                search::search_labeled_pages_any(conn, workspace.id, query, &label_ids)
+            } else {
+                search::search_labeled_pages(conn, workspace.id, query, &label_ids)
+            }
             .map_err(db_error)?;
-        for result in results {
-            let snippet = result
-                .snippet
-                .replace(MATCH_START, "**")
-                .replace(MATCH_END, "**");
-            lines.push(format!(
-                "- {} (id {}, workspace “{}”): {}",
-                page_title(&result.title),
-                result.id,
-                workspace_label(workspace),
-                snippet.replace('\n', " ")
-            ));
+            for result in results {
+                let snippet = result
+                    .snippet
+                    .replace(MATCH_START, "**")
+                    .replace(MATCH_END, "**");
+                lines.push(format!(
+                    "- {} ({}): {}",
+                    page_title(&result.title),
+                    result_location(conn, result.id, workspace),
+                    snippet.replace('\n', " ")
+                ));
+            }
         }
+    }
+    if widened && !lines.is_empty() {
+        lines.insert(
+            0,
+            format!("No page has every word of “{query}”; these have some of them, best first:"),
+        );
     }
     if lines.is_empty() {
         let labels = label_names.join(", ");
@@ -568,6 +659,20 @@ fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
         });
     }
     Ok(lines.join("\n"))
+}
+
+/// "id 7, workspace “Notes”, in “Books / 2026”": where a search result is,
+/// so pages with the same title can be told apart.
+fn result_location(conn: &Connection, id: i64, workspace: &Workspace) -> String {
+    let parent = pages::get_page(conn, id)
+        .ok()
+        .and_then(|page| page.parent_id)
+        .and_then(|parent| pages::get_page(conn, parent).ok());
+    let place = match parent {
+        Some(parent) => format!(", in “{}”", page_path(conn, &parent)),
+        None => String::new(),
+    };
+    format!("id {id}, workspace “{}”{place}", workspace_label(workspace))
 }
 
 fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
@@ -606,21 +711,70 @@ fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
     if !backlinks.is_empty() {
         header.push(format!("Linked from: {}", backlinks.join(", ")));
     }
-    // Page links show the linked page's current title, as in the app.
-    let mut blocks = page_blocks(&page);
-    refresh_page_link_titles(&mut blocks, &|id| {
-        pages::get_page(conn, id)
-            .ok()
-            .filter(|p| p.deleted_at.is_none())
-            .map(|p| page_title(&p.title).to_string())
-    });
-    let body = blocks_to_markdown(&blocks);
+    let blocks = markdown_blocks(conn, &page);
+    let headings = page_headings(&blocks);
+    if !headings.is_empty() {
+        let names: Vec<String> = headings
+            .iter()
+            .map(|(_, level, text)| format!("{} {text}", "#".repeat(*level)))
+            .collect();
+        header.push(format!("Sections: {}", names.join(" | ")));
+    }
+    let blocks = match arg_str(args, "section")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        None => &blocks[..],
+        Some(section) => {
+            let wanted = section.trim_start_matches('#').trim().to_lowercase();
+            let Some((start, level, title)) = headings
+                .iter()
+                .find(|(_, _, text)| text.to_lowercase() == wanted)
+            else {
+                return Err(if headings.is_empty() {
+                    format!(
+                        "The page has no section “{section}”: it has no headings. Leave out `section` to read it all."
+                    )
+                } else {
+                    format!(
+                        "The page has no section “{section}”. Its sections are listed by read_page without `section`."
+                    )
+                });
+            };
+            // Up to the next heading of the same level or a higher one.
+            let end = headings
+                .iter()
+                .find(|(index, other, _)| index > start && other <= level)
+                .map_or(blocks.len(), |(index, _, _)| *index);
+            header.push(format!("Section: {} {title}", "#".repeat(*level)));
+            &blocks[*start..end]
+        }
+    };
+    let body = blocks_to_markdown(blocks);
     let body = if body.trim().is_empty() {
         "(empty page)".to_string()
     } else {
         body
     };
     Ok(format!("{}\n\n---\n\n{body}", header.join("\n")))
+}
+
+/// The page's top-level headings, as (block index, level, text).
+fn page_headings(blocks: &[Value]) -> Vec<(usize, usize, String)> {
+    blocks
+        .iter()
+        .enumerate()
+        .filter(|(_, block)| block["type"] == "heading")
+        .map(|(index, block)| {
+            let level = block["props"]["level"].as_u64().unwrap_or(1).clamp(1, 6) as usize;
+            (
+                index,
+                level,
+                inline_plain_text(&block["content"]).trim().to_string(),
+            )
+        })
+        .filter(|(_, _, text)| !text.is_empty())
+        .collect()
 }
 
 fn create_page(conn: &mut Connection, args: &Value) -> ToolResult {
@@ -705,11 +859,189 @@ fn update_page(conn: &mut Connection, args: &Value) -> ToolResult {
     Ok(format!("Updated “{}” (id {}).", page_title(title), page.id))
 }
 
+fn edit_page(conn: &mut Connection, args: &Value) -> ToolResult {
+    let page = active_page(conn, required_id(args, "page_id")?)?;
+    let edits = match args.get("edits") {
+        Some(Value::Array(edits)) if !edits.is_empty() => edits,
+        _ => return Err("Missing `edits`: a list of { old_text, new_text }.".into()),
+    };
+    let blocks = markdown_blocks(conn, &page);
+    let mut markdown = blocks_to_markdown(&blocks);
+    for (index, edit) in edits.iter().enumerate() {
+        let number = index + 1;
+        let (Some(old), Some(new)) = (arg_str(edit, "old_text"), arg_str(edit, "new_text")) else {
+            return Err(format!(
+                "Edit {number} needs `old_text` and `new_text`. Nothing was changed."
+            ));
+        };
+        if old.is_empty() {
+            return Err(format!(
+                "Edit {number}: `old_text` is empty. To add at the end, use append_to_page. Nothing was changed."
+            ));
+        }
+        match markdown.matches(old).count() {
+            1 => markdown = markdown.replacen(old, new, 1),
+            0 => {
+                return Err(format!(
+                    "Edit {number}: `old_text` is not in the page. Copy it exactly from read_page (earlier edits in this call apply first). Nothing was changed."
+                ));
+            }
+            count => {
+                return Err(format!(
+                    "Edit {number}: `old_text` appears {count} times; include more of the text around it so it appears once. Nothing was changed."
+                ));
+            }
+        }
+    }
+    let edited = splice_markdown_edit(&blocks, &markdown);
+    save_blocks(conn, page.id, &page.title, &edited)?;
+    let count = edits.len();
+    let noun = if count == 1 { "edit" } else { "edits" };
+    Ok(format!(
+        "Edited “{}” (id {}): {count} {noun} applied.",
+        page_title(&page.title),
+        page.id
+    ))
+}
+
 fn move_page_to_trash(conn: &mut Connection, args: &Value) -> ToolResult {
     let page = active_page(conn, required_id(args, "page_id")?)?;
     trash::trash_page(conn, page.id).map_err(db_error)?;
     Ok(format!(
         "Moved “{}” (id {}) and its subpages to the trash. The user can restore them from the app.",
+        page_title(&page.title),
+        page.id
+    ))
+}
+
+// --- Tasks ---------------------------------------------------------------------
+
+fn list_open_tasks(conn: &mut Connection, args: &Value) -> ToolResult {
+    let scope = match args.get("workspace") {
+        None | Some(Value::Null) => workspaces::list_workspaces(conn).map_err(db_error)?,
+        Some(arg) => vec![resolve_workspace(conn, Some(arg))?],
+    };
+    let mut lines = Vec::new();
+    let mut shown = 0;
+    let mut hidden = 0;
+    for workspace in &scope {
+        let mut current_page = None;
+        for task in home::list_open_tasks(conn, workspace.id).map_err(db_error)? {
+            if shown == MAX_OPEN_TASKS {
+                hidden += 1;
+                continue;
+            }
+            if current_page != Some(task.page_id) {
+                current_page = Some(task.page_id);
+                let title = pages::get_page(conn, task.page_id)
+                    .map(|page| page_title(&page.title).to_string())
+                    .unwrap_or_default();
+                if !lines.is_empty() {
+                    lines.push(String::new());
+                }
+                lines.push(format!(
+                    "{title} ({}):",
+                    result_location(conn, task.page_id, workspace)
+                ));
+            }
+            lines.push(format!("- [ ] {}", task.text.replace('\n', " ")));
+            shown += 1;
+        }
+    }
+    if lines.is_empty() {
+        return Ok("No open tasks: every to-do is checked.".into());
+    }
+    if hidden > 0 {
+        lines.push(String::new());
+        lines.push(format!(
+            "And {hidden} more. Give `workspace` to narrow the list."
+        ));
+    }
+    Ok(lines.join("\n"))
+}
+
+/// The to-dos (checkListItem blocks) of a page, children included, as paths
+/// of indices into the block tree.
+fn collect_tasks(blocks: &[Value], path: &mut Vec<usize>, found: &mut Vec<(Vec<usize>, String)>) {
+    for (index, block) in blocks.iter().enumerate() {
+        path.push(index);
+        if block["type"] == "checkListItem" {
+            let text = inline_plain_text(&block["content"]).trim().to_string();
+            found.push((path.clone(), text));
+        }
+        if let Some(children) = block["children"].as_array() {
+            collect_tasks(children, path, found);
+        }
+        path.pop();
+    }
+}
+
+fn block_at<'a>(blocks: &'a mut [Value], path: &[usize]) -> Option<&'a mut Value> {
+    let (first, rest) = path.split_first()?;
+    let block = blocks.get_mut(*first)?;
+    if rest.is_empty() {
+        return Some(block);
+    }
+    block_at(block["children"].as_array_mut()?, rest)
+}
+
+fn toggle_task(conn: &mut Connection, args: &Value) -> ToolResult {
+    let page = active_page(conn, required_id(args, "page_id")?)?;
+    let wanted = arg_str(args, "text").map(str::trim).unwrap_or("");
+    if wanted.is_empty() {
+        return Err("Missing `text`: the to-do's text.".into());
+    }
+    let checked = match args.get("checked") {
+        None | Some(Value::Null) => None,
+        Some(Value::Bool(checked)) => Some(*checked),
+        Some(_) => return Err("`checked` must be true or false.".into()),
+    };
+    let mut blocks = page_blocks(&page);
+    let mut tasks = Vec::new();
+    collect_tasks(&blocks, &mut Vec::new(), &mut tasks);
+    let wanted_lower = wanted.to_lowercase();
+    // The to-do with exactly that text, or else the only one containing it.
+    let exact: Vec<_> = tasks
+        .iter()
+        .filter(|(_, text)| text.to_lowercase() == wanted_lower)
+        .collect();
+    let matches = if exact.is_empty() {
+        tasks
+            .iter()
+            .filter(|(_, text)| text.to_lowercase().contains(&wanted_lower))
+            .collect()
+    } else {
+        exact
+    };
+    let (path, text) = match matches[..] {
+        [one] => one.clone(),
+        [] => {
+            return Err(format!(
+                "No to-do of “{}” has the text “{wanted}”. Use read_page or list_open_tasks to see them.",
+                page_title(&page.title)
+            ));
+        }
+        _ => {
+            let names: Vec<String> = matches
+                .iter()
+                .map(|(_, text)| format!("“{text}”"))
+                .collect();
+            return Err(format!(
+                "{} to-dos match “{wanted}”: {}. Give more of the text.",
+                matches.len(),
+                names.join(", ")
+            ));
+        }
+    };
+    let Some(block) = block_at(&mut blocks, &path) else {
+        return Err("The to-do could not be found again.".into());
+    };
+    let now = checked.unwrap_or(block["props"]["checked"] != true);
+    block["props"]["checked"] = Value::Bool(now);
+    save_blocks(conn, page.id, &page.title, &blocks)?;
+    let verb = if now { "Checked" } else { "Unchecked" };
+    Ok(format!(
+        "{verb} “{text}” in “{}” (id {}).",
         page_title(&page.title),
         page.id
     ))
