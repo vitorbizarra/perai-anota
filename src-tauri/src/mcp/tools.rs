@@ -16,8 +16,8 @@ use crate::db::trash;
 use crate::db::versions::Keep;
 use crate::db::workspaces::{self, WORKSPACE_COLORS, Workspace};
 use crate::markdown::{
-    blocks_to_markdown, is_blank, markdown_to_blocks, plain_text, refresh_page_link_titles,
-    splice_markdown_edit,
+    blocks_to_markdown, inline_plain_text, is_blank, markdown_to_blocks, plain_text,
+    refresh_page_link_titles, splice_markdown_edit,
 };
 use crate::media;
 
@@ -118,8 +118,15 @@ pub fn definitions() -> Value {
         {
             "name": "read_page",
             "title": "Read page",
-            "description": "Returns a page's title, location, labels, the pages that link to it (backlinks) and its content as Markdown.",
-            "inputSchema": { "type": "object", "properties": { "page_id": page_id_arg }, "required": ["page_id"] },
+            "description": "Returns a page's title, location, labels, the pages that link to it (backlinks), its sections (headings) and its content as Markdown. Give `section` to read only the part under one heading, for long pages.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "page_id": page_id_arg,
+                    "section": { "type": "string", "description": "A heading's text, as listed in Sections: returns only that heading and what follows it, up to the next heading of the same level or a higher one. Case does not matter." }
+                },
+                "required": ["page_id"]
+            },
             "annotations": { "readOnlyHint": true }
         },
         {
@@ -677,13 +684,70 @@ fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
     if !backlinks.is_empty() {
         header.push(format!("Linked from: {}", backlinks.join(", ")));
     }
-    let body = blocks_to_markdown(&markdown_blocks(conn, &page));
+    let blocks = markdown_blocks(conn, &page);
+    let headings = page_headings(&blocks);
+    if !headings.is_empty() {
+        let names: Vec<String> = headings
+            .iter()
+            .map(|(_, level, text)| format!("{} {text}", "#".repeat(*level)))
+            .collect();
+        header.push(format!("Sections: {}", names.join(" | ")));
+    }
+    let blocks = match arg_str(args, "section")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        None => &blocks[..],
+        Some(section) => {
+            let wanted = section.trim_start_matches('#').trim().to_lowercase();
+            let Some((start, level, title)) = headings
+                .iter()
+                .find(|(_, _, text)| text.to_lowercase() == wanted)
+            else {
+                return Err(if headings.is_empty() {
+                    format!(
+                        "The page has no section “{section}”: it has no headings. Leave out `section` to read it all."
+                    )
+                } else {
+                    format!(
+                        "The page has no section “{section}”. Its sections are listed by read_page without `section`."
+                    )
+                });
+            };
+            // Up to the next heading of the same level or a higher one.
+            let end = headings
+                .iter()
+                .find(|(index, other, _)| index > start && other <= level)
+                .map_or(blocks.len(), |(index, _, _)| *index);
+            header.push(format!("Section: {} {title}", "#".repeat(*level)));
+            &blocks[*start..end]
+        }
+    };
+    let body = blocks_to_markdown(blocks);
     let body = if body.trim().is_empty() {
         "(empty page)".to_string()
     } else {
         body
     };
     Ok(format!("{}\n\n---\n\n{body}", header.join("\n")))
+}
+
+/// The page's top-level headings, as (block index, level, text).
+fn page_headings(blocks: &[Value]) -> Vec<(usize, usize, String)> {
+    blocks
+        .iter()
+        .enumerate()
+        .filter(|(_, block)| block["type"] == "heading")
+        .map(|(index, block)| {
+            let level = block["props"]["level"].as_u64().unwrap_or(1).clamp(1, 6) as usize;
+            (
+                index,
+                level,
+                inline_plain_text(&block["content"]).trim().to_string(),
+            )
+        })
+        .filter(|(_, _, text)| !text.is_empty())
+        .collect()
 }
 
 fn create_page(conn: &mut Connection, args: &Value) -> ToolResult {

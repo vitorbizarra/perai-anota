@@ -819,4 +819,55 @@ mod tests {
         let (found, _) = tool(&mut s, "search_pages", json!({ "query": "lasanha" }));
         assert_eq!(found, "No pages match “lasanha”.");
     }
+
+    #[test]
+    fn read_page_lists_sections_and_reads_one() {
+        let mut s = server();
+        let markdown =
+            "Intro.\n\n## Livros\n\n- [ ] Duna\n\n### Ficção\n\nNeuromancer\n\n## Filmes\n\nAlien";
+        let (text, _) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Listas", "content": markdown }),
+        );
+        let id = created_id(&text);
+
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(
+            page.contains("Sections: ## Livros | ### Ficção | ## Filmes"),
+            "{page}"
+        );
+        assert!(page.ends_with(markdown), "{page}");
+
+        let (page, error) = tool(
+            &mut s,
+            "read_page",
+            json!({ "page_id": id, "section": "livros" }),
+        );
+        assert!(!error, "{page}");
+        assert!(
+            page.ends_with("---\n\n## Livros\n\n- [ ] Duna\n\n### Ficção\n\nNeuromancer"),
+            "{page}"
+        );
+        let (page, _) = tool(
+            &mut s,
+            "read_page",
+            json!({ "page_id": id, "section": "### Ficção" }),
+        );
+        assert!(page.ends_with("---\n\n### Ficção\n\nNeuromancer"), "{page}");
+        let (page, _) = tool(
+            &mut s,
+            "read_page",
+            json!({ "page_id": id, "section": "Filmes" }),
+        );
+        assert!(page.ends_with("---\n\n## Filmes\n\nAlien"), "{page}");
+
+        let (text, error) = tool(
+            &mut s,
+            "read_page",
+            json!({ "page_id": id, "section": "Séries" }),
+        );
+        assert!(error);
+        assert!(text.contains("no section “Séries”"), "{text}");
+    }
 }
