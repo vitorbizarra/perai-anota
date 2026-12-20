@@ -3,6 +3,7 @@ import { BlockNoteEditor, type PartialBlock } from "@blocknote/core";
 import { t } from "../i18n";
 import { normalizeBlocks } from "../editor/normalizeContent";
 import { pageLinksToLinks } from "../editor/pageLinks";
+import { quizToMarkdown, type QuizProps } from "../editor/quizFormat";
 import { isImageIcon } from "../ui/IconContent";
 
 // A detached editor used only to convert stored documents, so pages that are
@@ -36,12 +37,14 @@ function flattenColumns(blocks: readonly PartialBlock[]): PartialBlock[] {
 }
 
 /**
- * Formulas, which the converter does not know, wait as placeholder words while
- * it runs and become `$...$` (inline) or `$$...$$` (block) afterwards: written
- * as text they would come out escaped or broken across lines.
+ * Formulas and quizzes, which the converter does not know, wait as placeholder
+ * words while it runs and become `$...$` (inline), `$$...$$` (block) or a
+ * ```quiz block afterwards: written as text they would come out escaped or
+ * broken across lines.
  */
 class Formulas {
   private latex: string[] = [];
+  private quizzes: string[] = [];
 
   private placeholder(latex: string, block: boolean): string {
     this.latex.push(latex.trim());
@@ -59,6 +62,11 @@ class Formulas {
       };
       if (type === "math") {
         const text = this.placeholder(props?.latex ?? "", true);
+        return { type: "paragraph", content: [{ type: "text", text, styles: {} }] } as PartialBlock;
+      }
+      if (type === "quiz") {
+        this.quizzes.push(quizToMarkdown((props ?? {}) as Partial<QuizProps>));
+        const text = `PERAIQUIZ${this.quizzes.length - 1}X`;
         return { type: "paragraph", content: [{ type: "text", text, styles: {} }] } as PartialBlock;
       }
       const fixed = { ...block } as Record<string, unknown>;
@@ -99,12 +107,14 @@ class Formulas {
     return content;
   }
 
-  /** `markdown` with the placeholders turned back into formulas. */
+  /** `markdown` with the placeholders turned back into formulas and quizzes. */
   restore(markdown: string): string {
-    return markdown.replace(/PERAIMATH([BI])(\d+)X/g, (_, kind: string, index: string) => {
-      const latex = this.latex[Number(index)] ?? "";
-      return kind === "B" ? `$$\n${latex}\n$$` : `$${latex}$`;
-    });
+    return markdown
+      .replace(/PERAIQUIZ(\d+)X/g, (_, index: string) => this.quizzes[Number(index)] ?? "")
+      .replace(/PERAIMATH([BI])(\d+)X/g, (_, kind: string, index: string) => {
+        const latex = this.latex[Number(index)] ?? "";
+        return kind === "B" ? `$$\n${latex}\n$$` : `$${latex}$`;
+      });
   }
 }
 

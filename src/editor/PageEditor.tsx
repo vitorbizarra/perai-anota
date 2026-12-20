@@ -28,7 +28,7 @@ import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../
 import type { Label } from "../api/labels";
 import type { Page, PageSummary } from "../api/pages";
 import { getLanguage, t } from "../i18n";
-import { ImageIcon, PageIcon, RedoIcon, SigmaIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
+import { ImageIcon, PageIcon, QuizIcon, RedoIcon, SigmaIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
@@ -49,6 +49,8 @@ import { PageCover, randomCover } from "./PageCover";
 import { PageLabels, type LabelActions } from "./PageLabels";
 import { withCurrentLinkTitles } from "./pageLinks";
 import { openNextMathEditor } from "./math";
+import { editNextQuiz } from "./Quiz";
+import { storeQuizOptions } from "./quizFormat";
 
 interface PageEditorProps {
   /** Mount with `key={page.id}`: the editor reads `page.content` only once. */
@@ -336,6 +338,26 @@ export function PageEditor(props: PageEditorProps) {
     },
   };
 
+  /** "/quiz": a question with alternatives, with its editor open. */
+  const quizItem: DefaultReactSuggestionItem = {
+    title: t("slashQuizTitle"),
+    subtext: t("slashQuizSubtext"),
+    aliases: t("slashQuizAliases").split(","),
+    group: editor.dictionary.slash_menu.code_block.group,
+    icon: <QuizIcon />,
+    onItemClick: () => {
+      editNextQuiz();
+      const current = editor.getTextCursorPosition().block;
+      const quiz = { type: "quiz" as const, props: { options: storeQuizOptions(["", ""]), correct: 0 } };
+      // An empty line becomes the quiz; otherwise it goes after the line.
+      if (current.type === "paragraph" && inlineToText(current.content).trim() === "") {
+        editor.replaceBlocks([current], [quiz]);
+      } else {
+        editor.insertBlocks([quiz], current, "after");
+      }
+    },
+  };
+
   const getSlashMenuItems = async (query: string) => {
     const items = combineByGroup(
       getDefaultReactSlashMenuItems(editor),
@@ -348,7 +370,7 @@ export function PageEditor(props: PageEditorProps) {
     // Right after "Code block", inside the same group.
     const code = editor.dictionary.slash_menu.code_block.title;
     const codeIndex = items.findIndex((item) => item.title === code) + 1;
-    items.splice(codeIndex > 0 ? codeIndex : items.length, 0, mathBlockItem, inlineMathItem);
+    items.splice(codeIndex > 0 ? codeIndex : items.length, 0, mathBlockItem, inlineMathItem, quizItem);
     return filterSuggestionItems(items, query);
   };
 
