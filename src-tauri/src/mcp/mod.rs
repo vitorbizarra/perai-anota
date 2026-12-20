@@ -782,4 +782,41 @@ mod tests {
         let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
         assert!(page.ends_with("- [ ] a\n- [ ] a\n- [ ] b"), "{page}");
     }
+
+    #[test]
+    fn search_widens_to_any_word_and_shows_where_pages_are() {
+        let mut s = server();
+        let (text, _) = tool(&mut s, "create_page", json!({ "title": "Receitas" }));
+        let parent = created_id(&text);
+        let (text, _) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Bolo", "parent_page_id": parent, "content": "Bolo de cenoura" }),
+        );
+        let child = created_id(&text);
+
+        let (found, error) = tool(&mut s, "search_pages", json!({ "query": "cenoura" }));
+        assert!(!error, "{found}");
+        assert!(
+            found.contains(&format!(
+                "Bolo (id {child}, workspace “My workspace”, in “Receitas”)"
+            )),
+            "{found}"
+        );
+        assert!(!found.contains("No page has every word"), "{found}");
+
+        let (found, _) = tool(
+            &mut s,
+            "search_pages",
+            json!({ "query": "cenoura chocolate" }),
+        );
+        assert!(
+            found.starts_with("No page has every word of “cenoura chocolate”"),
+            "{found}"
+        );
+        assert!(found.contains(&format!("(id {child}")), "{found}");
+
+        let (found, _) = tool(&mut s, "search_pages", json!({ "query": "lasanha" }));
+        assert_eq!(found, "No pages match “lasanha”.");
+    }
 }

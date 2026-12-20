@@ -108,7 +108,7 @@ pub fn definitions() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "query": { "type": "string", "description": "Words to look for; every word must match (prefixes count). May be left out when labels are given." },
+                    "query": { "type": "string", "description": "Words to look for; pages with every word come first (prefixes count, case and accents do not). When no page has them all, pages with some of them are listed instead, and the answer says so. May be left out when labels are given." },
                     "labels": { "type": "array", "items": { "type": "string" }, "description": "Label names: only pages with at least one of them. Without query, lists every page with them." },
                     "workspace": workspace_arg
                 }
@@ -556,49 +556,65 @@ fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
         Some(arg) => vec![resolve_workspace(conn, Some(arg))?],
     };
     let mut lines = Vec::new();
-    for workspace in &scope {
-        // Labels belong to a workspace: match the names in each one.
-        let label_ids: Vec<i64> = labels::list_labels(conn, workspace.id)
-            .map_err(db_error)?
-            .into_iter()
-            .filter(|label| {
-                label_names
-                    .iter()
-                    .any(|name| name.to_lowercase() == label.name.to_lowercase())
-            })
-            .map(|label| label.id)
-            .collect();
-        if !label_names.is_empty() && label_ids.is_empty() {
-            continue;
+    // When no page has every word, any one of them will do.
+    let mut widened = false;
+    for any_word in [false, true] {
+        if any_word && (query.is_empty() || !lines.is_empty()) {
+            break;
         }
-        if query.is_empty() {
-            for page in pages::list_pages(conn, workspace.id).map_err(db_error)? {
-                if page.labels.iter().any(|id| label_ids.contains(id)) {
-                    lines.push(format!(
-                        "- {} (id {}, workspace “{}”)",
-                        page_title(&page.title),
-                        page.id,
-                        workspace_label(workspace)
-                    ));
-                }
+        widened = any_word;
+        for workspace in &scope {
+            // Labels belong to a workspace: match the names in each one.
+            let label_ids: Vec<i64> = labels::list_labels(conn, workspace.id)
+                .map_err(db_error)?
+                .into_iter()
+                .filter(|label| {
+                    label_names
+                        .iter()
+                        .any(|name| name.to_lowercase() == label.name.to_lowercase())
+                })
+                .map(|label| label.id)
+                .collect();
+            if !label_names.is_empty() && label_ids.is_empty() {
+                continue;
             }
-            continue;
-        }
-        let results = search::search_labeled_pages(conn, workspace.id, query, &label_ids)
+            if query.is_empty() {
+                for page in pages::list_pages(conn, workspace.id).map_err(db_error)? {
+                    if page.labels.iter().any(|id| label_ids.contains(id)) {
+                        lines.push(format!(
+                            "- {} ({})",
+                            page_title(&page.title),
+                            result_location(conn, page.id, workspace)
+                        ));
+                    }
+                }
+                continue;
+            }
+            let results = if any_word {
+                search::search_labeled_pages_any(conn, workspace.id, query, &label_ids)
+            } else {
+                search::search_labeled_pages(conn, workspace.id, query, &label_ids)
+            }
             .map_err(db_error)?;
-        for result in results {
-            let snippet = result
-                .snippet
-                .replace(MATCH_START, "**")
-                .replace(MATCH_END, "**");
-            lines.push(format!(
-                "- {} (id {}, workspace “{}”): {}",
-                page_title(&result.title),
-                result.id,
-                workspace_label(workspace),
-                snippet.replace('\n', " ")
-            ));
+            for result in results {
+                let snippet = result
+                    .snippet
+                    .replace(MATCH_START, "**")
+                    .replace(MATCH_END, "**");
+                lines.push(format!(
+                    "- {} ({}): {}",
+                    page_title(&result.title),
+                    result_location(conn, result.id, workspace),
+                    snippet.replace('\n', " ")
+                ));
+            }
         }
+    }
+    if widened && !lines.is_empty() {
+        lines.insert(
+            0,
+            format!("No page has every word of “{query}”; these have some of them, best first:"),
+        );
     }
     if lines.is_empty() {
         let labels = label_names.join(", ");
@@ -609,6 +625,20 @@ fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
         });
     }
     Ok(lines.join("\n"))
+}
+
+/// "id 7, workspace “Notes”, in “Books / 2026”": where a search result is,
+/// so pages with the same title can be told apart.
+fn result_location(conn: &Connection, id: i64, workspace: &Workspace) -> String {
+    let parent = pages::get_page(conn, id)
+        .ok()
+        .and_then(|page| page.parent_id)
+        .and_then(|parent| pages::get_page(conn, parent).ok());
+    let place = match parent {
+        Some(parent) => format!(", in “{}”", page_path(conn, &parent)),
+        None => String::new(),
+    };
+    format!("id {id}, workspace “{}”{place}", workspace_label(workspace))
 }
 
 fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
