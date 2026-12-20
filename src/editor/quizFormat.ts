@@ -56,7 +56,11 @@ export function quizToMarkdown(props: Partial<QuizProps>): string {
       lines.push(text ? `> ${text}` : ">");
     }
   }
-  return "```quiz\n" + lines.join("\n") + "\n```";
+  const body = lines.join("\n");
+  // More backticks than the quiz holds, so a fence inside it does not close it.
+  const longest = Math.max(0, ...(body.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `${fence}quiz\n${body}\n${fence}`;
 }
 
 /** The text of a quiz for the search index: question, alternatives, explanation. */
