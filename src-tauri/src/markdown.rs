@@ -796,7 +796,7 @@ fn inline_item_to_markdown(item: &Value) -> String {
     };
     let styles = &item["styles"];
     if styles["code"] == true {
-        return format!("`{text}`");
+        return inline_code(text);
     }
     // Markdown markers cannot wrap leading or trailing spaces.
     let trimmed = text.trim();
@@ -816,6 +816,33 @@ fn inline_item_to_markdown(item: &Value) -> String {
     let leading = &text[..text.len() - text.trim_start().len()];
     let trailing = &text[text.trim_end().len()..];
     format!("{leading}{wrapped}{trailing}")
+}
+
+/// The longest run of backticks in `text`.
+fn longest_backtick_run(text: &str) -> usize {
+    text.split(|c| c != '`').map(str::len).max().unwrap_or(0)
+}
+
+/// Inline code, between more backticks than it holds, so code with backticks
+/// in it (`` ```quiz ``) is not cut short. A space pads code that starts or
+/// ends with a backtick, or with spaces on both sides: Markdown takes one off
+/// each side.
+fn inline_code(text: &str) -> String {
+    let ticks = "`".repeat(longest_backtick_run(text) + 1);
+    let padded = text.starts_with('`')
+        || text.ends_with('`')
+        || (text.starts_with(' ') && text.ends_with(' ') && !text.trim().is_empty());
+    if padded {
+        format!("{ticks} {text} {ticks}")
+    } else {
+        format!("{ticks}{text}{ticks}")
+    }
+}
+
+/// The fence of a code block: three backticks, or more than the code holds,
+/// so a fence inside the code (Markdown about Markdown) does not close it.
+fn code_fence(code: &str) -> String {
+    "`".repeat((longest_backtick_run(code) + 1).max(3))
 }
 
 /// How many columns and rows a table cell spans (merged cells), at least 1.
@@ -915,7 +942,8 @@ fn block_to_markdown(block: &Value, indent: &str, number: usize) -> String {
                 .as_str()
                 .filter(|l| *l != "text")
                 .unwrap_or("");
-            (format!("```{language}\n{text}\n```"), false)
+            let fence = code_fence(&text);
+            (format!("{fence}{language}\n{text}\n{fence}"), false)
         }
         "divider" => ("---".to_string(), false),
         "quiz" => (quiz_to_markdown(props), false),
@@ -1166,7 +1194,9 @@ fn quiz_to_markdown(props: &Value) -> String {
             format!("> {line}")
         }
     }));
-    format!("```{QUIZ_LANGUAGE}\n{}\n```", lines.join("\n"))
+    let body = lines.join("\n");
+    let fence = code_fence(&body);
+    format!("{fence}{QUIZ_LANGUAGE}\n{body}\n{fence}")
 }
 
 /// Renders BlockNote blocks as Markdown.
@@ -1661,5 +1691,21 @@ Depois"
         let blocks =
             markdown_to_blocks("```quiz\nCapital?\n- [x] Paris\n- [ ] Lyon\n> Desde 987.\n```");
         assert_eq!(plain_text(&blocks), "Capital? Paris Lyon Desde 987.");
+    }
+
+    #[test]
+    fn code_with_backticks_round_trips() {
+        let markdown = "Use `` `a` `` e ```` ```quiz ```` no texto.\n\n````markdown\n```quiz\nPergunta\n```\n````";
+        let blocks = markdown_to_blocks(markdown);
+        assert_eq!(blocks[0]["content"][1]["text"], "`a`");
+        assert_eq!(blocks[0]["content"][3]["text"], "```quiz");
+        assert_eq!(blocks[1]["content"][0]["text"], "```quiz\nPergunta\n```");
+        assert_eq!(blocks_to_markdown(&blocks), markdown);
+    }
+
+    #[test]
+    fn plain_inline_code_and_code_blocks_keep_their_short_form() {
+        let markdown = "Rode `ls`.\n\n```rust\nfn main() {}\n```";
+        assert_eq!(blocks_to_markdown(&markdown_to_blocks(markdown)), markdown);
     }
 }
