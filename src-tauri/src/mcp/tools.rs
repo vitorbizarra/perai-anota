@@ -8,6 +8,7 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 
 use crate::db::events::{self, Event, EventFields, MAX_REMINDER_MINUTES, Scope, Target};
+use crate::db::home;
 use crate::db::labels;
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::recurrence::{Frequency, Recurrence};
@@ -25,6 +26,8 @@ use crate::media;
 const UNNAMED_WORKSPACE: &str = "My workspace";
 /// Names an assistant may use for the unnamed default workspace.
 const UNNAMED_ALIASES: &[&str] = &["my workspace", "meu workspace", "default"];
+/// Most open tasks list_open_tasks shows; the rest are counted.
+const MAX_OPEN_TASKS: usize = 200;
 /// Days list_events covers after `from` when no `to` is given.
 const DEFAULT_EVENT_RANGE_DAYS: i64 = 30;
 
@@ -212,6 +215,28 @@ pub fn definitions() -> Value {
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
         },
         {
+            "name": "list_open_tasks",
+            "title": "List open tasks",
+            "description": "Lists the to-dos not checked yet (- [ ] items) of all pages, grouped by page, the most recently edited page first, as the app's Open tasks widget does. Searches all workspaces unless one is given.",
+            "inputSchema": { "type": "object", "properties": { "workspace": workspace_arg } },
+            "annotations": { "readOnlyHint": true }
+        },
+        {
+            "name": "toggle_task",
+            "title": "Check or uncheck a to-do",
+            "description": "Checks or unchecks one to-do of a page, found by its text, without rewriting the page. Without `checked`, flips it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "page_id": page_id_arg,
+                    "text": { "type": "string", "description": "The to-do's text, as list_open_tasks or read_page shows it (without \"- [ ]\"). Case does not matter; a part of it is enough when only one to-do of the page contains it." },
+                    "checked": { "type": "boolean", "description": "true checks it, false unchecks it. Leave out to flip it." }
+                },
+                "required": ["page_id", "text"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false }
+        },
+        {
             "name": "list_events",
             "title": "List calendar events",
             "description": "Lists the calendar events taking place from one date to another (inclusive), in start order, with their ids. A repeating event is listed once per occurrence, with the series' id. Also says what day today is. Searches all workspaces unless one is given; without dates, lists the next 30 days.",
@@ -263,6 +288,8 @@ pub fn call(conn: &mut Connection, name: &str, args: &Value) -> Option<ToolResul
         "update_page" => update_page(conn, args),
         "edit_page" => edit_page(conn, args),
         "move_page_to_trash" => move_page_to_trash(conn, args),
+        "list_open_tasks" => list_open_tasks(conn, args),
+        "toggle_task" => toggle_task(conn, args),
         "list_events" => list_events(conn, args),
         "create_event" => create_event(conn, args),
         "update_event" => update_event(conn, args),
@@ -882,6 +909,139 @@ fn move_page_to_trash(conn: &mut Connection, args: &Value) -> ToolResult {
     trash::trash_page(conn, page.id).map_err(db_error)?;
     Ok(format!(
         "Moved “{}” (id {}) and its subpages to the trash. The user can restore them from the app.",
+        page_title(&page.title),
+        page.id
+    ))
+}
+
+// --- Tasks ---------------------------------------------------------------------
+
+fn list_open_tasks(conn: &mut Connection, args: &Value) -> ToolResult {
+    let scope = match args.get("workspace") {
+        None | Some(Value::Null) => workspaces::list_workspaces(conn).map_err(db_error)?,
+        Some(arg) => vec![resolve_workspace(conn, Some(arg))?],
+    };
+    let mut lines = Vec::new();
+    let mut shown = 0;
+    let mut hidden = 0;
+    for workspace in &scope {
+        let mut current_page = None;
+        for task in home::list_open_tasks(conn, workspace.id).map_err(db_error)? {
+            if shown == MAX_OPEN_TASKS {
+                hidden += 1;
+                continue;
+            }
+            if current_page != Some(task.page_id) {
+                current_page = Some(task.page_id);
+                let title = pages::get_page(conn, task.page_id)
+                    .map(|page| page_title(&page.title).to_string())
+                    .unwrap_or_default();
+                if !lines.is_empty() {
+                    lines.push(String::new());
+                }
+                lines.push(format!(
+                    "{title} ({}):",
+                    result_location(conn, task.page_id, workspace)
+                ));
+            }
+            lines.push(format!("- [ ] {}", task.text.replace('\n', " ")));
+            shown += 1;
+        }
+    }
+    if lines.is_empty() {
+        return Ok("No open tasks: every to-do is checked.".into());
+    }
+    if hidden > 0 {
+        lines.push(String::new());
+        lines.push(format!(
+            "And {hidden} more. Give `workspace` to narrow the list."
+        ));
+    }
+    Ok(lines.join("\n"))
+}
+
+/// The to-dos (checkListItem blocks) of a page, children included, as paths
+/// of indices into the block tree.
+fn collect_tasks(blocks: &[Value], path: &mut Vec<usize>, found: &mut Vec<(Vec<usize>, String)>) {
+    for (index, block) in blocks.iter().enumerate() {
+        path.push(index);
+        if block["type"] == "checkListItem" {
+            let text = inline_plain_text(&block["content"]).trim().to_string();
+            found.push((path.clone(), text));
+        }
+        if let Some(children) = block["children"].as_array() {
+            collect_tasks(children, path, found);
+        }
+        path.pop();
+    }
+}
+
+fn block_at<'a>(blocks: &'a mut [Value], path: &[usize]) -> Option<&'a mut Value> {
+    let (first, rest) = path.split_first()?;
+    let block = blocks.get_mut(*first)?;
+    if rest.is_empty() {
+        return Some(block);
+    }
+    block_at(block["children"].as_array_mut()?, rest)
+}
+
+fn toggle_task(conn: &mut Connection, args: &Value) -> ToolResult {
+    let page = active_page(conn, required_id(args, "page_id")?)?;
+    let wanted = arg_str(args, "text").map(str::trim).unwrap_or("");
+    if wanted.is_empty() {
+        return Err("Missing `text`: the to-do's text.".into());
+    }
+    let checked = match args.get("checked") {
+        None | Some(Value::Null) => None,
+        Some(Value::Bool(checked)) => Some(*checked),
+        Some(_) => return Err("`checked` must be true or false.".into()),
+    };
+    let mut blocks = page_blocks(&page);
+    let mut tasks = Vec::new();
+    collect_tasks(&blocks, &mut Vec::new(), &mut tasks);
+    let wanted_lower = wanted.to_lowercase();
+    // The to-do with exactly that text, or else the only one containing it.
+    let exact: Vec<_> = tasks
+        .iter()
+        .filter(|(_, text)| text.to_lowercase() == wanted_lower)
+        .collect();
+    let matches = if exact.is_empty() {
+        tasks
+            .iter()
+            .filter(|(_, text)| text.to_lowercase().contains(&wanted_lower))
+            .collect()
+    } else {
+        exact
+    };
+    let (path, text) = match matches[..] {
+        [one] => one.clone(),
+        [] => {
+            return Err(format!(
+                "No to-do of “{}” has the text “{wanted}”. Use read_page or list_open_tasks to see them.",
+                page_title(&page.title)
+            ));
+        }
+        _ => {
+            let names: Vec<String> = matches
+                .iter()
+                .map(|(_, text)| format!("“{text}”"))
+                .collect();
+            return Err(format!(
+                "{} to-dos match “{wanted}”: {}. Give more of the text.",
+                matches.len(),
+                names.join(", ")
+            ));
+        }
+    };
+    let Some(block) = block_at(&mut blocks, &path) else {
+        return Err("The to-do could not be found again.".into());
+    };
+    let now = checked.unwrap_or(block["props"]["checked"] != true);
+    block["props"]["checked"] = Value::Bool(now);
+    save_blocks(conn, page.id, &page.title, &blocks)?;
+    let verb = if now { "Checked" } else { "Unchecked" };
+    Ok(format!(
+        "{verb} “{text}” in “{}” (id {}).",
         page_title(&page.title),
         page.id
     ))

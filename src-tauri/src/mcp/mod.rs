@@ -17,7 +17,7 @@ const INSTRUCTIONS: &str = "Peraí, Anota! is the user's local notes app. Pages 
 workspaces and can be nested. Content is exchanged as Markdown; [[Page title]] links to the page with that title, or to one created when the link is clicked; $...$ and $$...$$ are LaTeX formulas a ```mermaid code block is drawn as a diagram, and a ```quiz code block is an interactive multiple-choice question: the question on the first lines, then one alternative per line as - [ ] (wrong) or - [x] (the one right answer), then > lines with the explanation shown after a wrong answer; $...$ formulas work inside it. To find a page the user mentions \
 (e.g. their book list), use search_pages, then read_page. To jot something down, prefer \
 append_to_page on a fitting page, or create_page. To change part of a page, read it and use edit_page, which \
-replaces pieces of its Markdown; update_page replaces the whole content. Deleting only moves pages to the trash. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
+replaces pieces of its Markdown; update_page replaces the whole content. Deleting only moves pages to the trash. To-dos are - [ ] items: list_open_tasks gathers the unchecked ones of all pages and toggle_task checks one off. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
 
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
@@ -191,7 +191,7 @@ mod tests {
         let mut s = server();
         let response = request(&mut s, 1, "tools/list", json!({}));
         let tools = response["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 13);
+        assert_eq!(tools.len(), 15);
         for tool in tools {
             assert!(tool["name"].is_string());
             assert_eq!(tool["inputSchema"]["type"], "object");
@@ -869,5 +869,68 @@ mod tests {
         );
         assert!(error);
         assert!(text.contains("no section “Séries”"), "{text}");
+    }
+
+    #[test]
+    fn lists_open_tasks_and_toggles_them() {
+        let mut s = server();
+        let (found, _) = tool(&mut s, "list_open_tasks", json!({}));
+        assert_eq!(found, "No open tasks: every to-do is checked.");
+
+        let (text, _) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Casa", "content": "## Hoje\n\n- [ ] Lavar louça\n- [x] Varrer\n  - [ ] Varrer a varanda\n- [ ] Lavar roupa" }),
+        );
+        let id = created_id(&text);
+
+        let (found, _) = tool(&mut s, "list_open_tasks", json!({}));
+        assert_eq!(
+            found,
+            format!(
+                "Casa (id {id}, workspace “My workspace”):\n- [ ] Lavar louça\n- [ ] Varrer a varanda\n- [ ] Lavar roupa"
+            )
+        );
+
+        // Exact text wins over a part; a part must point at one to-do.
+        let (text, error) = tool(
+            &mut s,
+            "toggle_task",
+            json!({ "page_id": id, "text": "varrer" }),
+        );
+        assert!(!error, "{text}");
+        assert!(text.starts_with("Unchecked “Varrer”"), "{text}");
+        let (text, error) = tool(
+            &mut s,
+            "toggle_task",
+            json!({ "page_id": id, "text": "lavar" }),
+        );
+        assert!(error);
+        assert!(text.contains("2 to-dos match"), "{text}");
+        let (text, _) = tool(
+            &mut s,
+            "toggle_task",
+            json!({ "page_id": id, "text": "varanda", "checked": true }),
+        );
+        assert!(text.starts_with("Checked “Varrer a varanda”"), "{text}");
+        let (text, _) = tool(
+            &mut s,
+            "toggle_task",
+            json!({ "page_id": id, "text": "Lavar louça", "checked": true }),
+        );
+        assert!(text.starts_with("Checked"), "{text}");
+        let (text, error) = tool(
+            &mut s,
+            "toggle_task",
+            json!({ "page_id": id, "text": "passar" }),
+        );
+        assert!(error);
+        assert!(text.contains("No to-do"), "{text}");
+
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(
+            page.ends_with("## Hoje\n\n- [x] Lavar louça\n- [ ] Varrer\n  - [x] Varrer a varanda\n- [ ] Lavar roupa"),
+            "{page}"
+        );
     }
 }
