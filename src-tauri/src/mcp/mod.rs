@@ -16,8 +16,8 @@ const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "
 const INSTRUCTIONS: &str = "Peraí, Anota! is the user's local notes app. Pages are organized in \
 workspaces and can be nested. Content is exchanged as Markdown; [[Page title]] links to the page with that title, or to one created when the link is clicked; $...$ and $$...$$ are LaTeX formulas a ```mermaid code block is drawn as a diagram, and a ```quiz code block is an interactive multiple-choice question: the question on the first lines, then one alternative per line as - [ ] (wrong) or - [x] (the one right answer), then > lines with the explanation shown after a wrong answer; $...$ formulas work inside it. To find a page the user mentions \
 (e.g. their book list), use search_pages, then read_page. To jot something down, prefer \
-append_to_page on a fitting page, or create_page. update_page replaces the whole content, so read \
-the page first and send the complete updated Markdown. Deleting only moves pages to the trash. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
+append_to_page on a fitting page, or create_page. To change part of a page, read it and use edit_page, which \
+replaces pieces of its Markdown; update_page replaces the whole content. Deleting only moves pages to the trash. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
 
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
@@ -191,7 +191,7 @@ mod tests {
         let mut s = server();
         let response = request(&mut s, 1, "tools/list", json!({}));
         let tools = response["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 12);
+        assert_eq!(tools.len(), 13);
         for tool in tools {
             assert!(tool["name"].is_string());
             assert_eq!(tool["inputSchema"]["type"], "object");
@@ -713,5 +713,73 @@ mod tests {
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0]["id"], 1);
         assert_eq!(lines[1]["id"], 2);
+    }
+
+    #[test]
+    fn edit_page_changes_pieces_and_keeps_the_rest() {
+        let mut s = server();
+        let (text, _) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Livros", "content": "## Lendo\n\n- [ ] Duna\n- [ ] Neuromancer\n\nNotas soltas." }),
+        );
+        let id = created_id(&text);
+
+        let (text, error) = tool(
+            &mut s,
+            "edit_page",
+            json!({ "page_id": id, "edits": [
+                { "old_text": "- [ ] Duna", "new_text": "- [x] Duna" },
+                { "old_text": "Notas soltas.", "new_text": "Notas soltas.\n\n## Próximos\n\n- [ ] Fundação" }
+            ] }),
+        );
+        assert!(!error, "{text}");
+        assert!(text.contains("2 edits applied"), "{text}");
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(
+            page.ends_with("## Lendo\n\n- [x] Duna\n- [ ] Neuromancer\n\nNotas soltas.\n\n## Próximos\n\n- [ ] Fundação"),
+            "{page}"
+        );
+        // The search index follows the edit.
+        let (found, _) = tool(&mut s, "search_pages", json!({ "query": "fundação" }));
+        assert!(found.contains(&format!("(id {id}")), "{found}");
+    }
+
+    #[test]
+    fn edit_page_changes_nothing_when_an_edit_does_not_fit() {
+        let mut s = server();
+        let (text, _) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Lista", "content": "- [ ] a\n- [ ] a\n- [ ] b" }),
+        );
+        let id = created_id(&text);
+        let cases = [
+            (
+                json!([{ "old_text": "- [ ] a", "new_text": "x" }]),
+                "appears 2 times",
+            ),
+            (
+                json!([{ "old_text": "b", "new_text": "c" }, { "old_text": "zzz", "new_text": "y" }]),
+                "Edit 2: `old_text` is not in the page",
+            ),
+            (json!([{ "old_text": "", "new_text": "y" }]), "is empty"),
+            (
+                json!([{ "old_text": "b" }]),
+                "needs `old_text` and `new_text`",
+            ),
+            (json!([]), "Missing `edits`"),
+        ];
+        for (edits, message) in cases {
+            let (text, error) = tool(
+                &mut s,
+                "edit_page",
+                json!({ "page_id": id, "edits": edits }),
+            );
+            assert!(error, "{text}");
+            assert!(text.contains(message), "{text}");
+        }
+        let (page, _) = tool(&mut s, "read_page", json!({ "page_id": id }));
+        assert!(page.ends_with("- [ ] a\n- [ ] a\n- [ ] b"), "{page}");
     }
 }

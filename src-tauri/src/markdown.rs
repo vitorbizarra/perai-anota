@@ -4,6 +4,8 @@
 //! alignment, underline...), which is acceptable for notes.
 
 use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd};
+use std::ops::Range;
+
 use serde_json::{Map, Value, json};
 
 use crate::media;
@@ -1005,6 +1007,16 @@ fn is_list_block(block: &Value) -> bool {
 }
 
 fn blocks_to_markdown_indented(blocks: &[Value], indent: &str) -> String {
+    write_blocks(blocks, indent, None)
+}
+
+/// Markdown for `blocks`; `spans`, when given, receives where each block's
+/// Markdown starts and ends in it.
+fn write_blocks(
+    blocks: &[Value],
+    indent: &str,
+    mut spans: Option<&mut Vec<Range<usize>>>,
+) -> String {
     let mut out = String::new();
     let mut number = 0;
     let mut previous: Option<&Value> = None;
@@ -1019,9 +1031,67 @@ fn blocks_to_markdown_indented(blocks: &[Value], indent: &str) -> String {
             let same_list = is_list_block(previous) && is_list_block(block);
             out.push_str(if same_list { "\n" } else { "\n\n" });
         }
+        let start = out.len();
         out.push_str(&block_to_markdown(block, indent, number.max(1)));
+        if let Some(spans) = spans.as_deref_mut() {
+            spans.push(start..out.len());
+        }
         previous = Some(block);
     }
+    out
+}
+
+/// The blocks for `new_markdown`, an edit of `blocks_to_markdown(blocks)`:
+/// only the blocks whose Markdown the edit changed are parsed again; the
+/// others are kept as they are, with what Markdown cannot hold (colors,
+/// alignment, columns). Edits that only touch the text of a block keep every
+/// other block of the page intact.
+pub fn splice_markdown_edit(blocks: &[Value], new_markdown: &str) -> Vec<Value> {
+    let mut spans = Vec::new();
+    let old_markdown = write_blocks(blocks, "", Some(&mut spans));
+    if old_markdown == new_markdown {
+        return blocks.to_vec();
+    }
+    if blocks.is_empty() {
+        return markdown_to_blocks(new_markdown);
+    }
+    // The text both have at the start and at the end, in whole characters.
+    let prefix: usize = old_markdown
+        .chars()
+        .zip(new_markdown.chars())
+        .take_while(|(a, b)| a == b)
+        .map(|(a, _)| a.len_utf8())
+        .sum();
+    let max_suffix = old_markdown.len().min(new_markdown.len()) - prefix;
+    let suffix: usize = old_markdown
+        .chars()
+        .rev()
+        .zip(new_markdown.chars().rev())
+        .take_while(|(a, b)| a == b)
+        .map(|(a, _)| a.len_utf8())
+        .scan(0, |total, len| {
+            *total += len;
+            (*total <= max_suffix).then_some(len)
+        })
+        .sum();
+    let changed_end = old_markdown.len() - suffix;
+    // The blocks the change reaches: a change at a block's edge (text added at
+    // its end) belongs to that block.
+    let first = spans
+        .iter()
+        .position(|span| span.end >= prefix)
+        .unwrap_or(spans.len() - 1);
+    let last = spans
+        .iter()
+        .rposition(|span| span.start <= changed_end)
+        .unwrap_or(0);
+    // A change only between two blocks (the blank line) reparses both.
+    let (first, last) = (first.min(last), first.max(last));
+    let start = spans[first].start;
+    let end = new_markdown.len() - (old_markdown.len() - spans[last].end);
+    let mut out = blocks[..first].to_vec();
+    out.extend(markdown_to_blocks(&new_markdown[start..end]));
+    out.extend_from_slice(&blocks[last + 1..]);
     out
 }
 
@@ -1707,5 +1777,59 @@ Depois"
     fn plain_inline_code_and_code_blocks_keep_their_short_form() {
         let markdown = "Rode `ls`.\n\n```rust\nfn main() {}\n```";
         assert_eq!(blocks_to_markdown(&markdown_to_blocks(markdown)), markdown);
+    }
+
+    #[test]
+    fn markdown_edits_keep_the_blocks_they_do_not_touch() {
+        let blocks = vec![
+            json!({ "type": "heading", "props": { "level": 2, "textColor": "red" }, "content": [{ "type": "text", "text": "Livros", "styles": {} }] }),
+            json!({ "type": "paragraph", "props": { "textAlignment": "center" }, "content": [{ "type": "text", "text": "Lidos em 2026", "styles": {} }] }),
+            json!({ "type": "checkListItem", "props": { "checked": false }, "content": [{ "type": "text", "text": "Duna", "styles": {} }] }),
+            json!({ "type": "checkListItem", "props": { "checked": true }, "content": [{ "type": "text", "text": "Neuromancer", "styles": {} }] }),
+        ];
+        let markdown = blocks_to_markdown(&blocks);
+
+        // A change inside one list item reparses only that item.
+        let edited = splice_markdown_edit(&blocks, &markdown.replace("[ ] Duna", "[x] Duna"));
+        assert_eq!(edited.len(), 4);
+        assert_eq!(edited[0], blocks[0]);
+        assert_eq!(edited[1], blocks[1]);
+        assert_eq!(edited[2]["props"]["checked"], true);
+        assert_eq!(edited[3], blocks[3]);
+
+        // Text added at the end of a block, and a new block after the last.
+        let edited = splice_markdown_edit(&blocks, &markdown.replace("2026", "2026 e 2027"));
+        assert_eq!(edited[1]["content"][0]["text"], "Lidos em 2026 e 2027");
+        assert_eq!(edited[0], blocks[0]);
+        let edited = splice_markdown_edit(&blocks, &format!("{markdown}\n- [ ] Fundação"));
+        assert_eq!(
+            types(&edited),
+            [
+                "heading",
+                "paragraph",
+                "checkListItem",
+                "checkListItem",
+                "checkListItem"
+            ]
+        );
+        assert_eq!(edited[..3], blocks[..3]);
+
+        // Removing a block, and an edit that changes nothing.
+        let edited = splice_markdown_edit(&blocks, &markdown.replace("Lidos em 2026\n\n", ""));
+        assert_eq!(
+            types(&edited),
+            ["heading", "checkListItem", "checkListItem"]
+        );
+        assert_eq!(edited[0], blocks[0]);
+        assert_eq!(splice_markdown_edit(&blocks, &markdown), blocks);
+    }
+
+    #[test]
+    fn markdown_edits_find_the_change_among_repeated_text() {
+        let blocks = markdown_to_blocks("Olá\n\nOlá\n\nOlá");
+        let edited = splice_markdown_edit(&blocks, "Olá\n\nOlá, mundo\n\nOlá");
+        assert_eq!(blocks_to_markdown(&edited), "Olá\n\nOlá, mundo\n\nOlá");
+        assert_eq!(edited[0], blocks[0]);
+        assert_eq!(edited[2], blocks[2]);
     }
 }

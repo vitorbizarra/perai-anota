@@ -17,6 +17,7 @@ use crate::db::versions::Keep;
 use crate::db::workspaces::{self, WORKSPACE_COLORS, Workspace};
 use crate::markdown::{
     blocks_to_markdown, is_blank, markdown_to_blocks, plain_text, refresh_page_link_titles,
+    splice_markdown_edit,
 };
 use crate::media;
 
@@ -156,7 +157,7 @@ pub fn definitions() -> Value {
         {
             "name": "update_page",
             "title": "Update page",
-            "description": "Renames a page, changes its icon or labels and/or replaces its whole content with new Markdown. To edit part of a page (e.g. a list), read_page first and send the complete updated Markdown. Markdown has no columns: replacing the content of a page that uses columns puts their blocks one after another.",
+            "description": "Renames a page, changes its icon or labels and/or replaces its whole content with new Markdown. To change part of a page, prefer edit_page. Markdown has no columns: replacing the content of a page that uses columns puts their blocks one after another.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -169,6 +170,32 @@ pub fn definitions() -> Value {
                 "required": ["page_id"]
             },
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
+        },
+        {
+            "name": "edit_page",
+            "title": "Edit page",
+            "description": "Changes part of a page: replaces pieces of its Markdown, as read_page shows it, with new Markdown, without sending the whole page. Best for small changes: fixing a sentence, ticking a to-do, adding a line under a heading. Edits apply in order; each old_text must appear exactly once in the page as it stands when that edit applies (include surrounding text to make it unique). If any edit cannot be applied, nothing changes. Only the blocks an edit touches are rewritten from Markdown: the rest keep their colors, alignment and columns.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "page_id": page_id_arg,
+                    "edits": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "The replacements, applied in order.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "old_text": { "type": "string", "description": "The exact Markdown to replace, copied from read_page. Must appear exactly once." },
+                                "new_text": { "type": "string", "description": "The Markdown to put in its place; empty deletes old_text." }
+                            },
+                            "required": ["old_text", "new_text"]
+                        }
+                    }
+                },
+                "required": ["page_id", "edits"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true }
         },
         {
             "name": "move_page_to_trash",
@@ -227,6 +254,7 @@ pub fn call(conn: &mut Connection, name: &str, args: &Value) -> Option<ToolResul
         "create_page" => create_page(conn, args),
         "append_to_page" => append_to_page(conn, args),
         "update_page" => update_page(conn, args),
+        "edit_page" => edit_page(conn, args),
         "move_page_to_trash" => move_page_to_trash(conn, args),
         "list_events" => list_events(conn, args),
         "create_event" => create_event(conn, args),
@@ -378,6 +406,19 @@ fn page_path(conn: &Connection, page: &Page) -> String {
     }
     titles.reverse();
     titles.join(" / ")
+}
+
+/// The page's blocks as read_page writes them: page links show the linked
+/// page's current title, as in the app.
+fn markdown_blocks(conn: &Connection, page: &Page) -> Vec<Value> {
+    let mut blocks = page_blocks(page);
+    refresh_page_link_titles(&mut blocks, &|id| {
+        pages::get_page(conn, id)
+            .ok()
+            .filter(|p| p.deleted_at.is_none())
+            .map(|p| page_title(&p.title).to_string())
+    });
+    blocks
 }
 
 fn page_blocks(page: &Page) -> Vec<Value> {
@@ -606,15 +647,7 @@ fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
     if !backlinks.is_empty() {
         header.push(format!("Linked from: {}", backlinks.join(", ")));
     }
-    // Page links show the linked page's current title, as in the app.
-    let mut blocks = page_blocks(&page);
-    refresh_page_link_titles(&mut blocks, &|id| {
-        pages::get_page(conn, id)
-            .ok()
-            .filter(|p| p.deleted_at.is_none())
-            .map(|p| page_title(&p.title).to_string())
-    });
-    let body = blocks_to_markdown(&blocks);
+    let body = blocks_to_markdown(&markdown_blocks(conn, &page));
     let body = if body.trim().is_empty() {
         "(empty page)".to_string()
     } else {
@@ -703,6 +736,51 @@ fn update_page(conn: &mut Connection, args: &Value) -> ToolResult {
     }
     let title = title.unwrap_or(&page.title);
     Ok(format!("Updated “{}” (id {}).", page_title(title), page.id))
+}
+
+fn edit_page(conn: &mut Connection, args: &Value) -> ToolResult {
+    let page = active_page(conn, required_id(args, "page_id")?)?;
+    let edits = match args.get("edits") {
+        Some(Value::Array(edits)) if !edits.is_empty() => edits,
+        _ => return Err("Missing `edits`: a list of { old_text, new_text }.".into()),
+    };
+    let blocks = markdown_blocks(conn, &page);
+    let mut markdown = blocks_to_markdown(&blocks);
+    for (index, edit) in edits.iter().enumerate() {
+        let number = index + 1;
+        let (Some(old), Some(new)) = (arg_str(edit, "old_text"), arg_str(edit, "new_text")) else {
+            return Err(format!(
+                "Edit {number} needs `old_text` and `new_text`. Nothing was changed."
+            ));
+        };
+        if old.is_empty() {
+            return Err(format!(
+                "Edit {number}: `old_text` is empty. To add at the end, use append_to_page. Nothing was changed."
+            ));
+        }
+        match markdown.matches(old).count() {
+            1 => markdown = markdown.replacen(old, new, 1),
+            0 => {
+                return Err(format!(
+                    "Edit {number}: `old_text` is not in the page. Copy it exactly from read_page (earlier edits in this call apply first). Nothing was changed."
+                ));
+            }
+            count => {
+                return Err(format!(
+                    "Edit {number}: `old_text` appears {count} times; include more of the text around it so it appears once. Nothing was changed."
+                ));
+            }
+        }
+    }
+    let edited = splice_markdown_edit(&blocks, &markdown);
+    save_blocks(conn, page.id, &page.title, &edited)?;
+    let count = edits.len();
+    let noun = if count == 1 { "edit" } else { "edits" };
+    Ok(format!(
+        "Edited “{}” (id {}): {count} {noun} applied.",
+        page_title(&page.title),
+        page.id
+    ))
 }
 
 fn move_page_to_trash(conn: &mut Connection, args: &Value) -> ToolResult {

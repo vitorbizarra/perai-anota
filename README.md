@@ -253,7 +253,7 @@ perai-anota --mcp --db PATH  # uses another database file
 
 | Tools | |
 | --- | --- |
-| Pages | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `update_page`, `move_page_to_trash` |
+| Pages | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page_to_trash` |
 | Calendar | `list_events`, `create_event`, `update_event`, `delete_event` |
 
 Pages are exchanged as Markdown, and the assistant can read and set their labels and search by
@@ -598,7 +598,7 @@ perai-anota --mcp --db CAMINHO   # usa outro arquivo de banco
 
 | Ferramentas | |
 | --- | --- |
-| Páginas | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `update_page`, `move_page_to_trash` |
+| Páginas | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page_to_trash` |
 | Calendário | `list_events`, `create_event`, `update_event`, `delete_event` |
 
 As páginas trafegam em Markdown, e o assistente lê e define as etiquetas e busca por elas. O
