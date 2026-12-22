@@ -232,7 +232,10 @@ For **Claude Desktop**, quit it completely, click **Connect** in **Settings → 
 it again. The app adds only its own entry to Claude's settings file, and keeps a copy of the file as
 it was next to it (`claude_desktop_config.perai-backup.json`). **Disconnect** takes the entry out.
 
-The same screen has ready-to-paste setup for Claude Code, Codex, Gemini CLI, VS Code (Copilot) and
+**VS Code (Copilot)**, **Cursor** and **LM Studio** also connect with one click: the assistant opens
+and asks you to confirm.
+
+The same screen has ready-to-paste setup for Claude Code, Codex, Gemini CLI, the ChatGPT desktop app and
 other apps that support local (stdio) MCP servers, with the path of your installed executable.
 
 <table>
@@ -577,8 +580,11 @@ Integrações** e abra-o de novo. O app acrescenta só a própria entrada ao arq
 Claude e guarda ao lado uma cópia de como ele estava (`claude_desktop_config.perai-backup.json`).
 **Desconectar** retira a entrada.
 
-A mesma tela tem a configuração pronta para colar no Claude Code, Codex, Gemini CLI, VS Code
-(Copilot) e outros apps compatíveis com servidores MCP locais (stdio), já com o caminho do
+O **VS Code (Copilot)**, o **Cursor** e o **LM Studio** também se conectam com um clique: o
+assistente abre e pede a sua confirmação.
+
+A mesma tela tem a configuração pronta para colar no Claude Code, Codex, Gemini CLI, no app do
+ChatGPT para computador e em outros apps compatíveis com servidores MCP locais (stdio), já com o caminho do
 executável instalado.
 
 <table>

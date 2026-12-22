@@ -1,8 +1,20 @@
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 
 import type { AppInfo } from "../api/app";
+import type { LinkAssistant } from "../api/assistants";
 import { t, type MessageKey } from "../i18n";
 import { AlertIcon, CheckIcon, CopyIcon } from "../sidebar/icons";
+import {
+  ClaudeCodeIcon,
+  ClaudeIcon,
+  CodexIcon,
+  CopilotIcon,
+  CursorIcon,
+  GeminiIcon,
+  LmStudioIcon,
+  OpenAiIcon,
+} from "../ui/brandIcons";
+import { AssistantConnection } from "./AssistantConnection";
 import { ClaudeDesktopConnection } from "./ClaudeDesktopConnection";
 
 const COPIED_FEEDBACK_MS = 2000;
@@ -43,6 +55,9 @@ interface ClientGuide {
   id: string;
   /** Product names are not translated. */
   name: string;
+  icon?: ComponentType;
+  /** Installs the server from a link, in one click. */
+  link?: LinkAssistant;
   steps: MessageKey;
   /** False for apps that only reach remote MCP servers by URL. */
   supported: boolean;
@@ -67,6 +82,7 @@ const CLIENTS: ClientGuide[] = [
   {
     id: "claude-desktop",
     name: "Claude Desktop",
+    icon: ClaudeIcon,
     steps: "mcpClaudeDesktopSteps",
     supported: true,
     snippets: (exe) => [{ code: mcpServersJson(exe) }],
@@ -74,6 +90,7 @@ const CLIENTS: ClientGuide[] = [
   {
     id: "claude-code",
     name: "Claude Code",
+    icon: ClaudeCodeIcon,
     steps: "mcpClaudeCodeSteps",
     supported: true,
     snippets: (exe) => [{ code: `claude mcp add ${SERVER_NAME} -- "${exe}" ${SERVER_ARG}` }],
@@ -81,6 +98,7 @@ const CLIENTS: ClientGuide[] = [
   {
     id: "codex",
     name: "Codex",
+    icon: CodexIcon,
     steps: "mcpCodexSteps",
     supported: true,
     snippets: (exe) => [
@@ -95,6 +113,7 @@ const CLIENTS: ClientGuide[] = [
   {
     id: "gemini-cli",
     name: "Gemini CLI",
+    icon: GeminiIcon,
     steps: "mcpGeminiCliSteps",
     supported: true,
     snippets: (exe) => [
@@ -103,8 +122,22 @@ const CLIENTS: ClientGuide[] = [
     ],
   },
   {
+    id: "chatgpt",
+    name: "ChatGPT",
+    icon: OpenAiIcon,
+    steps: "mcpChatGptSteps",
+    supported: true,
+    snippets: (exe) => [
+      { label: "mcpSnippetName", code: SERVER_NAME },
+      { label: "mcpSnippetCommandField", code: exe },
+      { label: "mcpSnippetArgument", code: SERVER_ARG },
+    ],
+  },
+  {
     id: "vscode",
     name: "VS Code (Copilot)",
+    icon: CopilotIcon,
+    link: "vscode",
     steps: "mcpVsCodeSteps",
     supported: true,
     snippets: (exe) => [
@@ -112,15 +145,27 @@ const CLIENTS: ClientGuide[] = [
     ],
   },
   {
-    id: "chatgpt",
-    name: "ChatGPT",
-    steps: "mcpChatGptSteps",
-    supported: false,
-    snippets: (exe) => [{ label: "mcpSnippetFields", code: commandFields(exe) }],
+    id: "cursor",
+    name: "Cursor",
+    icon: CursorIcon,
+    link: "cursor",
+    steps: "mcpCursorSteps",
+    supported: true,
+    snippets: (exe) => [{ code: mcpServersJson(exe) }],
+  },
+  {
+    id: "lmstudio",
+    name: "LM Studio",
+    icon: LmStudioIcon,
+    link: "lmstudio",
+    steps: "mcpLmStudioSteps",
+    supported: true,
+    snippets: (exe) => [{ code: mcpServersJson(exe) }],
   },
   {
     id: "gemini-app",
     name: "Gemini (app)",
+    icon: GeminiIcon,
     steps: "mcpGeminiAppSteps",
     supported: false,
     snippets: () => [],
@@ -183,6 +228,7 @@ export function IntegrationsSection({ info }: { info: AppInfo | null }) {
               className={c.id === client.id ? "chip active" : "chip"}
               onClick={() => setClientId(c.id)}
             >
+              {c.icon && <c.icon />}
               {clientName(c)}
               {!c.supported && <span className="chip-note">{t("mcpRemoteOnly")}</span>}
             </button>
@@ -196,9 +242,13 @@ export function IntegrationsSection({ info }: { info: AppInfo | null }) {
               <p className="settings-description">{t("mcpRemoteOnlyDescription")}</p>
             </div>
           )}
-          {client.id === "claude-desktop" ? (
+          {client.id === "claude-desktop" || client.link ? (
             <>
-              <ClaudeDesktopConnection />
+              {client.link ? (
+                <AssistantConnection key={client.id} client={client.link} name={client.name} />
+              ) : (
+                <ClaudeDesktopConnection />
+              )}
               <details className="mcp-manual">
                 <summary>{t("mcpManualSetup")}</summary>
                 {manualSteps}

@@ -1,4 +1,5 @@
 pub mod app_paths;
+mod assistants;
 mod auto_backup;
 mod background;
 mod claude_desktop;
@@ -208,6 +209,7 @@ pub fn run() {
             updater::check_for_update,
             updater::install_update,
             window_guard::acknowledge_close,
+            assistants::connect_assistant,
             claude_desktop::claude_desktop_status,
             claude_desktop::connect_claude_desktop,
             claude_desktop::disconnect_claude_desktop,

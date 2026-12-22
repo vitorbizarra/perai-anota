@@ -24,6 +24,8 @@ tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 # Ordered, so editing another app's settings file keeps its keys where they were.
 serde_json = { version = "1", features = ["preserve_order"] }
+# Links that install the MCP server in an assistant carry its settings in base64.
+base64 = "0.23"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 tauri-plugin-dialog = "2.9.0"
 pulldown-cmark = { version = "0.13.6", default-features = false }
