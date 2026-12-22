@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react";
 import type { Block, BlockNoteEditor } from "@blocknote/core";
 
+import { extractPlainText } from "./plainText";
 
 /**
  * Notion-style block selection on top of BlockNote:
@@ -436,8 +437,9 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
           return;
         }
       }
-      // Copy, cut and select-all go to the editor, which holds the same blocks.
-      if (mod && ["c", "x"].includes(event.key.toLowerCase()) && editorRange) return;
+      // Copy and cut arrive as clipboard events: the editor handles them when its
+      // selection holds the same blocks, and handleClipboard when it does not.
+      if (mod && ["c", "x"].includes(event.key.toLowerCase())) return;
       if (mod && event.key.toLowerCase() === "a") {
         clear();
         return;
@@ -446,6 +448,24 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
       if (event.key.length === 1 && !mod) {
         stop();
         clear();
+      }
+    };
+
+    // BlockNote refuses a selection that starts and ends in the same block, and
+    // one at blocks without text: the selected blocks are copied from here then.
+    const handleClipboard = (event: ClipboardEvent) => {
+      if (!selected || editorRange || !event.clipboardData) return;
+      if (!root.contains(document.activeElement)) return;
+      const blocks = selected.ids.map((id) => editor.getBlock(id)).filter((block) => block !== undefined);
+      if (blocks.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.clipboardData.setData("blocknote/html", editor.blocksToFullHTML(blocks));
+      event.clipboardData.setData("text/html", editor.blocksToHTMLLossy(blocks));
+      event.clipboardData.setData("text/plain", extractPlainText(blocks));
+      if (event.type === "cut") {
+        clear();
+        editor.removeBlocks(blocks);
       }
     };
 
@@ -491,6 +511,8 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
     window.addEventListener("keydown", noteEscape, true);
     window.addEventListener("keydown", handleSelectionKeys, true);
     window.addEventListener("keydown", handleEscape);
+    document.addEventListener("copy", handleClipboard, true);
+    document.addEventListener("cut", handleClipboard, true);
     window.addEventListener("resize", handleResize);
     return () => {
       root.removeEventListener(SELECT_BLOCK_EVENT, handleSelectRequest);
@@ -498,6 +520,8 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
       window.removeEventListener("keydown", noteEscape, true);
       window.removeEventListener("keydown", handleSelectionKeys, true);
       window.removeEventListener("keydown", handleEscape);
+      document.removeEventListener("copy", handleClipboard, true);
+      document.removeEventListener("cut", handleClipboard, true);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
