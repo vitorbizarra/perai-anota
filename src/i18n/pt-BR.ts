@@ -492,6 +492,8 @@ export const ptBR = {
   labels: "Etiquetas",
   editPageLabels: "Etiquetas da página",
   removeLabel: "Tirar “{name}” da página",
+  tableSortAscending: "Ordenar crescente",
+  tableSortDescending: "Ordenar decrescente",
   labelSearchPlaceholder: "Buscar ou criar etiqueta",
   createLabel: "Criar “{name}”",
   labelsEmpty: "Nenhuma etiqueta ainda. Digite um nome para criar a primeira.",

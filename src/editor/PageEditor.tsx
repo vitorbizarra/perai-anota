@@ -50,6 +50,8 @@ import { PageLabels, type LabelActions } from "./PageLabels";
 import { withCurrentLinkTitles } from "./pageLinks";
 import { openNextMathEditor } from "./math";
 import { editNextQuiz } from "./Quiz";
+import { TableHandles } from "./TableMenu";
+import { insertTable } from "./tableWidth";
 import { storeQuizOptions } from "./quizFormat";
 
 interface PageEditorProps {
@@ -363,6 +365,9 @@ export function PageEditor(props: PageEditorProps) {
       getDefaultReactSlashMenuItems(editor),
       getMultiColumnSlashMenuItems(editor),
     );
+    // Tables start with a header row and as wide as the page.
+    const table = items.find((item) => (item as { key?: string }).key === "table");
+    if (table) table.onItemClick = () => insertTable(editor);
     // Right after "Paragraph", inside the same group.
     const paragraph = editor.dictionary.slash_menu.paragraph.title;
     const index = items.findIndex((item) => item.title === paragraph) + 1;
@@ -555,9 +560,11 @@ export function PageEditor(props: PageEditorProps) {
           editable={!readOnly}
           slashMenu={false}
           sideMenu={false}
+          tableHandles={false}
         >
           {!readOnly && (
             <>
+              <TableHandles />
               <SuggestionMenuController triggerCharacter="/" getItems={getSlashMenuItems} />
               <SuggestionMenuController
                 triggerCharacter="@"

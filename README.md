@@ -42,7 +42,7 @@ live in a single SQLite file that you can back up or move whenever you want.
 #### ✍️ Write
 
 - **Block editor**: headings, lists, to-dos, quotes, code with syntax highlighting, columns, and
-  tables with merged and colored cells, with a `/` menu, Markdown shortcuts and undo/redo.
+  tables with merged and colored cells and sorting by column, with a `/` menu, Markdown shortcuts and undo/redo.
 - **For developers**: LaTeX formulas (`/formula`, in their own line or inside a sentence),
   Mermaid diagrams from a `mermaid` code block, and a **focus mode**
   (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) that leaves only the text. In Markdown they are
@@ -385,7 +385,7 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 #### ✍️ Escreva
 
 - **Editor de blocos**: títulos, listas, tarefas, citações, código com destaque de sintaxe,
-  colunas e tabelas com células mescladas e coloridas, com menu `/`, atalhos de Markdown e
+  colunas e tabelas com células mescladas e coloridas e ordenação por coluna, com menu `/`, atalhos de Markdown e
   desfazer/refazer.
 - **Para devs**: fórmulas em LaTeX (`/fórmula`, em linha própria ou no meio da frase),
   diagramas Mermaid a partir de um bloco de código `mermaid` e um **modo foco**

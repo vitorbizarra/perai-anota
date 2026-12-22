@@ -1,4 +1,6 @@
-import type { BlockNoteEditor, TableContent } from "@blocknote/core";
+import type { BlockNoteEditor, PartialBlock, TableContent } from "@blocknote/core";
+
+import { inlineToText } from "./plainText";
 
 type AnyEditor = BlockNoteEditor<any, any, any>;
 
@@ -39,8 +41,8 @@ export function fitTableToWidth(editor: AnyEditor, id: string): void {
   );
   if (block?.type !== "table" || !wrapper) return;
   const style = getComputedStyle(wrapper);
-  // One pixel for the table's outer border, half of which falls outside the columns.
-  const available = wrapper.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 1;
+  // The table's own border, a pixel on each side, goes around the columns.
+  const available = wrapper.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 2;
   // Columns never resized have no saved width: take the one on screen.
   const columns = wrapper.querySelectorAll("colgroup > col");
   const content = block.content as TableContent<any, any>;
@@ -49,5 +51,41 @@ export function fitTableToWidth(editor: AnyEditor, id: string): void {
   editor.updateBlock(block, {
     type: "table",
     content: { ...content, columnWidths: fitWidths(widths, available) },
+  });
+}
+
+/** What BlockNote's table takes at its right, for the button that adds columns, and its border. */
+const TABLE_EXTRA_WIDTH = 24;
+
+/**
+ * Inserts a table with a header row, as wide as the page: in place of the
+ * cursor's line when it is empty, else after it. The cursor goes to its first
+ * cell. All in one step, so one undo takes it back.
+ */
+export function insertTable(editor: AnyEditor): void {
+  const current = editor.getTextCursorPosition().block;
+  // Measured on the cursor's line, which is as wide as the table's place.
+  const line = editor.domElement?.querySelector<HTMLElement>(
+    `.bn-block-outer[data-id="${CSS.escape(current.id)}"] .bn-block-content`,
+  );
+  const available = (line?.clientWidth ?? 0) - TABLE_EXTRA_WIDTH;
+  const row = () => ({ cells: ["", "", ""] });
+  const table: PartialBlock<any, any, any> = {
+    type: "table",
+    content: {
+      type: "tableContent",
+      headerRows: 1,
+      columnWidths: available > 0 ? fitWidths([1, 1, 1], available) : undefined,
+      rows: [row(), row(), row()],
+    },
+  };
+  editor.transact(() => {
+    const empty = current.type === "paragraph" && inlineToText(current.content).trim() === "";
+    const [inserted] = empty
+      ? editor.replaceBlocks([current], [table]).insertedBlocks
+      : editor.insertBlocks([table], current, "after");
+    // A line to go on writing, when the table ends the page.
+    if (!editor.getNextBlock(inserted.id)) editor.insertBlocks([{ type: "paragraph" }], inserted.id, "after");
+    editor.setTextCursorPosition(inserted.id, "start");
   });
 }

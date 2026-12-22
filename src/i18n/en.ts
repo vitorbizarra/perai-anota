@@ -491,6 +491,8 @@ export const en: Record<MessageKey, string> = {
   labels: "Labels",
   editPageLabels: "Page labels",
   removeLabel: "Remove “{name}” from the page",
+  tableSortAscending: "Sort ascending",
+  tableSortDescending: "Sort descending",
   labelSearchPlaceholder: "Search or create a label",
   createLabel: "Create “{name}”",
   labelsEmpty: "No labels yet. Type a name to create the first one.",
