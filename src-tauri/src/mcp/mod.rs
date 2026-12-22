@@ -17,7 +17,7 @@ const INSTRUCTIONS: &str = "Peraí, Anota! is the user's local notes app. Pages 
 workspaces and can be nested. Content is exchanged as Markdown; [[Page title]] links to the page with that title, or to one created when the link is clicked; $...$ and $$...$$ are LaTeX formulas a ```mermaid code block is drawn as a diagram, and a ```quiz code block is an interactive multiple-choice question: the question on the first lines, then one alternative per line as - [ ] (wrong) or - [x] (the one right answer), then > lines with the explanation shown after a wrong answer; $...$ formulas work inside it. To find a page the user mentions \
 (e.g. their book list), use search_pages, then read_page. To jot something down, prefer \
 append_to_page on a fitting page, or create_page. To change part of a page, read it and use edit_page, which \
-replaces pieces of its Markdown; update_page replaces the whole content. Deleting only moves pages to the trash. To-dos are - [ ] items: list_open_tasks gathers the unchecked ones of all pages and toggle_task checks one off. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
+replaces pieces of its Markdown; update_page replaces the whole content. move_page puts a page inside another one. Deleting only moves pages to the trash. To-dos are - [ ] items: list_open_tasks gathers the unchecked ones of all pages and toggle_task checks one off. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
 
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
@@ -191,7 +191,7 @@ mod tests {
         let mut s = server();
         let response = request(&mut s, 1, "tools/list", json!({}));
         let tools = response["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 15);
+        assert_eq!(tools.len(), 16);
         for tool in tools {
             assert!(tool["name"].is_string());
             assert_eq!(tool["inputSchema"]["type"], "object");
@@ -477,6 +477,54 @@ mod tests {
         assert!(error);
         let (tree, _) = tool(&mut s, "list_pages", json!({ "workspace": work.id }));
         assert!(tree.contains("Reunião"));
+    }
+
+    #[test]
+    fn move_page_changes_the_parent_or_the_workspace() {
+        let mut s = server();
+        let work = crate::db::workspaces::create_workspace(&s.conn, "Trabalho").unwrap();
+        let releases = created_id(&tool(&mut s, "create_page", json!({ "title": "Releases" })).0);
+        let page = created_id(
+            &tool(
+                &mut s,
+                "create_page",
+                json!({ "title": "0.1.0", "content": "Notas" }),
+            )
+            .0,
+        );
+
+        let (text, error) = tool(
+            &mut s,
+            "move_page",
+            json!({ "page_id": page, "parent_page_id": releases }),
+        );
+        assert!(!error, "{text}");
+        assert!(text.contains("now at “Releases / 0.1.0”"), "{text}");
+        let (read, _) = tool(&mut s, "read_page", json!({ "page_id": page }));
+        assert!(read.ends_with("Notas"), "{read}");
+
+        // Not inside its own subpage, nor nowhere in particular.
+        let (text, error) = tool(
+            &mut s,
+            "move_page",
+            json!({ "page_id": releases, "parent_page_id": page }),
+        );
+        assert!(error && text.contains("inside itself"), "{text}");
+        let (text, error) = tool(&mut s, "move_page", json!({ "page_id": page }));
+        assert!(error && text.starts_with("Say where to"), "{text}");
+
+        // The subpages go along to another workspace.
+        let (text, error) = tool(
+            &mut s,
+            "move_page",
+            json!({ "page_id": releases, "workspace": "trabalho" }),
+        );
+        assert!(!error, "{text}");
+        let (tree, _) = tool(&mut s, "list_pages", json!({ "workspace": work.id }));
+        assert!(
+            tree.contains("- Releases") && tree.contains("  - 0.1.0"),
+            "{tree}"
+        );
     }
 
     #[test]

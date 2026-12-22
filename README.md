@@ -253,7 +253,7 @@ perai-anota --mcp --db PATH  # uses another database file
 
 | Tools | |
 | --- | --- |
-| Pages | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page_to_trash` |
+| Pages | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page`, `move_page_to_trash` |
 | Tasks | `list_open_tasks`, `toggle_task` |
 | Calendar | `list_events`, `create_event`, `update_event`, `delete_event` |
 
@@ -599,7 +599,7 @@ perai-anota --mcp --db CAMINHO   # usa outro arquivo de banco
 
 | Ferramentas | |
 | --- | --- |
-| Páginas | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page_to_trash` |
+| Páginas | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page`, `move_page_to_trash` |
 | Tarefas | `list_open_tasks`, `toggle_task` |
 | Calendário | `list_events`, `create_event`, `update_event`, `delete_event` |
 

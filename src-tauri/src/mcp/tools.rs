@@ -208,6 +208,21 @@ pub fn definitions() -> Value {
             "annotations": { "readOnlyHint": false, "destructiveHint": true }
         },
         {
+            "name": "move_page",
+            "title": "Move page",
+            "description": "Moves a page, with its subpages, inside another page or to the top level of a workspace, after the pages already there. Its content, links and history stay the same.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "page_id": page_id_arg,
+                    "parent_page_id": { "type": "integer", "description": "Move the page inside this page (its workspace is used)." },
+                    "workspace": { "type": ["string", "integer"], "description": "Without parent_page_id: move the page to the top level of this workspace (name or id)." }
+                },
+                "required": ["page_id"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false }
+        },
+        {
             "name": "move_page_to_trash",
             "title": "Move page to trash",
             "description": "Moves a page and its subpages to the trash. The user can restore them from the app.",
@@ -287,6 +302,7 @@ pub fn call(conn: &mut Connection, name: &str, args: &Value) -> Option<ToolResul
         "append_to_page" => append_to_page(conn, args),
         "update_page" => update_page(conn, args),
         "edit_page" => edit_page(conn, args),
+        "move_page" => move_page(conn, args),
         "move_page_to_trash" => move_page_to_trash(conn, args),
         "list_open_tasks" => list_open_tasks(conn, args),
         "toggle_task" => toggle_task(conn, args),
@@ -305,6 +321,7 @@ fn db_error(error: crate::db::Error) -> String {
     match error {
         crate::db::Error::PageNotFound => "Page not found. Use search_pages to find its id.".into(),
         crate::db::Error::ParentNotFound => "Parent page not found (or it is in the trash).".into(),
+        crate::db::Error::InvalidMove => "A page cannot be moved inside itself or one of its subpages.".into(),
         crate::db::Error::WorkspaceNotFound => "Workspace not found. Use list_workspaces.".into(),
         crate::db::Error::EventNotFound => "Event not found. Use list_events to find its id.".into(),
         crate::db::Error::InvalidEventDate => "Invalid date or time: dates are YYYY-MM-DD and times HH:MM (24 hours); the end cannot be before the start, and end_time needs start_time.".into(),
@@ -901,6 +918,29 @@ fn edit_page(conn: &mut Connection, args: &Value) -> ToolResult {
         "Edited “{}” (id {}): {count} {noun} applied.",
         page_title(&page.title),
         page.id
+    ))
+}
+
+fn move_page(conn: &mut Connection, args: &Value) -> ToolResult {
+    let page = active_page(conn, required_id(args, "page_id")?)?;
+    let parent = arg_id(args, "parent_page_id")?
+        .map(|id| active_page(conn, id))
+        .transpose()?;
+    let workspace_id = match (&parent, args.get("workspace")) {
+        (Some(parent), _) => parent.workspace_id,
+        (None, None | Some(Value::Null)) => {
+            return Err("Say where to: give `parent_page_id` or `workspace`.".into());
+        }
+        (None, workspace) => resolve_workspace(conn, workspace)?.id,
+    };
+    pages::move_page_to(conn, page.id, workspace_id, parent.map(|p| p.id)).map_err(db_error)?;
+    let moved = active_page(conn, page.id)?;
+    Ok(format!(
+        "Moved “{}” (id {}). It is now at “{}” in workspace “{}”.",
+        page_title(&moved.title),
+        moved.id,
+        page_path(conn, &moved),
+        workspace_label(&workspace_by_id(conn, workspace_id)?)
     ))
 }
 
