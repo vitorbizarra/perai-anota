@@ -14,12 +14,12 @@ use crate::app_paths;
 
 /// The server's name in the file. Debug builds keep their own entry, so
 /// developing never replaces the installed app's.
-const SERVER_NAME: &str = if cfg!(debug_assertions) {
+pub(crate) const SERVER_NAME: &str = if cfg!(debug_assertions) {
     "perai-anota-dev"
 } else {
     "perai-anota"
 };
-const SERVER_ARG: &str = "--mcp";
+pub(crate) const SERVER_ARG: &str = "--mcp";
 const CONFIG_FILE: &str = "claude_desktop_config.json";
 const BACKUP_FILE: &str = "claude_desktop_config.perai-backup.json";
 

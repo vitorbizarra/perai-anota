@@ -75,6 +75,7 @@ import {
 } from "../dateFormats";
 import { CUSTOM_THEME_DEFAULTS, type CustomTheme } from "../customTheme";
 import { resolveTheme, type ThemePreference } from "../theme";
+import { NotionIcon, ObsidianIcon } from "../ui/brandIcons";
 import { SettingRow } from "../ui/SettingRow";
 import { ChoiceRow } from "./ChoiceRow";
 import { formatEventTime, languageWeekStart } from "../calendar/calendarDates";
@@ -1010,7 +1011,7 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
             }
           />
           <SettingRow
-            icon={<ArchiveIcon />}
+            icon={<NotionIcon />}
             title={t("importNotion")}
             description={t("importNotionDescription")}
             action={
@@ -1021,7 +1022,7 @@ function DataSection(props: SettingsDialogProps & { info: AppInfo | null }) {
             }
           />
           <SettingRow
-            icon={<NotebookIcon />}
+            icon={<ObsidianIcon />}
             title={t("importObsidian")}
             description={t("importObsidianDescription")}
             action={
@@ -1219,6 +1220,7 @@ function AboutSection({ info, onStartTour }: { info: AppInfo | null; onStartTour
       <details className="about-credits">
         <summary>{t("aboutCredits")}</summary>
         <p className="settings-description">{t("aboutIconCredit")}</p>
+        <p className="settings-description">{t("aboutBrandIconsCredit")}</p>
         <pre>{fluentEmojiLicense}</pre>
       </details>
     </section>

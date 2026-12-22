@@ -28,6 +28,15 @@ export function PlusIcon() {
   );
 }
 
+/** Arrows from the middle to both margins. */
+export function FitWidthIcon() {
+  return (
+    <svg {...common}>
+      <path d="M2 3v10M14 3v10M4.5 8h7M6.5 6l-2 2 2 2M9.5 6l2 2-2 2" />
+    </svg>
+  );
+}
+
 export function PencilIcon() {
   return (
     <svg {...common}>

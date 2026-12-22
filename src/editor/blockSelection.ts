@@ -1,6 +1,8 @@
 import { useEffect, type RefObject } from "react";
 import type { Block, BlockNoteEditor } from "@blocknote/core";
 
+import { extractPlainText } from "./plainText";
+
 /**
  * Notion-style block selection on top of BlockNote:
  *
@@ -435,8 +437,9 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
           return;
         }
       }
-      // Copy, cut and select-all go to the editor, which holds the same blocks.
-      if (mod && ["c", "x"].includes(event.key.toLowerCase()) && editorRange) return;
+      // Copy and cut arrive as clipboard events: the editor handles them when its
+      // selection holds the same blocks, and handleClipboard when it does not.
+      if (mod && ["c", "x"].includes(event.key.toLowerCase())) return;
       if (mod && event.key.toLowerCase() === "a") {
         clear();
         return;
@@ -448,11 +451,35 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
       }
     };
 
+    // BlockNote refuses a selection that starts and ends in the same block, and
+    // one at blocks without text: the selected blocks are copied from here then.
+    const handleClipboard = (event: ClipboardEvent) => {
+      if (!selected || editorRange || !event.clipboardData) return;
+      if (!root.contains(document.activeElement)) return;
+      const blocks = selected.ids.map((id) => editor.getBlock(id)).filter((block) => block !== undefined);
+      if (blocks.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.clipboardData.setData("blocknote/html", editor.blocksToFullHTML(blocks));
+      event.clipboardData.setData("text/html", editor.blocksToHTMLLossy(blocks));
+      event.clipboardData.setData("text/plain", extractPlainText(blocks));
+      if (event.type === "cut") {
+        clear();
+        editor.removeBlocks(blocks);
+      }
+    };
+
     // Esc in the editor selects the block holding the cursor, unless something
-    // in the editor (e.g. the slash menu) used it already.
+    // in the editor (e.g. the slash menu) used it already. BlockNote's own use
+    // of a spare Esc is to blur the editor, which select() undoes: that one is
+    // told apart by the focus, which menus leave where it was.
+    let escapeFromEditor = false;
+    const noteEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") escapeFromEditor = !selected && editor.isFocused();
+    };
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || selected) return;
-      if (!root.contains(document.activeElement) || !editor.isFocused()) return;
+      if (event.key !== "Escape" || !escapeFromEditor || selected) return;
+      if (event.defaultPrevented && editor.isFocused()) return;
       const id = editor.getTextCursorPosition().block.id;
       event.preventDefault();
       select({ ids: [id], anchor: id, head: id });
@@ -481,14 +508,20 @@ export function useBlockSelection(editor: AnyEditor, rootRef: RefObject<HTMLElem
     root.addEventListener(SELECT_BLOCK_EVENT, handleSelectRequest);
 
     document.addEventListener("mousedown", handleMouseDown, true);
+    window.addEventListener("keydown", noteEscape, true);
     window.addEventListener("keydown", handleSelectionKeys, true);
     window.addEventListener("keydown", handleEscape);
+    document.addEventListener("copy", handleClipboard, true);
+    document.addEventListener("cut", handleClipboard, true);
     window.addEventListener("resize", handleResize);
     return () => {
       root.removeEventListener(SELECT_BLOCK_EVENT, handleSelectRequest);
       document.removeEventListener("mousedown", handleMouseDown, true);
+      window.removeEventListener("keydown", noteEscape, true);
       window.removeEventListener("keydown", handleSelectionKeys, true);
       window.removeEventListener("keydown", handleEscape);
+      document.removeEventListener("copy", handleClipboard, true);
+      document.removeEventListener("cut", handleClipboard, true);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);

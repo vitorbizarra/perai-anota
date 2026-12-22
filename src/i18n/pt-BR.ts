@@ -188,6 +188,13 @@ export const ptBR = {
   claudeInvalid: "O arquivo de configuração do Claude tem um erro",
   claudeInvalidDescription:
     "Não foi possível entender o arquivo de configuração do Claude Desktop, então nada nele foi alterado. Corrija-o no Claude, em Configurações → Desenvolvedor → Editar configuração.",
+  assistantConnect: "Conectar ao {name}",
+  assistantConnectDescription: "O {name} abre e mostra o Peraí. Confirme a instalação por lá.",
+  assistantOpened: "Confirme no {name}",
+  assistantOpenedDescription: "Confirme a instalação no {name} e peça algo sobre suas notas. Se nada abriu, tente de novo.",
+  assistantNotFound: "{name} não encontrado",
+  assistantNotFoundDescription: "Instale o {name}, abra-o uma vez e tente de novo.",
+  assistantTryAgain: "Tentar de novo",
   mcpClaudeCodeSteps: "Rode este comando no terminal:",
   mcpChooseApp: "Escolha o app",
   mcpOtherApps: "Outros apps",
@@ -198,6 +205,9 @@ export const ptBR = {
   mcpSnippetCodexConfig: "Ou no arquivo ~/.codex/config.toml:",
   mcpSnippetGeminiConfig: "Ou no arquivo ~/.gemini/settings.json:",
   mcpSnippetVsCodeConfig: "No arquivo ~/.copilot/mcp-config.json:",
+  mcpSnippetName: "Nome:",
+  mcpSnippetCommandField: "Comando:",
+  mcpSnippetArgument: "Argumento:",
   mcpSnippetFields: "Comando (1ª linha) e argumento (2ª linha):",
   mcpSnippetJson: "Configuração em JSON (formato mais comum):",
   mcpCodexSteps:
@@ -207,11 +217,13 @@ export const ptBR = {
   mcpVsCodeSteps:
     "No VS Code com o GitHub Copilot, rode “MCP: Add Server” na paleta de comandos, escolha “Command (stdio)” e informe o comando e o argumento. Ou adicione a configuração abaixo ao arquivo global do Copilot.",
   mcpChatGptSteps:
-    "No ChatGPT web, os servidores MCP personalizados (modo desenvolvedor) aceitam apenas endereços remotos. Se o seu app desktop do ChatGPT tiver Configurações → MCP servers → Add server com a opção STDIO, use o comando e o argumento abaixo.",
+    "No app do ChatGPT para computador, abra Configurações → Servidores MCP → Adicionar servidor, escolha STDIO, copie os três campos abaixo, salve e reinicie. O ChatGPT no site e no celular não alcança o Peraí.",
   mcpGeminiAppSteps:
     "O app do Gemini (gemini.google.com) só adiciona apps personalizados por URL de servidor MCP remoto. Para usar o Gemini com o Peraí, use o Gemini CLI.",
+  mcpCursorSteps: "No Cursor, abra as configurações de MCP, adicione um servidor e cole a configuração abaixo. Se o arquivo já tiver “mcpServers”, adicione só a entrada “perai-anota”.",
+  mcpLmStudioSteps: "No LM Studio, edite o arquivo mcp.json e cole a configuração abaixo. Se o arquivo já tiver “mcpServers”, adicione só a entrada “perai-anota”.",
   mcpOtherSteps:
-    "Outros apps com suporte a MCP local (Cursor, Windsurf, LM Studio e outros) pedem um comando e argumentos, ou aceitam o mesmo JSON do Claude Desktop. Use os valores abaixo e consulte a documentação do app para saber onde colá-los.",
+    "Outros apps com suporte a MCP local (Windsurf e outros) pedem um comando e argumentos, ou aceitam o mesmo JSON do Claude Desktop. Use os valores abaixo e consulte a documentação do app para saber onde colá-los.",
   mcpPrivacyTitle: "O que o assistente pode fazer",
   mcpPrivacyDescription:
     "O app em si não envia suas páginas a lugar nenhum, mas o que o assistente lê ou escreve nas suas páginas passa pelos servidores dele, como qualquer conversa. Ele pode buscar, ler, criar, editar e mover páginas para a lixeira, mas nunca excluí-las de vez.",
@@ -232,6 +244,7 @@ export const ptBR = {
   aboutOpenSource: "Software livre, sob a licença GPL-3.0",
   aboutCredits: "Créditos",
   aboutIconCredit: "Ícone do app: pera do Fluent Emoji, © Microsoft Corporation, sob a licença MIT.",
+  aboutBrandIconsCredit: "Logos dos apps: Simple Icons (CC0) e Lobe Icons, © LobeHub, sob a licença MIT. As marcas pertencem aos seus donos.",
 
   updatesTitle: "Atualizações",
   updatesDescription: "Para saber se há uma versão nova, o app consulta a página de versões do projeto no GitHub. Nenhuma página ou dado seu é enviado.",
@@ -465,6 +478,7 @@ export const ptBR = {
   pageLinkMissing: "Esta página foi movida ou está na lixeira",
   restoreFromTrash: "Restaurar da lixeira",
   removeLink: "Remover link",
+  blockFitTable: "Ajustar à largura da página",
   blockTurnInto: "Transformar em",
   blockDuplicate: "Duplicar",
   blockCopy: "Copiar",

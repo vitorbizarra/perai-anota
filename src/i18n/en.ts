@@ -187,6 +187,13 @@ export const en: Record<MessageKey, string> = {
   claudeInvalid: "Claude's settings file has an error",
   claudeInvalidDescription:
     "Claude Desktop's settings file could not be understood, so nothing in it was changed. Fix it in Claude, under Settings → Developer → Edit Config.",
+  assistantConnect: "Connect to {name}",
+  assistantConnectDescription: "{name} opens and shows Perai. Confirm the installation there.",
+  assistantOpened: "Confirm in {name}",
+  assistantOpenedDescription: "Confirm the installation in {name} and ask for something in your notes. If nothing opened, try again.",
+  assistantNotFound: "{name} not found",
+  assistantNotFoundDescription: "Install {name}, open it once and try again.",
+  assistantTryAgain: "Try again",
   mcpClaudeCodeSteps: "Run this command in a terminal:",
   mcpChooseApp: "Choose the app",
   mcpOtherApps: "Other apps",
@@ -197,6 +204,9 @@ export const en: Record<MessageKey, string> = {
   mcpSnippetCodexConfig: "Or in the file ~/.codex/config.toml:",
   mcpSnippetGeminiConfig: "Or in the file ~/.gemini/settings.json:",
   mcpSnippetVsCodeConfig: "In the file ~/.copilot/mcp-config.json:",
+  mcpSnippetName: "Name:",
+  mcpSnippetCommandField: "Command:",
+  mcpSnippetArgument: "Argument:",
   mcpSnippetFields: "Command (1st line) and argument (2nd line):",
   mcpSnippetJson: "JSON configuration (most common format):",
   mcpCodexSteps:
@@ -206,11 +216,13 @@ export const en: Record<MessageKey, string> = {
   mcpVsCodeSteps:
     "In VS Code with GitHub Copilot, run “MCP: Add Server” from the Command Palette, choose “Command (stdio)” and enter the command and argument. Or add the configuration below to Copilot's global file.",
   mcpChatGptSteps:
-    "In ChatGPT on the web, custom MCP servers (developer mode) only accept remote addresses. If your ChatGPT desktop app has Settings → MCP servers → Add server with a STDIO option, use the command and argument below.",
+    "In the ChatGPT desktop app, open Settings → MCP servers → Add server, choose STDIO, copy the three fields below, save and restart it. ChatGPT on the web and on the phone cannot reach Perai.",
   mcpGeminiAppSteps:
     "The Gemini app (gemini.google.com) only adds custom apps by a remote MCP server URL. To use Gemini with Perai, use the Gemini CLI.",
+  mcpCursorSteps: "In Cursor, open the MCP settings, add a new server and paste the configuration below. If the file already has “mcpServers”, add just the “perai-anota” entry.",
+  mcpLmStudioSteps: "In LM Studio, edit the mcp.json file and paste the configuration below. If the file already has “mcpServers”, add just the “perai-anota” entry.",
   mcpOtherSteps:
-    "Other apps that support local MCP (Cursor, Windsurf, LM Studio and others) ask for a command and arguments, or accept the same JSON as Claude Desktop. Use the values below and check the app's documentation for where to paste them.",
+    "Other apps that support local MCP (Windsurf and others) ask for a command and arguments, or accept the same JSON as Claude Desktop. Use the values below and check the app's documentation for where to paste them.",
   mcpPrivacyTitle: "What the assistant can do",
   mcpPrivacyDescription:
     "The app itself never sends your pages anywhere, but whatever the assistant reads or writes in your pages goes through its servers, like any conversation. It can search, read, create, edit and move pages to the trash, but never delete them for good.",
@@ -231,6 +243,7 @@ export const en: Record<MessageKey, string> = {
   aboutOpenSource: "Free software, under the GPL-3.0 license",
   aboutCredits: "Credits",
   aboutIconCredit: "App icon: pear from Fluent Emoji, © Microsoft Corporation, under the MIT license.",
+  aboutBrandIconsCredit: "App logos: Simple Icons (CC0) and Lobe Icons, © LobeHub, under the MIT license. The marks belong to their owners.",
 
   updatesTitle: "Updates",
   updatesDescription: "To find out whether there is a new version, the app reads the project's releases page on GitHub. None of your pages or data is sent.",
@@ -464,6 +477,7 @@ export const en: Record<MessageKey, string> = {
   pageLinkMissing: "This page was moved or is in the trash",
   restoreFromTrash: "Restore from trash",
   removeLink: "Remove link",
+  blockFitTable: "Fit to page width",
   blockTurnInto: "Turn into",
   blockDuplicate: "Duplicate",
   blockCopy: "Copy",
