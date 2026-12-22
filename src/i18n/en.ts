@@ -1,4 +1,5 @@
-import type { MessageKey } from "./pt-BR";
+import type { MessageKey } from "./pt-BR";  aboutBrandIconsCredit: "App logos: Simple Icons (CC0) and Lobe Icons, © LobeHub, under the MIT license. The marks belong to their owners.",
+
 
 // English UI text. Typed against the pt-BR keys, so a missing key fails the build.
 export const en: Record<MessageKey, string> = {

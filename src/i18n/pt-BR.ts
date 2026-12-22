@@ -1,4 +1,5 @@
-// All user-facing UI text lives here. Components reference these keys only.
+// All user-facing UI text lives here. Components reference these keys only.  aboutBrandIconsCredit: "Logos dos apps: Simple Icons (CC0) e Lobe Icons, © LobeHub, sob a licença MIT. As marcas pertencem aos seus donos.",
+
 export const ptBR = {
   appName: "Peraí, Anota!",
 
