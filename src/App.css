@@ -2260,9 +2260,100 @@ body.is-selecting-blocks {
 
 .quiz-question {
   font-size: 15px;
-  font-weight: 600;
   line-height: 1.5;
+}
+
+.quiz-question > .quiz-text {
+  font-weight: 600;
+}
+
+/* A question or an explanation: text, tables, code and formulas. */
+.quiz-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.quiz-text {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.quiz-inline-code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.88em;
+  font-weight: 400;
+}
+
+.quiz-code {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-sidebar);
+  font-size: 13px;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.quiz-explanation .quiz-code {
+  background: var(--bg);
+}
+
+.quiz-code code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+.quiz-code span {
+  color: var(--shiki-light);
+}
+
+:root[data-theme="dark"] .quiz-code span {
+  color: var(--shiki-dark);
+}
+
+.quiz-table-scroll {
+  overflow-x: auto;
+}
+
+/* Like the page's tables, below. */
+.quiz .quiz-table {
+  width: auto;
+  border: 1px solid var(--border);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.quiz-table :is(th, td) {
+  min-width: 48px;
+  padding: 6px 12px;
+  border: solid var(--border);
+  border-width: 0 1px 1px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.quiz-table :is(th, td):last-child {
+  border-right-width: 0;
+}
+
+.quiz-table > :last-child > tr:last-child > * {
+  border-bottom-width: 0;
+}
+
+.quiz-table th {
+  background: var(--bg-sidebar);
+  font-weight: 600;
 }
 
 .quiz-empty {
@@ -2370,12 +2461,14 @@ body.is-selecting-blocks {
 
 .quiz-result-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
 }
 
 .quiz-result-title {
+  flex: 1;
+  min-width: 140px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -2383,11 +2476,12 @@ body.is-selecting-blocks {
 .quiz-explanation {
   font-size: 13px;
   line-height: 1.55;
-  white-space: pre-wrap;
 }
 
 .quiz-math .katex-display {
   margin: 4px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 /* Editing a quiz. */
@@ -2429,6 +2523,132 @@ body.is-selecting-blocks {
 
 .quiz-input:focus {
   border-color: var(--accent);
+}
+
+.quiz-content-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quiz-content-editor .quiz-input {
+  display: block;
+  /* Grows with the text, where the webview can. */
+  field-sizing: content;
+  max-height: 320px;
+}
+
+.quiz-insert {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A table, code or a formula being edited inside a question. */
+.quiz-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.quiz-part:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+}
+
+.quiz-part-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.quiz-part-title {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.quiz-part .code-language-button {
+  position: static;
+  margin-left: -8px;
+  opacity: 1;
+  font-weight: 600;
+}
+
+.quiz-part .code-language-button:hover {
+  background: var(--bg-hover);
+}
+
+.quiz-content-editor .quiz-code-input {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+.quiz-math-preview {
+  text-align: center;
+}
+
+.quiz .quiz-table-edit {
+  width: 100%;
+}
+
+.quiz-table-edit :is(th, td) {
+  position: relative;
+  min-width: 90px;
+  padding: 0;
+}
+
+.quiz-table-edit input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 26px 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+
+.quiz-table-edit input:focus {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.quiz-table-remove {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.quiz-table-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.quiz-table-edit th:hover > .quiz-table-remove,
+.quiz-table-edit tr:hover > td > .quiz-table-remove {
+  opacity: 1;
+}
+
+.quiz-table-remove:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .quiz-edit-options {
@@ -9287,8 +9507,15 @@ kbd {
     color: #1f1f1f;
   }
 
-  .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] .shiki {
+  .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] .shiki,
+  :root[data-theme="dark"] .quiz-code span {
     color: var(--shiki-light);
+  }
+
+  /* The header's tint is part of the table, not a background to save ink on. */
+  .bn-container .bn-editor [data-content-type="table"] th,
+  .quiz-table th {
+    print-color-adjust: exact;
   }
 
   .bn-container[data-color-scheme] .bn-block-content[data-content-type="codeBlock"] > div > select,

@@ -855,3 +855,20 @@ export function QuizIcon() {
     </svg>
   );
 }
+
+export function TableIcon() {
+  return (
+    <svg {...common}>
+      <rect x="2" y="3" width="12" height="10" rx="1.5" />
+      <path d="M2 6.5h12M6.5 6.5V13" />
+    </svg>
+  );
+}
+
+export function CodeIcon() {
+  return (
+    <svg {...common}>
+      <path d="M5 4.5L1.5 8 5 11.5M11 4.5L14.5 8 11 11.5M9 3.5l-2 9" />
+    </svg>
+  );
+}

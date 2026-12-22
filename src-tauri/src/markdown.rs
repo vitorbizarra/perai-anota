@@ -1152,8 +1152,10 @@ pub fn refresh_page_link_titles(blocks: &mut [Value], title_of: &impl Fn(i64) ->
 /// ````
 ///
 /// The lines before the first alternative are the question; `- [x]` marks the
-/// right alternative; `>` lines are the explanation shown after a wrong answer.
-/// Mirrors `src/editor/quizFormat.ts`.
+/// right alternative; `>` lines are the explanation. The question and the
+/// explanation may hold tables, code fences and `$$` formulas, kept as written
+/// (`src/editor/quizMarkup.ts` draws them); inside code and formulas no line is
+/// an alternative or an explanation. Mirrors `src/editor/quizFormat.ts`.
 const QUIZ_LANGUAGE: &str = "quiz";
 
 struct Quiz {
@@ -1211,13 +1213,46 @@ fn quiz_option(line: &str) -> Option<(bool, &str)> {
     Some((right, text.trim()))
 }
 
+/// The line that closes the code fence or `$$` formula opened at `lines[open]`,
+/// or `None` when that line opens none, or nothing closes it.
+fn quiz_verbatim_end(lines: &[&str], open: usize) -> Option<usize> {
+    let line = lines[open].trim();
+    let closes: Box<dyn Fn(&str) -> bool> = if line == "$$" {
+        Box::new(|line| line == "$$")
+    } else {
+        let mark = line.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+        let length = line.chars().take_while(|c| *c == mark).count();
+        // Backticks later in the line make it text with inline code.
+        if length < 3 || line[length..].contains('`') {
+            return None;
+        }
+        Box::new(move |line| line.len() >= length && line.chars().all(|c| c == mark))
+    };
+    (open + 1..lines.len()).find(|&index| closes(lines[index].trim()))
+}
+
 fn quiz_from_markdown(text: &str) -> Value {
     let mut question: Vec<&str> = Vec::new();
     let mut options = Vec::new();
     let mut correct = -1;
     let mut explanation: Vec<&str> = Vec::new();
-    for line in text.lines() {
-        if let Some((right, option)) = quiz_option(line) {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut verbatim_end = None;
+    for (index, &line) in lines.iter().enumerate() {
+        if verbatim_end.is_none() {
+            verbatim_end = quiz_verbatim_end(&lines, index);
+        }
+        if let Some(end) = verbatim_end {
+            let part = if options.is_empty() {
+                &mut question
+            } else {
+                &mut explanation
+            };
+            part.push(line.trim_end());
+            if index == end {
+                verbatim_end = None;
+            }
+        } else if let Some((right, option)) = quiz_option(line) {
             if right && correct < 0 {
                 correct = options.len() as i64;
             }
@@ -1244,9 +1279,9 @@ fn quiz_to_markdown(props: &Value) -> String {
     let quiz = Quiz::from_props(props);
     let mut lines: Vec<String> = quiz
         .question
+        .trim()
         .lines()
-        .map(|line| line.trim().to_string())
-        .filter(|line| !line.is_empty())
+        .map(|line| line.trim_end().to_string())
         .collect();
     for (index, option) in quiz.options.iter().enumerate() {
         let mark = if index as i64 == quiz.correct {
@@ -1267,6 +1302,28 @@ fn quiz_to_markdown(props: &Value) -> String {
     let body = lines.join("\n");
     let fence = code_fence(&body);
     format!("{fence}{QUIZ_LANGUAGE}\n{body}\n{fence}")
+}
+
+/// The words of a quiz's question or explanation, for the search: without code
+/// fences, `$$` marks and the bars and dashes of tables.
+fn quiz_plain_text(text: &str) -> String {
+    let words: Vec<String> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with("```") && !line.starts_with("~~~") && *line != "$$")
+        .filter(|line| !(line.contains("--") && line.chars().all(|c| "|:- ".contains(c))))
+        .map(|line| match line.strip_prefix('|') {
+            Some(row) => row
+                .split('|')
+                .map(str::trim)
+                .filter(|cell| !cell.is_empty())
+                .collect::<Vec<_>>()
+                .join(" "),
+            None => line.to_string(),
+        })
+        .filter(|line| !line.is_empty())
+        .collect();
+    words.join("\n")
 }
 
 /// Renders BlockNote blocks as Markdown.
@@ -1309,9 +1366,9 @@ fn collect_plain_text(blocks: &[Value], lines: &mut Vec<String>) {
         } else if block["type"] == "quiz" {
             // A quiz is found by its question, alternatives and explanation.
             let quiz = Quiz::from_props(&block["props"]);
-            let text: Vec<String> = std::iter::once(quiz.question)
+            let text: Vec<String> = std::iter::once(quiz_plain_text(&quiz.question))
                 .chain(quiz.options)
-                .chain(std::iter::once(quiz.explanation))
+                .chain(std::iter::once(quiz_plain_text(&quiz.explanation)))
                 .map(|part| part.trim().to_string())
                 .filter(|part| !part.is_empty())
                 .collect();
@@ -1731,6 +1788,36 @@ Depois"
             "Paris é a capital desde 987.\n\nLyon é a terceira maior cidade."
         );
         assert_eq!(blocks_to_markdown(&blocks), markdown);
+    }
+
+    #[test]
+    fn quizzes_hold_tables_code_and_formulas() {
+        let question = "O que imprime?\n\n```js\nif (ok) {\n  - [ ] a\n\n  > b\n}\n```\n\n| a | b |\n| --- | :-: |\n| 1 | 2 |\n\n$$\nx\n> 0\n$$";
+        let explanation = "Veja:\n\n```\n  - [x] nada\n```";
+        let quoted = explanation
+            .lines()
+            .map(|line| format!("> {line}").trim_end().to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        let markdown = format!("````quiz\n{question}\n- [x] `1`\n- [ ] 2\n{quoted}\n````");
+        let blocks = markdown_to_blocks(&markdown);
+        assert_eq!(types(&blocks), vec!["quiz"]);
+        let props = &blocks[0]["props"];
+        assert_eq!(props["question"], question);
+        assert_eq!(props["options"], r#"["`1`","2"]"#);
+        assert_eq!(props["correct"], 0);
+        assert_eq!(props["explanation"], explanation);
+        assert_eq!(blocks_to_markdown(&blocks), markdown);
+        // An explanation that is not marked with `>` keeps its code too.
+        let blocks =
+            markdown_to_blocks("````quiz\nQ\n- [x] a\n~~~py\ndef f():\n    - [ ] x\n~~~\n````");
+        assert_eq!(
+            blocks[0]["props"]["explanation"],
+            "~~~py\ndef f():\n    - [ ] x\n~~~"
+        );
+        // A fence nothing closes is text, and hides no alternative.
+        let blocks = markdown_to_blocks("````quiz\n```js\n- [x] a\n````");
+        assert_eq!(blocks[0]["props"]["options"], r#"["a"]"#);
     }
 
     #[test]

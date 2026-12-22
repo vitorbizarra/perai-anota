@@ -3,7 +3,7 @@ import { codeBlockOptions, syntaxHighlighter } from "@blocknote/code-block";
 import { withMultiColumn } from "@blocknote/xl-multi-column";
 
 import { createCodeCopyButton } from "./codeBlockCopy";
-import { createLanguagePicker, type Language } from "./codeBlockLanguage";
+import { codeLanguages, createLanguagePicker } from "./codeBlockLanguage";
 import { pageLinkSpec } from "./pageLinks";
 import { linkCardSpec } from "./LinkCard";
 import { inlineMathSpec, mathBlockSpec } from "./math";
@@ -12,10 +12,6 @@ import { createMermaidPreview, type MermaidPreview } from "./mermaidPreview";
 
 const baseCodeBlock = createCodeBlockSpec({ ...codeBlockOptions, defaultLanguage: "text" });
 const baseRender = baseCodeBlock.implementation.render!;
-
-const languages: Language[] = Object.entries(codeBlockOptions.supportedLanguages).map(
-  ([id, language]) => ({ id, ...language }),
-);
 
 /**
  * BlockNote's code block with the app's own language picker and a copy
@@ -39,7 +35,7 @@ const codeBlock: typeof baseCodeBlock = {
       if (!box) return rendered;
 
       const picker = createLanguagePicker({
-        languages,
+        languages: codeLanguages,
         current: block.props.language,
         editable: editor.isEditable,
         // Redraws the block, with this picker showing the new language.

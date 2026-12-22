@@ -48,9 +48,10 @@ live in a single SQLite file that you can back up or move whenever you want.
   (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) that leaves only the text. In Markdown they are
   `$...$`, `$$...$$` and a ```` ```mermaid ```` block.
 - **Quizzes** to study with (`/quiz`): a question, alternatives with one right answer and an
-  explanation shown after a wrong answer. In Markdown, and so through the MCP server, a quiz is a
-  ```` ```quiz ```` block: the question, `- [ ]` and `- [x]` alternatives, and `>` lines for the
-  explanation.
+  explanation, shown after a wrong answer and a click away after a right one. The question and the
+  explanation can hold tables, code and formulas. In Markdown, and so through the MCP server, a
+  quiz is a ```` ```quiz ```` block: the question, `- [ ]` and `- [x]` alternatives, and `>` lines
+  for the explanation.
 - **Work with blocks** as in Notion: drag a box around them or press <kbd>Esc</kbd> to select
   them, then turn them into another type, duplicate, copy, cut or paste above and below.
 - **Find and replace** in a page with <kbd>Ctrl</kbd>+<kbd>F</kbd> and <kbd>Ctrl</kbd>+<kbd>H</kbd>,
@@ -391,9 +392,10 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
   diagramas Mermaid a partir de um bloco de código `mermaid` e um **modo foco**
   (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>) que deixa só o texto. Em Markdown eles são
   `$...$`, `$$...$$` e um bloco ```` ```mermaid ````.
-- **Quizzes** para estudar (`/quiz`): uma pergunta, alternativas com uma certa e uma explicação
-  que aparece depois de uma resposta errada. Em Markdown, e portanto pelo servidor MCP, um quiz é
-  um bloco ```` ```quiz ````: a pergunta, alternativas `- [ ]` e `- [x]` e linhas `>` com a
+- **Quizzes** para estudar (`/quiz`): uma pergunta, alternativas com uma certa e uma explicação,
+  que aparece depois de uma resposta errada e fica a um clique depois da certa. A pergunta e a
+  explicação podem ter tabelas, código e fórmulas. Em Markdown, e portanto pelo servidor MCP, um
+  quiz é um bloco ```` ```quiz ````: a pergunta, alternativas `- [ ]` e `- [x]` e linhas `>` com a
   explicação.
 - **Trabalhe com blocos** como no Notion: arraste uma caixa em volta deles ou aperte
   <kbd>Esc</kbd> para selecioná-los, e mude o tipo, duplique, copie, recorte ou cole acima e abaixo.
