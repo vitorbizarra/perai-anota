@@ -1,18 +1,21 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createReactBlockSpec } from "@blocknote/react";
 
 import { format, t } from "../i18n";
-import { CheckIcon, CloseIcon, PencilIcon, PlusIcon, QuizIcon, RefreshIcon, TrashIcon } from "../sidebar/icons";
-import { renderLatex } from "./math";
+import { CheckIcon, CloseIcon, EyeIcon, EyeOffIcon, PencilIcon, PlusIcon, QuizIcon, RefreshIcon, TrashIcon } from "../sidebar/icons";
+import { QuizContent, RichText } from "./QuizContent";
+import { QuizContentEditor } from "./QuizContentEditor";
+import { parseQuizContent } from "./quizMarkup";
 import { quizOptions, quizToMarkdown, storeQuizOptions } from "./quizFormat";
 
 /**
  * A multiple-choice question with one right alternative. Clicking an
  * alternative answers it: the right one turns green; a wrong one turns red,
- * shows the right one and, below, the explanation. The answer is not saved, so
- * the quiz can be taken again. In Markdown it is a ```quiz block (see
+ * shows the right one and, below, the explanation, which a button shows after
+ * a right answer too. The answer is not saved, so the quiz can be taken again. In Markdown it is a ```quiz block (see
  * `quizFormat.ts`), which is how assistants write one through the MCP server.
- * Text may hold formulas as `$...$`.
+ * The question and the explanation may hold formulas, code and tables (see
+ * `quizMarkup.ts`).
  */
 
 // A quiz just inserted from the slash menu opens its editor right away. The
@@ -29,39 +32,6 @@ function letter(index: number): string {
   return index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
 }
 
-/** Text with `$...$` and `$$...$$` formulas drawn by KaTeX. */
-function RichText({ text }: { text: string }) {
-  const parts = useMemo(() => {
-    const out: { math: boolean; display: boolean; text: string }[] = [];
-    const pattern = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
-    let last = 0;
-    for (const match of text.matchAll(pattern)) {
-      const index = match.index ?? 0;
-      if (index > last) out.push({ math: false, display: false, text: text.slice(last, index) });
-      const display = match[1] !== undefined;
-      out.push({ math: true, display, text: (match[1] ?? match[2]).trim() });
-      last = index + match[0].length;
-    }
-    if (last < text.length) out.push({ math: false, display: false, text: text.slice(last) });
-    return out;
-  }, [text]);
-  return (
-    <>
-      {parts.map((part, index) =>
-        part.math ? (
-          <span
-            key={index}
-            className="quiz-math"
-            dangerouslySetInnerHTML={{ __html: renderLatex(part.text, part.display) }}
-          />
-        ) : (
-          <Fragment key={index}>{part.text}</Fragment>
-        ),
-      )}
-    </>
-  );
-}
-
 interface QuizEditorProps {
   blockId: string;
   question: string;
@@ -74,16 +44,9 @@ interface QuizEditorProps {
 
 /** The fields of a quiz, in place of the quiz while it is edited. */
 function QuizEditor({ blockId, question, options, correct, explanation, onChange, onDone }: QuizEditorProps) {
-  const questionRef = useRef<HTMLTextAreaElement>(null);
   const optionRefs = useRef<(HTMLInputElement | null)[]>([]);
   // The alternative to focus once drawn (a new one, or the one before a removed one).
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (question === "") questionRef.current?.focus();
-    // Only when the editor opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     if (focusIndex === null) return;
@@ -118,17 +81,17 @@ function QuizEditor({ blockId, question, options, correct, explanation, onChange
         }
       }}
     >
-      <label className="quiz-field">
+      <div className="quiz-field">
         <span className="quiz-field-label">{t("quizQuestion")}</span>
-        <textarea
-          ref={questionRef}
-          className="quiz-input"
+        <QuizContentEditor
           rows={2}
           value={question}
+          label={t("quizQuestion")}
           placeholder={t("quizQuestionPlaceholder")}
-          onChange={(event) => onChange({ question: event.target.value })}
+          autoFocus={question === ""}
+          onChange={(markdown) => onChange({ question: markdown })}
         />
-      </label>
+      </div>
 
       <div className="quiz-field">
         <span className="quiz-field-label">{t("quizOptions")}</span>
@@ -185,16 +148,16 @@ function QuizEditor({ blockId, question, options, correct, explanation, onChange
         {options.length > 0 && correct < 0 && <span className="quiz-field-hint">{t("quizNoRightOption")}</span>}
       </div>
 
-      <label className="quiz-field">
+      <div className="quiz-field">
         <span className="quiz-field-label">{t("quizExplanation")}</span>
-        <textarea
-          className="quiz-input"
+        <QuizContentEditor
           rows={3}
           value={explanation}
+          label={t("quizExplanation")}
           placeholder={t("quizExplanationPlaceholder")}
-          onChange={(event) => onChange({ explanation: event.target.value })}
+          onChange={(markdown) => onChange({ explanation: markdown })}
         />
-      </label>
+      </div>
 
       <div className="quiz-editor-footer">
         <span className="quiz-field-hint">{t("quizEditHint")}</span>
@@ -229,6 +192,13 @@ export const quizBlockSpec = createReactBlockSpec(
         return true;
       });
       const [chosen, setChosen] = useState<number | null>(null);
+      const [explained, setExplained] = useState(false);
+
+      // A wrong answer shows the explanation; a right one offers it.
+      const answer = (index: number) => {
+        setChosen(index);
+        setExplained(index !== correct);
+      };
 
       // A change to the alternatives starts the quiz over.
       useEffect(() => setChosen(null), [block.props.options, correct]);
@@ -244,6 +214,7 @@ export const quizBlockSpec = createReactBlockSpec(
 
       const answered = chosen !== null;
       const right = answered && chosen === correct;
+      const hasExplanation = explanation.trim() !== "";
       const empty = question.trim() === "" && options.length === 0;
 
       return (
@@ -281,9 +252,7 @@ export const quizBlockSpec = createReactBlockSpec(
           ) : (
             <>
               {question.trim() !== "" && (
-                <div className="quiz-question">
-                  <RichText text={question} />
-                </div>
+                <QuizContent className="quiz-question" markdown={question} />
               )}
               <div className="quiz-options">
                 {options.map((option, index) => {
@@ -300,7 +269,7 @@ export const quizBlockSpec = createReactBlockSpec(
                       type="button"
                       className={`quiz-option${state}`}
                       disabled={answered}
-                      onClick={() => setChosen(index)}
+                      onClick={() => answer(index)}
                     >
                       <span className="quiz-option-letter">{letter(index)}</span>
                       <span className="quiz-option-text">
@@ -323,15 +292,24 @@ export const quizBlockSpec = createReactBlockSpec(
                           ? format("quizWrong", { letter: letter(correct) })
                           : t("quizWrongNoAnswer")}
                     </span>
+                    {hasExplanation && (
+                      <button
+                        type="button"
+                        className="button small"
+                        aria-expanded={explained}
+                        onClick={() => setExplained(!explained)}
+                      >
+                        {explained ? <EyeOffIcon /> : <EyeIcon />}
+                        {explained ? t("quizHideExplanation") : t("quizShowExplanation")}
+                      </button>
+                    )}
                     <button type="button" className="button small" onClick={() => setChosen(null)}>
                       <RefreshIcon />
                       {t("quizRetry")}
                     </button>
                   </div>
-                  {!right && explanation.trim() !== "" && (
-                    <div className="quiz-explanation">
-                      <RichText text={explanation.trim()} />
-                    </div>
+                  {hasExplanation && explained && (
+                    <QuizContent className="quiz-explanation" markdown={explanation} />
                   )}
                 </div>
               )}
@@ -344,9 +322,31 @@ export const quizBlockSpec = createReactBlockSpec(
       const options = quizOptions(block.props.options);
       return (
         <div className="quiz" data-quiz={quizToMarkdown(block.props)}>
-          <p>
-            <strong>{block.props.question}</strong>
-          </p>
+          {parseQuizContent(block.props.question).map((part, index) => {
+            if (part.type === "code") {
+              return (
+                <pre key={index}>
+                  <code>{part.code}</code>
+                </pre>
+              );
+            }
+            if (part.type === "table") {
+              return (
+                <table key={index}>
+                  <tbody>
+                    {part.rows.map((row, r) => (
+                      <tr key={r}>
+                        {row.map((cell, c) => (r === 0 ? <th key={c}>{cell}</th> : <td key={c}>{cell}</td>))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              );
+            }
+            return (
+              <p key={index}>{part.type === "math" ? `$$${part.latex}$$` : <strong>{part.text}</strong>}</p>
+            );
+          })}
           <ol type="A">
             {options.map((option, index) => (
               <li key={index}>{option}</li>

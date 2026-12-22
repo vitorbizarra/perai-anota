@@ -1,3 +1,5 @@
+import { quizContentToText } from "./quizMarkup";
+
 /**
  * The data of a quiz block (`Quiz.tsx`) and its Markdown form, a fenced block
  * that assistants write through the MCP server:
@@ -10,7 +12,9 @@
  * ```
  *
  * The lines before the first alternative are the question; `- [x]` marks the
- * right alternative; `>` lines are the explanation shown after a wrong answer.
+ * right alternative; `>` lines are the explanation. Both may hold tables, code
+ * fences and `$$` formulas (see `quizMarkup.ts`); the block then takes a longer
+ * fence than theirs.
  * Mirrors the quiz section of `src-tauri/src/markdown.rs`.
  */
 
@@ -41,10 +45,8 @@ export function storeQuizOptions(options: readonly string[]): string {
 
 /** A quiz as a ```quiz block. */
 export function quizToMarkdown(props: Partial<QuizProps>): string {
-  const lines = (props.question ?? "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const question = (props.question ?? "").trim();
+  const lines = question ? question.split("\n").map((line) => line.trimEnd()) : [];
   quizOptions(props.options).forEach((option, index) => {
     const mark = index === props.correct ? "x" : " ";
     lines.push(`- [${mark}] ${option.replace(/\n/g, " ")}`);
@@ -65,7 +67,11 @@ export function quizToMarkdown(props: Partial<QuizProps>): string {
 
 /** The text of a quiz for the search index: question, alternatives, explanation. */
 export function quizToText(props: Partial<QuizProps>): string {
-  return [props.question ?? "", ...quizOptions(props.options), props.explanation ?? ""]
+  return [
+    quizContentToText(props.question ?? ""),
+    ...quizOptions(props.options),
+    quizContentToText(props.explanation ?? ""),
+  ]
     .map((part) => part.trim())
     .filter(Boolean)
     .join(" ");

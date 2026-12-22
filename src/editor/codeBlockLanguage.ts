@@ -1,3 +1,5 @@
+import { codeBlockOptions } from "@blocknote/code-block";
+
 import { t } from "../i18n";
 import { CHECK_ICON, CHEVRON_DOWN_ICON } from "./codeBlockIcons";
 
@@ -6,6 +8,11 @@ export interface Language {
   name: string;
   aliases?: string[];
 }
+
+/** The languages code can have. */
+export const codeLanguages: Language[] = Object.entries(codeBlockOptions.supportedLanguages).map(
+  ([id, language]) => ({ id, ...language }),
+);
 
 const VIEWPORT_MARGIN = 8;
 const MENU_GAP = 4;
