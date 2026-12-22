@@ -18,6 +18,7 @@ import {
   ConvertIcon,
   CopyIcon,
   DuplicateIcon,
+  FitWidthIcon,
   PaletteIcon,
   PasteAboveIcon,
   PasteBelowIcon,
@@ -26,6 +27,7 @@ import {
 } from "../sidebar/icons";
 import { requestBlockSelection } from "./blockSelection";
 import { extractPlainText } from "./plainText";
+import { fitTableToWidth } from "./tableWidth";
 
 /**
  * The menu of the ⋮⋮ handle next to each block: BlockNote's own items (delete,
@@ -236,6 +238,15 @@ export function BlockMenu() {
       <SelectOnOpen blockId={block.id} />
       <TurnIntoItem block={block} />
       <ColorsItem block={block} />
+      {block.type === "table" && (
+        <Components.Generic.Menu.Item
+          className="bn-menu-item"
+          icon={<FitWidthIcon />}
+          onClick={() => fitTableToWidth(editor, block.id)}
+        >
+          {t("blockFitTable")}
+        </Components.Generic.Menu.Item>
+      )}
       <Components.Generic.Menu.Divider className="bn-menu-divider" />
       <Components.Generic.Menu.Item className="bn-menu-item" icon={<DuplicateIcon />} onClick={duplicate}>
         {t("blockDuplicate")}

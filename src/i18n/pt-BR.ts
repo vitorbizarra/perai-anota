@@ -465,6 +465,7 @@ export const ptBR = {
   pageLinkMissing: "Esta página foi movida ou está na lixeira",
   restoreFromTrash: "Restaurar da lixeira",
   removeLink: "Remover link",
+  blockFitTable: "Ajustar à largura da página",
   blockTurnInto: "Transformar em",
   blockDuplicate: "Duplicar",
   blockCopy: "Copiar",

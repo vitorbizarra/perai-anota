@@ -464,6 +464,7 @@ export const en: Record<MessageKey, string> = {
   pageLinkMissing: "This page was moved or is in the trash",
   restoreFromTrash: "Restore from trash",
   removeLink: "Remove link",
+  blockFitTable: "Fit to page width",
   blockTurnInto: "Turn into",
   blockDuplicate: "Duplicate",
   blockCopy: "Copy",
