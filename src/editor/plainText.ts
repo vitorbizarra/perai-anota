@@ -63,6 +63,10 @@ function blockToLines(block: BlockLike, lines: string[]): void {
     // A quiz is found by its question, alternatives and explanation.
     const text = quizToText(block.props ?? {});
     if (text) lines.push(text);
+  } else if (block.type === "secret") {
+    // A secret field is found by its label, never by its value.
+    const label = block.props?.label;
+    if (typeof label === "string" && label.trim()) lines.push(label.trim());
   } else if (block.type === "linkCard") {
     // A link card is found by what it shows.
     const { title, description, siteName } = block.props ?? {};

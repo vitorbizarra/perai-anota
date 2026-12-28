@@ -8,6 +8,7 @@ import { pageLinkSpec } from "./pageLinks";
 import { linkCardSpec } from "./LinkCard";
 import { inlineMathSpec, mathBlockSpec } from "./math";
 import { quizBlockSpec } from "./Quiz";
+import { secretBlockSpec } from "./SecretField";
 import { createMermaidPreview, type MermaidPreview } from "./mermaidPreview";
 
 const baseCodeBlock = createCodeBlockSpec({ ...codeBlockOptions, defaultLanguage: "text" });
@@ -108,7 +109,7 @@ const codeBlock: typeof baseCodeBlock = {
 
 /**
  * The editor schema: BlockNote's defaults, plus columns, links to other pages,
- * link cards, formulas (a block and inline), quizzes and a code block that offers a
+ * link cards, formulas (a block and inline), quizzes, secret fields and a code block that offers a
  * language picker and a copy button, and draws Mermaid diagrams. New code
  * blocks start as plain text, as they did before.
  */
@@ -118,6 +119,7 @@ export const editorSchema = withMultiColumn(BlockNoteSchema.create()).extend({
     linkCard: linkCardSpec(),
     math: mathBlockSpec(),
     quiz: quizBlockSpec(),
+    secret: secretBlockSpec(),
   },
   inlineContentSpecs: {
     pageLink: pageLinkSpec,

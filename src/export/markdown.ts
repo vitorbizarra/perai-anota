@@ -4,6 +4,7 @@ import { t } from "../i18n";
 import { normalizeBlocks } from "../editor/normalizeContent";
 import { pageLinksToLinks } from "../editor/pageLinks";
 import { quizToMarkdown, type QuizProps } from "../editor/quizFormat";
+import { secretToMarkdown, type SecretProps } from "../editor/secretFormat";
 import { isImageIcon } from "../ui/IconContent";
 
 // A detached editor used only to convert stored documents, so pages that are
@@ -37,14 +38,15 @@ function flattenColumns(blocks: readonly PartialBlock[]): PartialBlock[] {
 }
 
 /**
- * Formulas and quizzes, which the converter does not know, wait as placeholder
- * words while it runs and become `$...$` (inline), `$$...$$` (block) or a
- * ```quiz block afterwards: written as text they would come out escaped or
+ * Formulas, quizzes and secret fields, which the converter does not know, wait
+ * as placeholder words while it runs and become `$...$` (inline), `$$...$$`
+ * (block) or a ```quiz or ```secret block afterwards: written as text they would come out escaped or
  * broken across lines.
  */
 class Formulas {
   private latex: string[] = [];
-  private quizzes: string[] = [];
+  /** Quizzes and secret fields, as Markdown. */
+  private fences: string[] = [];
 
   private placeholder(latex: string, block: boolean): string {
     this.latex.push(latex.trim());
@@ -64,9 +66,13 @@ class Formulas {
         const text = this.placeholder(props?.latex ?? "", true);
         return { type: "paragraph", content: [{ type: "text", text, styles: {} }] } as PartialBlock;
       }
-      if (type === "quiz") {
-        this.quizzes.push(quizToMarkdown((props ?? {}) as Partial<QuizProps>));
-        const text = `PERAIQUIZ${this.quizzes.length - 1}X`;
+      if (type === "quiz" || type === "secret") {
+        this.fences.push(
+          type === "quiz"
+            ? quizToMarkdown((props ?? {}) as Partial<QuizProps>)
+            : secretToMarkdown((props ?? {}) as Partial<SecretProps>),
+        );
+        const text = `PERAIFENCE${this.fences.length - 1}X`;
         return { type: "paragraph", content: [{ type: "text", text, styles: {} }] } as PartialBlock;
       }
       const fixed = { ...block } as Record<string, unknown>;
@@ -107,10 +113,10 @@ class Formulas {
     return content;
   }
 
-  /** `markdown` with the placeholders turned back into formulas and quizzes. */
+  /** `markdown` with the placeholders turned back into what they stand for. */
   restore(markdown: string): string {
     return markdown
-      .replace(/PERAIQUIZ(\d+)X/g, (_, index: string) => this.quizzes[Number(index)] ?? "")
+      .replace(/PERAIFENCE(\d+)X/g, (_, index: string) => this.fences[Number(index)] ?? "")
       .replace(/PERAIMATH([BI])(\d+)X/g, (_, kind: string, index: string) => {
         const latex = this.latex[Number(index)] ?? "";
         return kind === "B" ? `$$\n${latex}\n$$` : `$${latex}$`;
