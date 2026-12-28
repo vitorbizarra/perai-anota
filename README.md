@@ -64,7 +64,7 @@ live in a single SQLite file that you can back up or move whenever you want.
 - **Tabs** per workspace, restored when the app opens, with back and forward, pinned tabs and
   <kbd>Ctrl</kbd>+click to open a page in a new one.
 - **Templates** to start from: meeting notes, to-do list, journal, reading list, project and
-  weekly plan.
+  weekly plan, or your own: save any page as a template from its menu.
 
 <table>
   <tr>
@@ -421,7 +421,7 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
   página, buscados uma vez e guardados localmente.
 - **Imagens, vídeo, áudio e arquivos** guardados localmente, junto das suas notas.
 - **Modelos** para começar: notas de reunião, lista de tarefas, diário, lista de leitura, projeto
-  e planejamento semanal.
+  e planejamento semanal, ou os seus: salve qualquer página como modelo pelo menu dela.
 
 <table>
   <tr>

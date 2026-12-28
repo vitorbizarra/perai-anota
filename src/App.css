@@ -5114,6 +5114,32 @@ button.label-badge-name {
   opacity: 1;
 }
 
+/* The user's own templates have a menu over the card's corner. */
+.template-tile-own {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.template-tile-own .template-tile {
+  flex: 1;
+  padding-right: 34px;
+}
+
+.template-tile-menu {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.15s;
+}
+
+.template-tile-own:hover .template-tile-menu,
+.template-tile-menu:focus-visible {
+  opacity: 1;
+}
+
 /* A narrow but tall widget has room for the descriptions. */
 @container (min-height: 420px) {
   .template-tile-description {

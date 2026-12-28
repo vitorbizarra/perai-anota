@@ -8,6 +8,7 @@ pub mod pages;
 pub mod privacy;
 pub mod recurrence;
 pub mod search;
+pub mod templates;
 pub mod trash;
 pub mod vault;
 pub mod versions;
@@ -42,6 +43,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0017_page_links.sql"),
     include_str!("../../migrations/0018_page_versions.sql"),
     include_str!("../../migrations/0019_privacy.sql"),
+    include_str!("../../migrations/0020_page_templates.sql"),
 ];
 
 /// Opens (or creates) the database file and brings the schema up to date.

@@ -21,6 +21,9 @@ pub enum Error {
     InvalidLabel,
     LabelExists,
     LabelNotFound,
+    TemplateNotFound,
+    /// Templates are not encrypted, so a private page cannot become one.
+    PrivateTemplate,
     EventNotFound,
     InvalidEventDate,
     InvalidReminder,
@@ -72,6 +75,8 @@ impl fmt::Display for Error {
             }
             Error::LabelExists => write!(f, "label already exists"),
             Error::LabelNotFound => write!(f, "label not found"),
+            Error::TemplateNotFound => write!(f, "template not found"),
+            Error::PrivateTemplate => write!(f, "private page: cannot become a template"),
             Error::EventNotFound => write!(f, "event not found"),
             Error::InvalidEventDate => write!(f, "invalid event date or time"),
             Error::InvalidReminder => write!(

@@ -21,6 +21,7 @@ use crate::db::links::{self, Backlink};
 use crate::db::pages::{self, Page, PageSummary};
 use crate::db::privacy;
 use crate::db::search::{self, SearchResult};
+use crate::db::templates::{self, TemplateSummary};
 use crate::db::trash::{self, TrashedPage};
 use crate::db::vault::{self, Vault, VaultStatus};
 use crate::db::versions::{self, PageVersion, VersionSummary};
@@ -222,13 +223,19 @@ pub async fn save_page(
 ) -> Result<(), String> {
     let mut conn = db.lock()?;
     pages::save_page(&mut conn, id, &title, &content, &plain_text).map_err(to_message)?;
-    let synced = privacy::is_sealed(&conn, id)
+    sync_saved_media(&conn, &media, &vault, id, &content);
+    Ok(())
+}
+
+/// Encrypts the files a page that was just saved uses, or the opposite, after
+/// its privacy.
+fn sync_saved_media(conn: &Connection, media: &MediaDir, vault: &Vault, id: i64, content: &str) {
+    let synced = privacy::is_sealed(conn, id)
         .map_err(std::io::Error::other)
-        .and_then(|sealed| media_vault::sync_after_save(&conn, &media.0, &vault, &content, sealed));
+        .and_then(|sealed| media_vault::sync_after_save(conn, &media.0, vault, content, sealed));
     if let Err(e) = synced {
         eprintln!("perai-anota: private media: {e}");
     }
-    Ok(())
 }
 
 #[tauri::command]
@@ -272,6 +279,61 @@ pub async fn set_page_labels(
     label_ids: Vec<i64>,
 ) -> Result<(), String> {
     labels::set_page_labels(&mut *db.lock()?, id, &label_ids).map_err(to_message)
+}
+
+// --- Templates ---------------------------------------------------------------
+
+#[tauri::command]
+pub async fn list_templates(db: State<'_, Db>) -> Result<Vec<TemplateSummary>, String> {
+    templates::list_templates(&*db.lock()?).map_err(to_message)
+}
+
+/// Saves a page as a template, or over the template `replace`.
+#[tauri::command]
+pub async fn save_template(
+    db: State<'_, Db>,
+    media: State<'_, MediaDir>,
+    page_id: i64,
+    replace: Option<i64>,
+) -> Result<TemplateSummary, String> {
+    let conn = db.lock()?;
+    let template = templates::save_template(&conn, page_id, replace).map_err(to_message)?;
+    if replace.is_some() {
+        clean_up_media(&conn, &media);
+    }
+    Ok(template)
+}
+
+#[tauri::command]
+pub async fn create_page_from_template(
+    db: State<'_, Db>,
+    vault: State<'_, Vault>,
+    media: State<'_, MediaDir>,
+    workspace_id: i64,
+    template_id: i64,
+) -> Result<Page, String> {
+    let mut conn = db.lock()?;
+    let page = templates::create_page_from_template(&mut conn, workspace_id, template_id)
+        .map_err(to_message)?;
+    sync_saved_media(&conn, &media, &vault, page.id, &page.content);
+    Ok(page)
+}
+
+#[tauri::command]
+pub async fn rename_template(db: State<'_, Db>, id: i64, title: String) -> Result<(), String> {
+    templates::rename_template(&*db.lock()?, id, &title).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn delete_template(
+    db: State<'_, Db>,
+    media: State<'_, MediaDir>,
+    id: i64,
+) -> Result<(), String> {
+    let conn = db.lock()?;
+    templates::delete_template(&conn, id).map_err(to_message)?;
+    clean_up_media(&conn, &media);
+    Ok(())
 }
 
 // --- Labels ------------------------------------------------------------------
