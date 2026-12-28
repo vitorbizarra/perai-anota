@@ -9547,8 +9547,9 @@ kbd {
     margin: 16mm 14mm;
   }
 
+  /* Every theme sets data-theme, so this also outweighs the light palettes. */
   :root,
-  :root[data-theme="dark"] {
+  :root[data-theme] {
     color-scheme: light;
     --bg: #ffffff;
     --bg-sidebar: #f7f7f5;
@@ -9676,6 +9677,17 @@ kbd {
     --bn-colors-highlights-purple-background: #eae4f2;
     --bn-colors-highlights-pink-text: #ad1a72;
     --bn-colors-highlights-pink-background: #f4dfeb;
+  }
+
+  /* An empty image or file block, whose dark colors are fixed in BlockNote. */
+  .page-editor .bn-container .bn-editor .bn-add-file-button {
+    background-color: #f2f1ee;
+    color: #7d797a;
+  }
+
+  /* Mantine sets the editor's own scheme, which draws the checkboxes. */
+  .page-editor .bn-mantine {
+    color-scheme: light;
   }
 
   .mermaid-preview:has(> .mermaid-print) > svg {
