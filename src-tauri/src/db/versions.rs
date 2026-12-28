@@ -78,7 +78,9 @@ pub(crate) fn before_save(
 ) -> Result<()> {
     let Some((old_title, old_content, updated_at, created_at, body)) = conn
         .query_row(
-            "SELECT p.title, p.content, p.updated_at, p.created_at, COALESCE(f.body, '')
+            "SELECT reveal(p.sealed, p.title, 'page:' || p.id || ':title'),
+                    reveal(p.sealed, p.content, 'page:' || p.id || ':content'),
+                    p.updated_at, p.created_at, COALESCE(f.body, '')
              FROM pages AS p LEFT JOIN pages_fts AS f ON f.rowid = p.id
              WHERE p.id = ?1",
             [page_id],
@@ -104,7 +106,9 @@ pub(crate) fn before_save(
     }
     let latest: Option<(String, String, i64)> = conn
         .query_row(
-            "SELECT title, content, taken_at FROM page_versions
+            "SELECT reveal(sealed, title, 'page:' || page_id || ':version-title'),
+                    reveal(sealed, content, 'page:' || page_id || ':version-content'), taken_at
+             FROM page_versions
              WHERE page_id = ?1 ORDER BY saved_at DESC, id DESC LIMIT 1",
             [page_id],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
@@ -125,8 +129,10 @@ pub(crate) fn before_save(
         }
     }
     conn.execute(
-        "INSERT INTO page_versions (page_id, title, content, saved_at, taken_at)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO page_versions (page_id, title, content, saved_at, taken_at, sealed)
+         SELECT id, protect(sealed, ?2, 'page:' || id || ':version-title'),
+                protect(sealed, ?3, 'page:' || id || ':version-content'), ?4, ?5, sealed
+         FROM pages WHERE id = ?1",
         params![page_id, old_title, old_content, updated_at, now],
     )?;
     prune(conn, page_id, now)
@@ -186,7 +192,9 @@ fn prune(conn: &Connection, page_id: i64, now: i64) -> Result<()> {
 /// The versions of a page, newest first.
 pub fn list_versions(conn: &Connection, page_id: i64) -> Result<Vec<VersionSummary>> {
     let mut stmt = conn.prepare(
-        "SELECT id, title, saved_at FROM page_versions
+        "SELECT id, COALESCE(reveal(sealed, title, 'page:' || page_id || ':version-title'), ''),
+                saved_at
+         FROM page_versions
          WHERE page_id = ?1 ORDER BY saved_at DESC, id DESC",
     )?;
     let versions = stmt
@@ -202,8 +210,21 @@ pub fn list_versions(conn: &Connection, page_id: i64) -> Result<Vec<VersionSumma
 }
 
 pub fn get_version(conn: &Connection, id: i64) -> Result<PageVersion> {
+    let sealed: bool = conn
+        .query_row(
+            "SELECT sealed FROM page_versions WHERE id = ?1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .ok_or(Error::VersionNotFound)?;
+    if sealed {
+        super::vault::require_open(conn)?;
+    }
     conn.query_row(
-        "SELECT id, page_id, title, content, saved_at FROM page_versions WHERE id = ?1",
+        "SELECT id, page_id, reveal(sealed, title, 'page:' || page_id || ':version-title'),
+                reveal(sealed, content, 'page:' || page_id || ':version-content'), saved_at
+         FROM page_versions WHERE id = ?1",
         [id],
         |row| {
             Ok(PageVersion {

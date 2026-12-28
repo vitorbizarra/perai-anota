@@ -51,11 +51,18 @@ fn as_id(value: &Value) -> Option<i64> {
 
 /// Gives each link known only by its title (page id 0, written as `[[Title]]`)
 /// the id of the workspace's page with that title, ignoring case, if there is
-/// one; pages in the trash do not count. Returns whether any link changed.
-pub fn resolve_titles(conn: &Connection, workspace_id: i64, content: &mut Value) -> Result<bool> {
+/// one; pages in the trash do not count, nor do private ones unless the
+/// document is of one (`sealed`). Returns whether any link changed.
+pub fn resolve_titles(
+    conn: &Connection,
+    workspace_id: i64,
+    sealed: bool,
+    content: &mut Value,
+) -> Result<bool> {
     let mut stmt = conn.prepare_cached(
         "SELECT id FROM pages
-         WHERE workspace_id = ?1 AND deleted_at IS NULL AND title = ?2 COLLATE NOCASE
+         WHERE workspace_id = ?1 AND deleted_at IS NULL AND (?3 OR NOT sealed)
+           AND reveal(sealed, title, 'page:' || id || ':title') = ?2 COLLATE NOCASE
          ORDER BY id LIMIT 1",
     )?;
     let mut changed = false;
@@ -70,7 +77,9 @@ pub fn resolve_titles(conn: &Connection, workspace_id: i64, content: &mut Value)
         if title.is_empty() {
             return;
         }
-        match stmt.query_row(params![workspace_id, title], |row| row.get::<_, i64>(0)) {
+        match stmt.query_row(params![workspace_id, title, sealed], |row| {
+            row.get::<_, i64>(0)
+        }) {
             Ok(id) => {
                 props.insert("pageId".into(), Value::from(id));
                 changed = true;
@@ -89,20 +98,89 @@ pub fn resolve_titles(conn: &Connection, workspace_id: i64, content: &mut Value)
 /// with the pages it links to, and stores them. The text is unchanged, so the
 /// search index stays as it is.
 pub fn resolve_page(conn: &Connection, id: i64) -> Result<()> {
-    let (workspace_id, content): (i64, String) = conn.query_row(
-        "SELECT workspace_id, content FROM pages WHERE id = ?1",
+    let (workspace_id, content, sealed): (i64, Option<String>, bool) = conn.query_row(
+        "SELECT workspace_id, reveal(sealed, content, 'page:' || id || ':content'), sealed
+         FROM pages WHERE id = ?1",
         [id],
-        |row| Ok((row.get(0)?, row.get(1)?)),
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
     )?;
-    let Ok(mut document) = serde_json::from_str::<Value>(&content) else {
+    let Ok(mut document) = serde_json::from_str::<Value>(&content.unwrap_or_default()) else {
         return Ok(());
     };
-    if resolve_titles(conn, workspace_id, &mut document)? {
+    if resolve_titles(conn, workspace_id, sealed, &mut document)? {
         conn.execute(
-            "UPDATE pages SET content = ?2 WHERE id = ?1",
+            "UPDATE pages SET content = protect(sealed, ?2, 'page:' || id || ':content')
+             WHERE id = ?1",
             params![id, document.to_string()],
         )?;
         replace_links(conn, id, &document)?;
+    }
+    Ok(())
+}
+
+/// Empties the title copied into each link to a private page, which would give
+/// it away in a page anyone can read. The app shows the current title while
+/// unlocked. Returns whether any link changed.
+pub fn hide_sealed_titles(conn: &Connection, content: &mut Value) -> Result<bool> {
+    let mut stmt = conn.prepare_cached("SELECT 1 FROM pages WHERE id = ?1 AND sealed")?;
+    let mut changed = false;
+    let mut error = None;
+    visit_page_links(content, &mut |props| {
+        let Some(id) = props.get("pageId").and_then(as_id) else {
+            return;
+        };
+        if props
+            .get("title")
+            .and_then(Value::as_str)
+            .is_none_or(str::is_empty)
+        {
+            return;
+        }
+        match stmt.exists([id]) {
+            Ok(true) => {
+                props.insert("title".into(), Value::from(""));
+                changed = true;
+            }
+            Ok(false) => {}
+            Err(e) => error = Some(e),
+        }
+    });
+    match error {
+        Some(e) => Err(e.into()),
+        None => Ok(changed),
+    }
+}
+
+/// `hide_sealed_titles` for every page and version anyone can read, after
+/// pages became private.
+pub(crate) fn hide_sealed_titles_everywhere(conn: &Connection) -> Result<()> {
+    for (table, page_id) in [("pages", "id"), ("page_versions", "page_id")] {
+        let rows: Vec<(i64, i64, String)> = conn
+            .prepare(&format!(
+                "SELECT id, {page_id}, content FROM {table}
+                 WHERE NOT sealed AND instr(content, 'pageLink') > 0"
+            ))?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        for (id, page_id, content) in rows {
+            let Ok(mut document) = serde_json::from_str::<Value>(&content) else {
+                continue;
+            };
+            if !hide_sealed_titles(conn, &mut document)? {
+                continue;
+            }
+            conn.execute(
+                &format!("UPDATE {table} SET content = ?2 WHERE id = ?1"),
+                params![id, document.to_string()],
+            )?;
+            if table == "pages" {
+                let blocks = document.as_array().map_or(&[][..], Vec::as_slice);
+                conn.execute(
+                    "UPDATE pages_fts SET body = ?2 WHERE rowid = ?1",
+                    params![page_id, crate::markdown::plain_text(blocks)],
+                )?;
+            }
+        }
     }
     Ok(())
 }
@@ -147,13 +225,15 @@ pub struct Backlink {
     pub icon: Option<String>,
 }
 
-/// The pages that link to `page_id`, by title; pages in the trash are left out.
+/// The pages that link to `page_id`, by title; pages in the trash are left out,
+/// and private ones while locked.
 pub fn backlinks(conn: &Connection, page_id: i64) -> Result<Vec<Backlink>> {
     let mut stmt = conn.prepare_cached(
-        "SELECT p.id, p.title, p.icon
+        "SELECT p.id, reveal(p.sealed, p.title, 'page:' || p.id || ':title') AS shown, p.icon
          FROM page_links AS l JOIN pages AS p ON p.id = l.source_id
          WHERE l.target_id = ?1 AND p.deleted_at IS NULL AND p.archived = 0
-         ORDER BY p.title COLLATE NOCASE, p.id",
+           AND (NOT p.sealed OR vault_open())
+         ORDER BY shown COLLATE NOCASE, p.id",
     )?;
     let rows = stmt.query_map([page_id], |row| {
         Ok(Backlink {

@@ -13,6 +13,8 @@ use std::time::{Duration, SystemTime};
 
 use rusqlite::Connection;
 
+use crate::media_vault::{plain_name, sealed_name};
+
 /// URI scheme the webview loads media from.
 pub const SCHEME: &str = "perai-media";
 
@@ -170,6 +172,16 @@ pub fn save(dir: &Path, original_name: &str, bytes: &[u8]) -> io::Result<String>
 /// its cover, including pages in the trash), by a page's earlier version (so
 /// restoring it brings its images back) or as a workspace icon.
 pub fn referenced_names(conn: &Connection) -> rusqlite::Result<HashSet<String>> {
+    let (mut names, private) = names_by_privacy(conn)?;
+    names.extend(private);
+    Ok(names)
+}
+
+/// `referenced_names` in two sets: the files used where anyone can read, and
+/// those private pages use. A file may be in both.
+pub(crate) fn names_by_privacy(
+    conn: &Connection,
+) -> rusqlite::Result<(HashSet<String>, HashSet<String>)> {
     let mut stmt = conn.prepare(
         "SELECT content FROM pages WHERE instr(content, ?1) > 0
          UNION ALL SELECT icon FROM pages WHERE instr(icon, ?1) = 1
@@ -182,11 +194,15 @@ pub fn referenced_names(conn: &Connection) -> rusqlite::Result<HashSet<String>> 
     for content in rows {
         names.extend(names_in(&content?));
     }
-    Ok(names)
+    let private = conn
+        .prepare("SELECT name FROM page_media")?
+        .query_map([], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok((names, private))
 }
 
 /// Stored file names in a piece of text (a page's JSON content).
-fn names_in(text: &str) -> impl Iterator<Item = String> + '_ {
+pub(crate) fn names_in(text: &str) -> impl Iterator<Item = String> + '_ {
     text.match_indices(URL_PREFIX).filter_map(|(start, _)| {
         let rest = &text[start + URL_PREFIX.len()..];
         let end = rest
@@ -212,7 +228,7 @@ pub fn collect_garbage(conn: &Connection, dir: &Path, grace: Duration) -> io::Re
         let entry = entry?;
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
-        if referenced.contains(name) || !entry.file_type()?.is_file() {
+        if referenced.contains(plain_name(name)) || !entry.file_type()?.is_file() {
             continue;
         }
         let modified = entry.metadata()?.modified()?;
@@ -239,19 +255,24 @@ pub fn remove_unreferenced(conn: &Connection, dir: &Path, urls: &[String]) -> io
     let removed_dir = dir.join(REMOVED_DIR);
     let mut removed = 0;
     for name in urls.iter().filter_map(|url| name_from_url(url)) {
-        let path = dir.join(name);
-        if referenced.contains(name) || !path.is_file() {
+        if referenced.contains(name) {
             continue;
         }
-        fs::create_dir_all(&removed_dir)?;
-        fs::rename(&path, removed_dir.join(name))?;
-        removed += 1;
+        for file_name in [name.to_string(), sealed_name(name)] {
+            let path = dir.join(&file_name);
+            if !path.is_file() {
+                continue;
+            }
+            fs::create_dir_all(&removed_dir)?;
+            fs::rename(&path, removed_dir.join(&file_name))?;
+            removed += 1;
+        }
     }
     Ok(removed)
 }
 
 /// Puts a removed file back, if there is one. True when it was restored.
-fn restore_removed(dir: &Path, name: &str) -> bool {
+pub(crate) fn restore_removed(dir: &Path, name: &str) -> bool {
     let removed = dir.join(REMOVED_DIR).join(name);
     removed.is_file() && fs::rename(&removed, dir.join(name)).is_ok()
 }
@@ -269,7 +290,7 @@ fn purge_removed(dir: &Path, referenced: &HashSet<String>) -> io::Result<usize> 
         let entry = entry?;
         let name = entry.file_name();
         match name.to_str() {
-            Some(name) if referenced.contains(name) => {
+            Some(name) if referenced.contains(plain_name(name)) => {
                 fs::rename(entry.path(), dir.join(name))?;
             }
             _ => {
@@ -287,13 +308,17 @@ pub fn copy_referenced(conn: &Connection, dir: &Path, dest: &Path) -> io::Result
     let referenced = referenced_names(conn).map_err(io::Error::other)?;
     let mut copied = 0;
     for name in referenced {
-        let source = dir.join(&name);
-        if !source.is_file() && !restore_removed(dir, &name) {
-            continue;
+        // A private page's file is copied encrypted, as it is.
+        for file_name in [sealed_name(&name), name] {
+            let source = dir.join(&file_name);
+            if !source.is_file() && !restore_removed(dir, &file_name) {
+                continue;
+            }
+            fs::create_dir_all(dest)?;
+            fs::copy(&source, dest.join(&file_name))?;
+            copied += 1;
+            break;
         }
-        fs::create_dir_all(dest)?;
-        fs::copy(&source, dest.join(&name))?;
-        copied += 1;
     }
     Ok(copied)
 }
@@ -343,7 +368,7 @@ const MAX_RANGE_CHUNK: u64 = 4 * 1024 * 1024;
 
 /// Parses `bytes=start-end`, `bytes=start-` or `bytes=-suffix` into an
 /// inclusive range within `total`.
-fn parse_range(header: &str, total: u64) -> Option<(u64, u64)> {
+pub(crate) fn parse_range(header: &str, total: u64) -> Option<(u64, u64)> {
     let spec = header.trim().strip_prefix("bytes=")?;
     if spec.contains(',') || total == 0 {
         return None; // Multiple ranges: serve the whole file instead.

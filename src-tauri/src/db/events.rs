@@ -39,6 +39,9 @@ pub struct Event {
     /// Minutes before the start the app reminds of it (from 09:00 on the
     /// first day for a whole-day event); `None` for no reminder.
     pub reminder: Option<u32>,
+    /// In a private workspace with the vault locked: the title and notes are
+    /// not known, and left empty.
+    pub locked: bool,
 }
 
 /// Which occurrences of a repeating event a change or a deletion is for.
@@ -107,8 +110,11 @@ fn month_of(date: &str) -> u32 {
     date[5..7].parse().unwrap_or(1)
 }
 
-const COLUMNS: &str = "id, workspace_id, title, start_date, end_date, start_time, end_time, notes, color, recurrence, \
-     reminder";
+const COLUMNS: &str = "id, workspace_id, \
+     COALESCE(reveal(sealed, title, 'event:' || id || ':title'), ''), \
+     start_date, end_date, start_time, end_time, \
+     COALESCE(reveal(sealed, notes, 'event:' || id || ':notes'), ''), color, recurrence, \
+     reminder, sealed AND NOT vault_open()";
 
 fn from_row(row: &Row) -> rusqlite::Result<Event> {
     Ok(Event {
@@ -126,6 +132,7 @@ fn from_row(row: &Row) -> rusqlite::Result<Event> {
             .as_deref()
             .and_then(Recurrence::from_rrule),
         reminder: row.get(10)?,
+        locked: row.get(11)?,
     })
 }
 
@@ -389,23 +396,36 @@ pub fn delete_event(conn: &mut Connection, id: i64, target: Option<Target>) -> R
 fn insert(conn: &Connection, workspace_id: i64, f: &Normalized) -> Result<Event> {
     conn.execute(
         "INSERT INTO events
-             (workspace_id, title, start_date, end_date, start_time, end_time, notes, color,
-              recurrence, reminder)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+             (workspace_id, start_date, end_date, start_time, end_time, color,
+              recurrence, reminder, sealed)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
+                 (SELECT private FROM workspaces WHERE id = ?1))",
         params![
             workspace_id,
-            f.title,
             f.start_date,
             f.end_date,
             f.start_time,
             f.end_time,
-            f.notes,
             f.color,
             f.rrule(),
             f.reminder
         ],
     )?;
-    get_event(conn, conn.last_insert_rowid())
+    let id = conn.last_insert_rowid();
+    // Encrypted text is bound to its event, so the id comes first.
+    let filled = conn.execute(
+        "UPDATE events
+         SET title = protect(sealed, ?2, 'event:' || id || ':title'),
+             notes = protect(sealed, ?3, 'event:' || id || ':notes')
+         WHERE id = ?1",
+        params![id, f.title, f.notes],
+    );
+    if let Err(e) = filled {
+        // Locked: outside a transaction, the empty event would stay.
+        conn.execute("DELETE FROM events WHERE id = ?1", [id])?;
+        return Err(e.into());
+    }
+    get_event(conn, id)
 }
 
 /// Saves `f` over a series (or a one-time event), moving its start by
@@ -428,8 +448,8 @@ fn update_series(conn: &Connection, series: &Event, f: &Normalized, shift: i64) 
         .transpose()?;
     conn.execute(
         "UPDATE events
-         SET title = ?2, start_date = ?3, end_date = ?4, start_time = ?5, end_time = ?6,
-             notes = ?7, color = ?8, recurrence = ?9, reminder = ?10,
+         SET title = protect(sealed, ?2, 'event:' || id || ':title'), start_date = ?3, end_date = ?4, start_time = ?5, end_time = ?6,
+             notes = protect(sealed, ?7, 'event:' || id || ':notes'), color = ?8, recurrence = ?9, reminder = ?10,
              updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER)
          WHERE id = ?1",
         params![
