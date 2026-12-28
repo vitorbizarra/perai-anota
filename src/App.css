@@ -5114,6 +5114,32 @@ button.label-badge-name {
   opacity: 1;
 }
 
+/* The user's own templates have a menu over the card's corner. */
+.template-tile-own {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.template-tile-own .template-tile {
+  flex: 1;
+  padding-right: 34px;
+}
+
+.template-tile-menu {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.15s;
+}
+
+.template-tile-own:hover .template-tile-menu,
+.template-tile-menu:focus-visible {
+  opacity: 1;
+}
+
 /* A narrow but tall widget has room for the descriptions. */
 @container (min-height: 420px) {
   .template-tile-description {
@@ -8178,6 +8204,135 @@ kbd {
   margin-top: 4px;
 }
 
+/* --- Date and time fields (see ui/DateTimeInput.tsx) --------------------- */
+
+.picker-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.widget-countdown-row .picker-field {
+  flex: 1;
+}
+
+.picker-field > input {
+  padding-right: 34px;
+}
+
+.picker-field-button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.picker-field-button:hover,
+.picker-field-button[aria-expanded="true"] {
+  color: var(--text);
+}
+
+/* Over the dialogs. */
+.menu.popover {
+  position: fixed;
+  right: auto;
+  z-index: 150;
+  min-width: 0;
+}
+
+.day-picker {
+  width: 252px;
+  padding: 4px;
+}
+
+.day-picker-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.day-picker-title {
+  flex: 1;
+  padding-left: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.menu .day-picker-header button {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+
+.day-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.day-picker-weekday {
+  padding: 4px 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.menu .day-picker-day {
+  justify-content: center;
+  width: auto;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu .day-picker-day.outside,
+.menu .day-picker-day:disabled {
+  color: var(--text-muted);
+}
+
+.menu .day-picker-day:disabled {
+  opacity: 0.45;
+}
+
+.menu .day-picker-day.today {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.menu .day-picker-day.selected,
+.menu .day-picker-day.selected:hover:not(:disabled),
+.menu .time-picker button.selected,
+.menu .time-picker button.selected:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.time-picker {
+  position: relative;
+  width: 116px;
+  max-height: 236px;
+  overflow-y: auto;
+}
+
+.menu .time-picker button {
+  padding: 6px 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* How an event repeats: the frequency, then its details, indented. */
 .recurrence-details {
   display: flex;
@@ -8206,7 +8361,7 @@ kbd {
 }
 
 .input.recurrence-until {
-  width: auto;
+  width: 150px;
 }
 
 .recurrence-count {
@@ -9283,8 +9438,41 @@ kbd {
   min-width: 112px;
 }
 
-.about-tour {
-  margin-top: 18px;
+/* --- Settings › Help ----------------------------------------------------- */
+
+.help-shortcuts + .help-shortcuts {
+  margin-top: 16px;
+}
+
+.help-shortcuts h4 {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.help-shortcuts dl {
+  margin: 0;
+}
+
+.help-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 16px;
+  font-size: 14px;
+}
+
+.help-shortcut + .help-shortcut {
+  border-top: 1px solid var(--border);
+}
+
+.help-shortcut dd {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin: 0;
 }
 
 /* --- Updates ------------------------------------------------------------ */

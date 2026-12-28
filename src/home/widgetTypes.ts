@@ -26,6 +26,8 @@ export interface HomeContext {
   onCreatePage: () => void;
   onSearch: () => void;
   onUseTemplate: (template: PageTemplate) => void;
+  /** Creates a page from one of the user's own templates. */
+  onUseSavedTemplate: (id: number) => void;
   /** Opens the calendar, on a day (YYYY-MM-DD) or on today. */
   onOpenCalendar: (date?: string) => void;
   onError: (err: unknown) => void;

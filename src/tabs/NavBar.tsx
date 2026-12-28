@@ -7,8 +7,8 @@ import { PageGlyph } from "../sidebar/PageGlyph";
 import type { TabLocation } from "./tabs";
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
-const BACK_SHORTCUT_LABEL = IS_MAC ? "⌘[" : "Alt+←";
-const FORWARD_SHORTCUT_LABEL = IS_MAC ? "⌘]" : "Alt+→";
+export const BACK_SHORTCUT_LABEL = IS_MAC ? "⌘[" : "Alt+←";
+export const FORWARD_SHORTCUT_LABEL = IS_MAC ? "⌘]" : "Alt+→";
 
 interface NavBarProps {
   location: TabLocation;

@@ -59,6 +59,7 @@ import { setPagePrivate, setWorkspacePrivate } from "./api/vault";
 import { autosaver } from "./editor/autosave";
 import { recentVisits, recordVisit } from "./recentPages";
 import { extractPlainText } from "./editor/plainText";
+import { createPageFromTemplate, listTemplates, saveTemplate } from "./api/templates";
 import type { PageTemplate } from "./templates/pageTemplates";
 import { PageEditor } from "./editor/PageEditor";
 import type { LabelActions, LabelEditActions } from "./editor/PageLabels";
@@ -77,7 +78,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FocusIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, LockIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FocusIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, LockIcon, MapIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon, DuplicateIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { HistoryDialog } from "./history/HistoryDialog";
 import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
@@ -225,7 +226,7 @@ function App() {
   const [historyPageId, setHistoryPageId] = useState<number | null>(null);
   /** The page quick notes go to, for the page menu's switch. */
   const [inboxPageIds, setInboxPageIds] = useState<number[]>([]);
-  // The tour opens by itself on the first launch; Settings › About starts it again.
+  // The tour opens by itself on the first launch; Settings › Help and the search start it again.
   const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const closeTour = useCallback(() => {
     markTourSeen();
@@ -680,6 +681,57 @@ function App() {
     } catch (err) {
       showError(err);
       reloadPages();
+    }
+  };
+
+  /** Starts the tour from the start screen, where every part of it is visible. */
+  const startTour = () => {
+    goHome();
+    setSidebarCollapsed(false);
+    setTourOpen(true);
+  };
+
+  /** Creates a page at the root from one of the user's own templates and opens it. */
+  const handleUseSavedTemplate = async (templateId: number) => {
+    if (workspaceId === null) return;
+    if (isPrivatePlace(null) && !(await ensureUnlocked())) return;
+    try {
+      const page = await createPageFromTemplate(workspaceId, templateId);
+      const { id, parentId, title, icon, position, favorite, labels, private: isPrivate, locked } = page;
+      setPages((current) => [
+        ...current,
+        { id, parentId, title, icon, position, favorite, labels, private: isPrivate, locked },
+      ]);
+      selectPage(id);
+    } catch (err) {
+      showError(err);
+      reloadPages();
+    }
+  };
+
+  /** Saves the open page as a template, over the one with the same name if the user agrees. */
+  const handleSaveAsTemplate = async () => {
+    if (!openPage) return;
+    const { id } = openPage;
+    try {
+      await autosaver.flush(id);
+      const { title } = await getPage(id);
+      const same = (await listTemplates()).find((template) => template.title === title);
+      if (same) {
+        const replace = await confirm({
+          title: t("replaceTemplateTitle"),
+          description: format("replaceTemplateDescription", { title: title || t("untitledPage") }),
+          confirmLabel: t("replaceTemplateAction"),
+        });
+        if (!replace) return;
+      }
+      await saveTemplate(id, same?.id ?? null);
+      setNotice({
+        kind: "info",
+        text: format("templateSaved", { title: title || t("untitledPage") }),
+      });
+    } catch (err) {
+      showError(err);
     }
   };
 
@@ -1547,6 +1599,13 @@ function App() {
                             void setInboxPage(openPage.id, !inboxPageIds.includes(openPage.id)).catch(showError),
                         },
                         {
+                          label: "saveAsTemplate",
+                          icon: <DuplicateIcon />,
+                          // Templates are not encrypted.
+                          disabled: openPage.private,
+                          onSelect: () => void handleSaveAsTemplate(),
+                        },
+                        {
                           label: "privatePage",
                           icon: <LockIcon />,
                           checked: openPage.private,
@@ -1709,6 +1768,7 @@ function App() {
                 onSearch={() => setSearchOpen(true)}
                 onOpenPage={selectPage}
                 onUseTemplate={(template) => void handleUseTemplate(template)}
+                onUseSavedTemplate={(id) => void handleUseSavedTemplate(id)}
                 onOpenCalendar={(day) => changeTabs((state) => openCalendar(state, day ?? null))}
                 onError={showError}
                 onNotice={setNotice}
@@ -1754,10 +1814,7 @@ function App() {
           onImportObsidian={() => void handleImport("obsidian", null)}
           onStartTour={() => {
             setSettingsOpen(false);
-            // Start from the start screen, where every part of the tour is visible.
-            goHome();
-            setSidebarCollapsed(false);
-            setTourOpen(true);
+            startTour();
           }}
           onOpenPage={(id) => {
             setSettingsOpen(false);
@@ -1809,6 +1866,9 @@ function App() {
           workspaceId={workspaceId}
           pages={readablePages}
           labels={labels}
+          commands={[
+            { label: t("tourCommand"), keywords: t("tourCommandKeywords"), icon: <MapIcon />, onSelect: startTour },
+          ]}
           onSelect={selectPage}
           onClose={closeSearch}
           onError={showError}

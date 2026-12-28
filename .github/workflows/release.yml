@@ -1,7 +1,8 @@
 name: Release
 
 # Push a tag like v0.2.0 (matching "version" in tauri.conf.json) to build the
-# installers and attach them to a draft GitHub Release for review.
+# installers and attach them to a draft GitHub Release, which is published once
+# every build is in it.
 #
 # The release notes come from .github/release-notes/<tag>.md, committed before
 # tagging. They become the release body and the notes the app shows before
@@ -70,9 +71,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest # Apple Silicon
+          # Both Mac builds run on Intel machines: GitHub is often out of Apple
+          # Silicon ones (macos-latest) and cancels the job after 15 minutes.
+          # retry-release.yml covers the times when these run out too.
+          - platform: macos-15-intel # Apple Silicon
             args: --target aarch64-apple-darwin
-          - platform: macos-latest # Intel
+          - platform: macos-15-intel # Intel
             args: --target x86_64-apple-darwin
           - platform: ubuntu-22.04
             args: ''
@@ -109,7 +113,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.platform == 'macos-15-intel' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@v2
         with:
@@ -131,3 +135,47 @@ jobs:
           # (NSIS, MSI, .deb, .rpm, AppImage); the plain "windows-x86_64" entry,
           # for anything else, points to the NSIS installer.
           updaterJsonPreferNsis: true
+
+  # Runs only when every build above worked. Publishing makes installed apps
+  # offer the update, so it first checks that nothing is missing: the builds
+  # share latest.json, and one could overwrite another's entries.
+  publish-release:
+    needs: [create-release, publish-tauri]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the draft and publish it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.create-release.outputs.id }}
+        run: |
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          assets=$(gh api "$releases/$RELEASE_ID/assets?per_page=100")
+          missing=()
+
+          for ending in _aarch64.dmg _x64.dmg -setup.exe .msi .deb .rpm .AppImage; do
+            jq -e --arg ending "$ending" 'any(.[]; .state == "uploaded" and (.name | endswith($ending)))' \
+              <<< "$assets" > /dev/null || missing+=("*$ending")
+          done
+
+          latest_id=$(jq -r '.[] | select(.name == "latest.json") | .id' <<< "$assets")
+          if [ -z "$latest_id" ]; then
+            missing+=(latest.json)
+          else
+            latest=$(gh api -H 'Accept: application/octet-stream' "$releases/assets/$latest_id")
+            jq -e --arg version "${GITHUB_REF_NAME#v}" '.version == $version' <<< "$latest" > /dev/null \
+              || missing+=("version ${GITHUB_REF_NAME#v} in latest.json")
+            for platform in darwin-aarch64 darwin-x86_64 \
+              linux-x86_64-appimage linux-x86_64-deb linux-x86_64-rpm \
+              windows-x86_64 windows-x86_64-msi windows-x86_64-nsis; do
+              jq -e --arg platform "$platform" '.platforms[$platform] | .url and .signature' \
+                <<< "$latest" > /dev/null || missing+=("$platform in latest.json")
+            done
+          fi
+
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Left as a draft. Missing: $(IFS=,; echo "${missing[*]}")"
+            exit 1
+          fi
+          gh api -X PATCH "$releases/$RELEASE_ID" -F draft=false -f make_latest=true --jq .html_url

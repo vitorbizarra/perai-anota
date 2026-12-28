@@ -3,6 +3,7 @@ import { useState } from "react";
 import { daysBetween, parseIsoDate } from "../../calendar/calendarDates";
 import { format, locale, t } from "../../i18n";
 import { CheckIcon, PencilIcon } from "../../sidebar/icons";
+import { DateInput } from "../../ui/DateTimeInput";
 import { WIDGET_INFO } from "../widgetCatalog";
 import type { WidgetProps } from "../widgetTypes";
 import { WidgetHeader, useToday } from "./shared";
@@ -41,12 +42,11 @@ export function CountdownWidget({ widget, onChange }: WidgetProps) {
             onChange={(event) => setForm({ ...form, title: event.target.value })}
           />
           <div className="widget-countdown-row">
-            <input
+            <DateInput
               className="widget-inline-input"
-              type="date"
               value={form.date}
               aria-label={t("widgetCountdownDate")}
-              onChange={(event) => setForm({ ...form, date: event.target.value })}
+              onChange={(date) => setForm({ ...form, date })}
             />
             <button type="submit" className="button primary" disabled={!form.date}>
               <CheckIcon />

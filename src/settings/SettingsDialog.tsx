@@ -99,6 +99,7 @@ import { HOLIDAY_REGIONS, holidaysOfYear, type HolidayRegion } from "../calendar
 import { customPreviewStyle, MODE_OPTIONS, PALETTE_OPTIONS, themeName, ThemeSwatch } from "./themeOptions";
 import { LayoutSection, TextSection } from "./TextLayoutSections";
 import { BackgroundSection } from "./BackgroundSection";
+import { HelpSection } from "./HelpSection";
 import { PrivacySection } from "./PrivacySection";
 import { Switch } from "../ui/Switch";
 import { IntegrationsSection } from "./IntegrationsSection";
@@ -117,6 +118,7 @@ type SectionId =
   | "data"
   | "integrations"
   | "updates"
+  | "help"
   | "about";
 
 interface Section {
@@ -145,6 +147,7 @@ const NAV: NavEntry[] = [
   { id: "integrations", label: "integrations", icon: <PlugIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
   { id: "updates", label: "updatesTitle", icon: <RefreshIcon /> },
+  { id: "help", label: "help", icon: <MapIcon /> },
   { id: "about", label: "about", icon: <InfoIcon /> },
 ];
 
@@ -270,7 +273,8 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
             {section === "updates" && <UpdateSettings />}
-            {section === "about" && <AboutSection info={info} onStartTour={props.onStartTour} />}
+            {section === "help" && <HelpSection onStartTour={props.onStartTour} />}
+            {section === "about" && <AboutSection info={info} />}
           </div>
         </div>
       </div>
@@ -1193,7 +1197,7 @@ function AutoBackupGroup() {
   );
 }
 
-function AboutSection({ info, onStartTour }: { info: AppInfo | null; onStartTour: () => void }) {
+function AboutSection({ info }: { info: AppInfo | null }) {
   const facts: MessageKey[] = ["aboutLocal", "aboutNoAccount", "aboutNoTelemetry", "aboutOpenSource"];
   return (
     <section className="settings-group about">
@@ -1208,19 +1212,6 @@ function AboutSection({ info, onStartTour }: { info: AppInfo | null; onStartTour
           </li>
         ))}
       </ul>
-      <div className="setting-rows about-tour">
-        <SettingRow
-          icon={<MapIcon />}
-          title={t("tourRestartTitle")}
-          description={t("tourRestartDescription")}
-          action={
-            <button type="button" className="button" onClick={onStartTour}>
-              <MapIcon />
-              {t("tourRestartAction")}
-            </button>
-          }
-        />
-      </div>
       <details className="about-credits">
         <summary>{t("aboutCredits")}</summary>
         <p className="settings-description">{t("aboutIconCredit")}</p>

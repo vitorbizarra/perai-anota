@@ -17,6 +17,8 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["invalid label", "errorInvalidLabel"],
   ["label already exists", "errorLabelExists"],
   ["label not found", "errorLabelNotFound"],
+  ["template not found", "errorTemplateNotFound"],
+  ["private page", "errorPrivateTemplate"],
   ["invalid theme", "errorInvalidTheme"],
   ["invalid recurrence", "errorInvalidRecurrence"],
   ["event not found", "errorEventNotFound"],

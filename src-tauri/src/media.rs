@@ -170,7 +170,8 @@ pub fn save(dir: &Path, original_name: &str, bytes: &[u8]) -> io::Result<String>
 
 /// Every stored file name used by a page (in its content, as its icon or as
 /// its cover, including pages in the trash), by a page's earlier version (so
-/// restoring it brings its images back) or as a workspace icon.
+/// restoring it brings its images back), by a page template or as a workspace
+/// icon.
 pub fn referenced_names(conn: &Connection) -> rusqlite::Result<HashSet<String>> {
     let (mut names, private) = names_by_privacy(conn)?;
     names.extend(private);
@@ -187,7 +188,10 @@ pub(crate) fn names_by_privacy(
          UNION ALL SELECT icon FROM pages WHERE instr(icon, ?1) = 1
          UNION ALL SELECT cover FROM pages WHERE instr(cover, ?1) = 1
          UNION ALL SELECT content FROM page_versions WHERE instr(content, ?1) > 0
-         UNION ALL SELECT icon FROM workspaces WHERE instr(icon, ?1) = 1",
+         UNION ALL SELECT icon FROM workspaces WHERE instr(icon, ?1) = 1
+         UNION ALL SELECT content FROM page_templates WHERE instr(content, ?1) > 0
+         UNION ALL SELECT icon FROM page_templates WHERE instr(icon, ?1) = 1
+         UNION ALL SELECT cover FROM page_templates WHERE instr(cover, ?1) = 1",
     )?;
     let mut names = HashSet::new();
     let rows = stmt.query_map([URL_PREFIX], |row| row.get::<_, String>(0))?;
