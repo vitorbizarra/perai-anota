@@ -28,6 +28,10 @@ const UNNAMED_WORKSPACE: &str = "My workspace";
 const UNNAMED_ALIASES: &[&str] = &["my workspace", "meu workspace", "default"];
 /// Most open tasks list_open_tasks shows; the rest are counted.
 const MAX_OPEN_TASKS: usize = 200;
+/// Refusals for what is private: this process never has the key to it.
+const PRIVATE_PAGE: &str =
+    "That page is private: its content is encrypted and only the user can open it, in the app.";
+const PRIVATE_WORKSPACE: &str = "That workspace is private: its content is encrypted and only the user can open it, in the app.";
 /// Days list_events covers after `from` when no `to` is given.
 const DEFAULT_EVENT_RANGE_DAYS: i64 = 30;
 
@@ -320,6 +324,7 @@ pub fn call(conn: &mut Connection, name: &str, args: &Value) -> Option<ToolResul
 fn db_error(error: crate::db::Error) -> String {
     match error {
         crate::db::Error::PageNotFound => "Page not found. Use search_pages to find its id.".into(),
+        crate::db::Error::Locked => PRIVATE_PAGE.into(),
         crate::db::Error::ParentNotFound => "Parent page not found (or it is in the trash).".into(),
         crate::db::Error::InvalidMove => "A page cannot be moved inside itself or one of its subpages.".into(),
         crate::db::Error::WorkspaceNotFound => "Workspace not found. Use list_workspaces.".into(),
@@ -400,11 +405,18 @@ fn workspace_label(workspace: &Workspace) -> &str {
     }
 }
 
+/// The workspaces an assistant can read and write: all but the private ones.
+fn open_workspaces(conn: &Connection) -> Result<Vec<Workspace>, String> {
+    let all = workspaces::list_workspaces(conn).map_err(db_error)?;
+    Ok(all.into_iter().filter(|w| !w.private).collect())
+}
+
 /// The workspace named by `arg` (name or id), or the first one when absent.
+/// Refuses a private one.
 fn resolve_workspace(conn: &Connection, arg: Option<&Value>) -> Result<Workspace, String> {
     let all = workspaces::list_workspaces(conn).map_err(db_error)?;
     let found = match arg {
-        None | Some(Value::Null) => all.into_iter().next(),
+        None | Some(Value::Null) => all.into_iter().find(|w| !w.private),
         Some(Value::Number(n)) => all.into_iter().find(|w| Some(w.id) == n.as_i64()),
         Some(Value::String(name)) => {
             let wanted = name.trim().to_lowercase();
@@ -419,16 +431,24 @@ fn resolve_workspace(conn: &Connection, arg: Option<&Value>) -> Result<Workspace
         }
         Some(_) => None,
     };
-    found.ok_or_else(|| "Workspace not found. Use list_workspaces to see the names.".to_string())
+    let found = found
+        .ok_or_else(|| "Workspace not found. Use list_workspaces to see the names.".to_string())?;
+    if found.private {
+        return Err(PRIVATE_WORKSPACE.into());
+    }
+    Ok(found)
 }
 
 fn workspace_by_id(conn: &Connection, id: i64) -> Result<Workspace, String> {
     resolve_workspace(conn, Some(&json!(id)))
 }
 
-/// An active (not trashed) page.
+/// An active (not trashed) page that is not private.
 fn active_page(conn: &Connection, id: i64) -> Result<Page, String> {
     let page = pages::get_page(conn, id).map_err(db_error)?;
+    if page.private {
+        return Err(PRIVATE_PAGE.into());
+    }
     if page.deleted_at.is_some() {
         return Err("That page is in the trash. The user can restore it from the app.".into());
     }
@@ -467,7 +487,10 @@ fn markdown_blocks(conn: &Connection, page: &Page) -> Vec<Value> {
         pages::get_page(conn, id)
             .ok()
             .filter(|p| p.deleted_at.is_none())
-            .map(|p| page_title(&p.title).to_string())
+            .map(|p| match p.private {
+                true => "Private page".to_string(),
+                false => page_title(&p.title).to_string(),
+            })
     });
     blocks
 }
@@ -527,7 +550,16 @@ fn list_workspaces(conn: &mut Connection) -> ToolResult {
     let lines: Vec<String> = all
         .iter()
         .map(|w| {
-            let count = pages::list_pages(conn, w.id).map(|p| p.len()).unwrap_or(0);
+            if w.private {
+                return format!(
+                    "- {} (id {}): private, only readable in the app",
+                    workspace_label(w),
+                    w.id
+                );
+            }
+            let count = pages::list_pages(conn, w.id)
+                .map(|pages| pages.iter().filter(|p| !p.private).count())
+                .unwrap_or(0);
             format!("- {} (id {}): {count} pages", workspace_label(w), w.id)
         })
         .collect();
@@ -536,12 +568,24 @@ fn list_workspaces(conn: &mut Connection) -> ToolResult {
 
 fn list_pages(conn: &mut Connection, args: &Value) -> ToolResult {
     let workspace = resolve_workspace(conn, args.get("workspace"))?;
-    let all = pages::list_pages(conn, workspace.id).map_err(db_error)?;
+    let (private, all): (Vec<_>, Vec<_>) = pages::list_pages(conn, workspace.id)
+        .map_err(db_error)?
+        .into_iter()
+        .partition(|page| page.private);
+    let hidden = match private.len() {
+        0 => None,
+        1 => Some("1 private page is not shown: only the user can open it, in the app.".into()),
+        n => Some(format!(
+            "{n} private pages are not shown: only the user can open them, in the app."
+        )),
+    };
     if all.is_empty() {
-        return Ok(format!(
-            "The workspace “{}” has no pages.",
-            workspace_label(&workspace)
-        ));
+        return Ok(hidden.unwrap_or_else(|| {
+            format!(
+                "The workspace “{}” has no pages.",
+                workspace_label(&workspace)
+            )
+        }));
     }
     let mut children: HashMap<Option<i64>, Vec<&PageSummary>> = HashMap::new();
     for page in &all {
@@ -593,6 +637,10 @@ fn list_pages(conn: &mut Connection, args: &Value) -> ToolResult {
         lines.push(String::new());
         lines.push(format!("Labels: {}", names.join(", ")));
     }
+    if let Some(hidden) = hidden {
+        lines.push(String::new());
+        lines.push(hidden);
+    }
     Ok(lines.join("\n"))
 }
 
@@ -603,7 +651,7 @@ fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
         return Err("Missing `query` (or `labels`).".into());
     }
     let scope = match args.get("workspace") {
-        None | Some(Value::Null) => workspaces::list_workspaces(conn).map_err(db_error)?,
+        None | Some(Value::Null) => open_workspaces(conn)?,
         Some(arg) => vec![resolve_workspace(conn, Some(arg))?],
     };
     let mut lines = Vec::new();
@@ -631,7 +679,7 @@ fn search_pages(conn: &mut Connection, args: &Value) -> ToolResult {
             }
             if query.is_empty() {
                 for page in pages::list_pages(conn, workspace.id).map_err(db_error)? {
-                    if page.labels.iter().any(|id| label_ids.contains(id)) {
+                    if !page.private && page.labels.iter().any(|id| label_ids.contains(id)) {
                         lines.push(format!(
                             "- {} ({})",
                             page_title(&page.title),
@@ -698,7 +746,7 @@ fn read_page(conn: &mut Connection, args: &Value) -> ToolResult {
     let subpages: Vec<String> = pages::list_pages(conn, page.workspace_id)
         .map_err(db_error)?
         .into_iter()
-        .filter(|p| p.parent_id == Some(page.id))
+        .filter(|p| p.parent_id == Some(page.id) && !p.private)
         .map(|p| format!("{} (id {})", page_title(&p.title), p.id))
         .collect();
     let mut header = vec![
@@ -958,7 +1006,7 @@ fn move_page_to_trash(conn: &mut Connection, args: &Value) -> ToolResult {
 
 fn list_open_tasks(conn: &mut Connection, args: &Value) -> ToolResult {
     let scope = match args.get("workspace") {
-        None | Some(Value::Null) => workspaces::list_workspaces(conn).map_err(db_error)?,
+        None | Some(Value::Null) => open_workspaces(conn)?,
         Some(arg) => vec![resolve_workspace(conn, Some(arg))?],
     };
     let mut lines = Vec::new();
@@ -1265,7 +1313,7 @@ fn list_events(conn: &mut Connection, args: &Value) -> ToolResult {
         return Err("`to` is before `from`.".into());
     }
     let scope = match args.get("workspace") {
-        None | Some(Value::Null) => workspaces::list_workspaces(conn).map_err(db_error)?,
+        None | Some(Value::Null) => open_workspaces(conn)?,
         Some(arg) => vec![resolve_workspace(conn, Some(arg))?],
     };
     let query = arg_str(args, "query")
@@ -1341,8 +1389,15 @@ fn create_event(conn: &mut Connection, args: &Value) -> ToolResult {
     ))
 }
 
+/// An event that is not in a private workspace.
+fn open_event(conn: &Connection, id: i64) -> Result<Event, String> {
+    let event = events::get_event(conn, id).map_err(db_error)?;
+    workspace_by_id(conn, event.workspace_id)?;
+    Ok(event)
+}
+
 fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
-    let mut event = events::get_event(conn, required_id(args, "event_id")?).map_err(db_error)?;
+    let mut event = open_event(conn, required_id(args, "event_id")?)?;
     let target = arg_target(args)?;
     if event.recurrence.is_none() && target.is_some() {
         return Err("This event does not repeat: leave out occurrence_date.".into());
@@ -1433,7 +1488,7 @@ fn update_event(conn: &mut Connection, args: &Value) -> ToolResult {
 }
 
 fn delete_event(conn: &mut Connection, args: &Value) -> ToolResult {
-    let event = events::get_event(conn, required_id(args, "event_id")?).map_err(db_error)?;
+    let event = open_event(conn, required_id(args, "event_id")?)?;
     let target = arg_target(args)?;
     events::delete_event(conn, event.id, target).map_err(db_error)?;
     let what = match target {

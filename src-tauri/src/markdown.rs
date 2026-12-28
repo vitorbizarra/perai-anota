@@ -8,6 +8,7 @@ use std::ops::Range;
 
 use serde_json::{Map, Value, json};
 
+use crate::db::vault::is_sealed_text;
 use crate::media;
 
 /// Links to other pages are `pageLink` inline content in BlockNote and
@@ -626,6 +627,12 @@ impl Builder<'_> {
                     self.push_block(quiz_from_markdown(&text));
                     return;
                 }
+                if language.eq_ignore_ascii_case(SECRET_LANGUAGE)
+                    && let Some(secret) = secret_from_markdown(&text)
+                {
+                    self.push_block(secret);
+                    return;
+                }
                 let language = code_block_language(&language);
                 self.push_block(json!({
                     "type": "codeBlock",
@@ -949,6 +956,7 @@ fn block_to_markdown(block: &Value, indent: &str, number: usize) -> String {
         }
         "divider" => ("---".to_string(), false),
         "quiz" => (quiz_to_markdown(props), false),
+        "secret" => (secret_to_markdown(props), false),
         "math" => {
             let latex = props["latex"].as_str().unwrap_or("").trim();
             (format!("$$\n{latex}\n$$"), false)
@@ -1326,6 +1334,49 @@ fn quiz_plain_text(text: &str) -> String {
     words.join("\n")
 }
 
+// --- Secret fields -------------------------------------------------------------
+
+/// A secret field is a `secret` block in BlockNote (`src/editor/SecretField.tsx`)
+/// and a fenced block in Markdown: its label, then its value, encrypted (see
+/// `db::vault`). Without the value it is an empty field, for the user to fill in.
+///
+/// ````markdown
+/// ```secret
+/// OpenAI API key
+/// perai1:…
+/// ```
+/// ````
+const SECRET_LANGUAGE: &str = "secret";
+
+/// `None` when the text is not a field, such as with a value in the open:
+/// it stays a code block, so nothing the user wrote is lost.
+fn secret_from_markdown(text: &str) -> Option<Value> {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let (label, value) = match lines[..] {
+        [] => ("", ""),
+        [value] if is_sealed_text(value) => ("", value),
+        [label] => (label, ""),
+        [label, value] if is_sealed_text(value) => (label, value),
+        _ => return None,
+    };
+    Some(json!({ "type": "secret", "props": { "label": label, "value": value } }))
+}
+
+fn secret_to_markdown(props: &Value) -> String {
+    let label = props["label"].as_str().unwrap_or("").replace('\n', " ");
+    let lines: Vec<&str> = [label.trim(), props["value"].as_str().unwrap_or("")]
+        .into_iter()
+        .filter(|line| !line.is_empty())
+        .collect();
+    let body = lines.join("\n");
+    let fence = code_fence(&body);
+    format!("{fence}{SECRET_LANGUAGE}\n{body}\n{fence}")
+}
+
 /// Renders BlockNote blocks as Markdown.
 pub fn blocks_to_markdown(blocks: &[Value]) -> String {
     blocks_to_markdown_indented(blocks, "")
@@ -1374,6 +1425,12 @@ fn collect_plain_text(blocks: &[Value], lines: &mut Vec<String>) {
                 .collect();
             if !text.is_empty() {
                 lines.push(text.join(" "));
+            }
+        } else if block["type"] == "secret" {
+            // A secret field is found by its label, never by its value.
+            let label = block["props"]["label"].as_str().unwrap_or("").trim();
+            if !label.is_empty() {
+                lines.push(label.to_string());
             }
         } else if block["type"] == "linkCard" {
             // A link card is found by what it shows.
@@ -1434,6 +1491,24 @@ pub fn plain_text(blocks: &[Value]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn secret_fields_keep_their_encrypted_value() {
+        let sealed = format!("perai1:{}", "QUJD".repeat(12));
+        let markdown = format!("```secret\nOpenAI API key\n{sealed}\n```");
+        let blocks = markdown_to_blocks(&markdown);
+        assert_eq!(blocks[0]["type"], "secret");
+        assert_eq!(blocks[0]["props"]["label"], "OpenAI API key");
+        assert_eq!(blocks[0]["props"]["value"], sealed.as_str());
+        assert_eq!(blocks_to_markdown(&blocks), markdown);
+        assert_eq!(plain_text(&blocks), "OpenAI API key");
+
+        // Only a label: an empty field. A readable value: nothing is hidden or lost.
+        let empty = markdown_to_blocks("```secret\nToken\n```");
+        assert_eq!(empty[0]["props"]["value"], "");
+        let open = markdown_to_blocks("```secret\nToken\nsk-123\n```");
+        assert_eq!(open[0]["type"], "codeBlock");
+    }
 
     fn types(blocks: &[Value]) -> Vec<&str> {
         blocks.iter().map(|b| b["type"].as_str().unwrap()).collect()

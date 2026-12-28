@@ -15,7 +15,8 @@ const MAX_LAYOUT_BYTES: usize = 256 * 1024;
 /// The workspace's layout as the app saved it; `None` for the default one.
 pub fn get_home_layout(conn: &Connection, workspace_id: i64) -> Result<Option<String>> {
     conn.query_row(
-        "SELECT home_layout FROM workspaces WHERE id = ?1",
+        "SELECT reveal(private, home_layout, 'workspace:' || id || ':home')
+         FROM workspaces WHERE id = ?1",
         [workspace_id],
         |row| row.get(0),
     )
@@ -34,7 +35,9 @@ pub fn set_home_layout(conn: &Connection, workspace_id: i64, layout: Option<&str
         }
     }
     let updated = conn.execute(
-        "UPDATE workspaces SET home_layout = ?2 WHERE id = ?1",
+        "UPDATE workspaces
+         SET home_layout = protect(private, ?2, 'workspace:' || id || ':home')
+         WHERE id = ?1",
         params![workspace_id, layout],
     )?;
     if updated == 0 {
@@ -73,12 +76,13 @@ fn collect_open_tasks(page_id: i64, blocks: &[Value], tasks: &mut Vec<OpenTask>)
 }
 
 /// The unchecked to-dos of the workspace's active pages, from the most
-/// recently edited page on, each page's in document order.
+/// recently edited page on, each page's in document order. Private pages are
+/// left out while locked.
 pub fn list_open_tasks(conn: &Connection, workspace_id: i64) -> Result<Vec<OpenTask>> {
     let mut stmt = conn.prepare(
-        "SELECT id, content FROM pages
+        "SELECT id, reveal(sealed, content, 'page:' || id || ':content') FROM pages
          WHERE workspace_id = ?1 AND archived = 0 AND deleted_at IS NULL
-           AND content LIKE '%checkListItem%'
+           AND ((sealed AND vault_open()) OR content LIKE '%checkListItem%')
          ORDER BY updated_at DESC, id",
     )?;
     let mut rows = stmt.query([workspace_id])?;

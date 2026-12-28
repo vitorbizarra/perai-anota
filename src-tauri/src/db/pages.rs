@@ -3,7 +3,7 @@ use serde::Serialize;
 
 use super::versions::Keep;
 use super::workspaces::workspace_exists;
-use super::{Error, Result};
+use super::{Error, Result, privacy, search, vault};
 
 /// Page metadata without the document body, used to build the sidebar tree.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -18,6 +18,10 @@ pub struct PageSummary {
     pub favorite: bool,
     /// Ids of the page's labels, in the workspace's order.
     pub labels: Vec<i64>,
+    /// Encrypted: marked private, or inside a private page or workspace.
+    pub private: bool,
+    /// Private with the vault locked: the title is not known, and left empty.
+    pub locked: bool,
 }
 
 /// A full page, including its BlockNote document serialized as JSON.
@@ -44,10 +48,18 @@ pub struct Page {
     pub cover_position: f64,
     /// Ids of the page's labels, in the workspace's order.
     pub labels: Vec<i64>,
+    /// Encrypted: marked private, or inside a private page or workspace.
+    pub private: bool,
+    /// Private with the vault locked: the title and content are not known, and
+    /// left empty. Saving such a page fails, so they are never written over.
+    pub locked: bool,
 }
 
-const PAGE_COLUMNS: &str = "id, workspace_id, parent_id, title, icon, content, position, archived, \
-     created_at, updated_at, deleted_at, full_width, cover, cover_position";
+const PAGE_COLUMNS: &str = "id, workspace_id, parent_id, \
+     COALESCE(reveal(sealed, title, 'page:' || id || ':title'), ''), icon, \
+     COALESCE(reveal(sealed, content, 'page:' || id || ':content'), '[]'), position, archived, \
+     created_at, updated_at, deleted_at, full_width, cover, cover_position, \
+     sealed, sealed AND NOT vault_open()";
 
 fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
     Ok(Page {
@@ -66,6 +78,8 @@ fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {
         cover: row.get(12)?,
         cover_position: row.get(13)?,
         labels: Vec::new(),
+        private: row.get(14)?,
+        locked: row.get(15)?,
     })
 }
 
@@ -93,7 +107,8 @@ fn page_workspace(conn: &Connection, id: i64) -> Result<Option<i64>> {
 /// Pages of one workspace, without archived or trashed ones.
 pub fn list_pages(conn: &Connection, workspace_id: i64) -> Result<Vec<PageSummary>> {
     let mut stmt = conn.prepare(
-        "SELECT id, parent_id, title, icon, position, favorite
+        "SELECT id, parent_id, COALESCE(reveal(sealed, title, 'page:' || id || ':title'), ''),
+                icon, position, favorite, sealed, sealed AND NOT vault_open()
          FROM pages
          WHERE workspace_id = ?1 AND archived = 0 AND deleted_at IS NULL
          ORDER BY parent_id, position",
@@ -109,6 +124,8 @@ pub fn list_pages(conn: &Connection, workspace_id: i64) -> Result<Vec<PageSummar
                 position: row.get(4)?,
                 favorite: row.get(5)?,
                 labels: Vec::new(),
+                private: row.get(6)?,
+                locked: row.get(7)?,
             })
         })?
         .map(|page| {
@@ -138,7 +155,8 @@ pub fn get_page(conn: &Connection, id: i64) -> Result<Page> {
 }
 
 /// Creates a page as the last child of `parent_id` (or of the workspace root
-/// when `None`). The parent must be an active page of the same workspace.
+/// when `None`). The parent must be an active page of the same workspace. A page
+/// made in a private place is private from the start.
 pub fn create_page(
     conn: &mut Connection,
     workspace_id: i64,
@@ -161,15 +179,21 @@ pub fn create_page(
         params![workspace_id, parent_id],
         |row| row.get(0),
     )?;
+    let sealed = privacy::place_is_private(&tx, workspace_id, parent_id)?;
     tx.execute(
-        "INSERT INTO pages (workspace_id, parent_id, title, position) VALUES (?1, ?2, ?3, ?4)",
-        params![workspace_id, parent_id, title, position],
+        "INSERT INTO pages (workspace_id, parent_id, position, sealed) VALUES (?1, ?2, ?3, ?4)",
+        params![workspace_id, parent_id, position, sealed],
     )?;
     let id = tx.last_insert_rowid();
+    // Encrypted text is bound to its page, so the id comes first.
     tx.execute(
-        "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, '')",
+        "UPDATE pages
+         SET title = protect(sealed, ?2, 'page:' || id || ':title'),
+             content = protect(sealed, '[]', 'page:' || id || ':content')
+         WHERE id = ?1",
         params![id, title],
     )?;
+    search::index_page(&tx, id, sealed, title, "")?;
     // Creating a page counts as writing that day.
     tx.execute(
         "INSERT INTO page_activity (page_id, day) VALUES (?1, date('now', 'localtime'))
@@ -207,27 +231,33 @@ pub fn save_page_as(
         return Err(Error::InvalidContent);
     };
     let tx = conn.transaction()?;
-    let workspace_id: i64 = tx
+    let (workspace_id, sealed): (i64, bool) = tx
         .query_row(
-            "SELECT workspace_id FROM pages WHERE id = ?1",
+            "SELECT workspace_id, sealed FROM pages WHERE id = ?1",
             [id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?
         .ok_or(Error::PageNotFound)?;
-    // `[[Title]]` links to a page that exists by now get its id.
-    let resolved;
-    let content = if super::links::resolve_titles(&tx, workspace_id, &mut document)? {
-        resolved = document.to_string();
-        resolved.as_str()
-    } else {
-        content
-    };
+    if sealed {
+        vault::require_open(&tx)?;
+    }
+    // `[[Title]]` links to a page that exists by now get its id, and links from
+    // a page anyone can read do not carry the title of a private one.
+    let resolved = super::links::resolve_titles(&tx, workspace_id, sealed, &mut document)?;
+    let hidden = !sealed && super::links::hide_sealed_titles(&tx, &mut document)?;
+    let new_plain_text = document
+        .as_array()
+        .filter(|_| hidden)
+        .map(|blocks| crate::markdown::plain_text(blocks));
+    let plain_text = new_plain_text.as_deref().unwrap_or(plain_text);
+    let new_content = (resolved || hidden).then(|| document.to_string());
+    let content = new_content.as_deref().unwrap_or(content);
     super::versions::before_save(&tx, id, title, content, keep, super::versions::now_ms())?;
     let updated = tx.execute(
         "UPDATE pages
-         SET title = ?2,
-             content = ?3,
+         SET title = protect(sealed, ?2, 'page:' || id || ':title'),
+             content = protect(sealed, ?3, 'page:' || id || ':content'),
              updated_at = MAX(updated_at + 1, CAST(unixepoch('subsec') * 1000 AS INTEGER))
          WHERE id = ?1",
         params![id, title, content],
@@ -235,12 +265,11 @@ pub fn save_page_as(
     if updated == 0 {
         return Err(Error::PageNotFound);
     }
-    tx.execute("DELETE FROM pages_fts WHERE rowid = ?1", [id])?;
-    tx.execute(
-        "INSERT INTO pages_fts (rowid, title, body) VALUES (?1, ?2, ?3)",
-        params![id, title, plain_text],
-    )?;
+    search::index_page(&tx, id, sealed, title, plain_text)?;
     super::links::replace_links(&tx, id, &document)?;
+    if sealed && (content.contains(crate::media::URL_PREFIX) || uses_media(&tx, id)?) {
+        privacy::refresh_media(&tx, id)?;
+    }
     // For the start screen's activity map and "On this day".
     tx.execute(
         "INSERT INTO page_activity (page_id, day) VALUES (?1, date('now', 'localtime'))
@@ -251,12 +280,21 @@ pub fn save_page_as(
     Ok(())
 }
 
+/// Whether a sealed page is known to use media files.
+fn uses_media(conn: &Connection, id: i64) -> Result<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM page_media WHERE page_id = ?1)",
+        [id],
+        |row| row.get(0),
+    )?)
+}
+
 /// Changes only the title of a page, in both `pages` and the search index.
 pub fn rename_page(conn: &mut Connection, id: i64, title: &str) -> Result<()> {
     let tx = conn.transaction()?;
     let updated = tx.execute(
         "UPDATE pages
-         SET title = ?2,
+         SET title = protect(sealed, ?2, 'page:' || id || ':title'),
              updated_at = MAX(updated_at + 1, CAST(unixepoch('subsec') * 1000 AS INTEGER))
          WHERE id = ?1",
         params![id, title],
@@ -264,8 +302,9 @@ pub fn rename_page(conn: &mut Connection, id: i64, title: &str) -> Result<()> {
     if updated == 0 {
         return Err(Error::PageNotFound);
     }
+    let index = search::index_table(privacy::is_sealed(&tx, id)?);
     tx.execute(
-        "UPDATE pages_fts SET title = ?2 WHERE rowid = ?1",
+        &format!("UPDATE {index} SET title = ?2 WHERE rowid = ?1"),
         params![id, title],
     )?;
     tx.commit()?;
@@ -407,6 +446,7 @@ pub fn move_page(
         "UPDATE pages SET parent_id = ?2, position = ?3 WHERE id = ?1",
         params![id, new_parent_id, new_position],
     )?;
+    privacy::after_move(&tx, id)?;
     tx.commit()?;
     Ok(())
 }
@@ -472,6 +512,7 @@ pub fn move_page_to(
         "UPDATE pages SET parent_id = ?2, position = ?3 WHERE id = ?1",
         params![id, parent_id, position],
     )?;
+    privacy::after_move(&tx, id)?;
     tx.commit()?;
     Ok(())
 }

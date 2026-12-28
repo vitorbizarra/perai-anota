@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getHomeLayout, setHomeLayout } from "../api/home";
+import { onBeforeLock } from "../vault/vault";
 
 export type WidgetKind =
   | "greeting"
@@ -329,8 +330,11 @@ export function useHomeLayout(
     window.clearTimeout(timer.current);
     const save = pending.current;
     pending.current = null;
-    if (save) setHomeLayout(save.workspaceId, save.json).catch((err: unknown) => onErrorRef.current(err));
+    if (!save) return Promise.resolve();
+    return setHomeLayout(save.workspaceId, save.json).catch((err: unknown) => onErrorRef.current(err));
   }, []);
+  // A private workspace's layout cannot be saved once locked.
+  useEffect(() => onBeforeLock(flush), [flush]);
 
   const schedule = useCallback(
     (json: string | null) => {
@@ -355,7 +359,7 @@ export function useHomeLayout(
       });
     return () => {
       cancelled = true;
-      flush();
+      void flush();
     };
   }, [workspaceId, flush]);
 

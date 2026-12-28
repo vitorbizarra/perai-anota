@@ -5,9 +5,11 @@ pub mod home;
 pub mod labels;
 pub mod links;
 pub mod pages;
+pub mod privacy;
 pub mod recurrence;
 pub mod search;
 pub mod trash;
+pub mod vault;
 pub mod versions;
 pub mod workspaces;
 
@@ -39,6 +41,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../../migrations/0016_event_reminder.sql"),
     include_str!("../../migrations/0017_page_links.sql"),
     include_str!("../../migrations/0018_page_versions.sql"),
+    include_str!("../../migrations/0019_privacy.sql"),
 ];
 
 /// Opens (or creates) the database file and brings the schema up to date.
@@ -65,6 +68,10 @@ fn configure(conn: &mut Connection) -> Result<()> {
     conn.pragma_update(None, "foreign_keys", "OFF")?;
     migrate(conn)?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
+    // Deleted text is overwritten, not only forgotten.
+    conn.pragma_update(None, "secure_delete", "ON")?;
+    // Locked until the app attaches its own vault; the MCP server never does.
+    vault::attach(conn)?;
     Ok(())
 }
 

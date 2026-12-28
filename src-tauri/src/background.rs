@@ -403,6 +403,8 @@ pub struct Inbox {
     pub workspace_id: i64,
     pub page_id: i64,
     pub title: String,
+    /// Private with the vault locked: the title is left empty.
+    pub locked: bool,
 }
 
 /// The settings, with whether the app starts with the system (kept by the
@@ -428,6 +430,7 @@ pub fn inboxes(conn: &Connection, settings: &Settings) -> (Vec<Inbox>, Option<i6
                 workspace_id: workspace.id,
                 page_id: page.id,
                 title: page.title,
+                locked: page.locked,
             })
         })
         .collect();

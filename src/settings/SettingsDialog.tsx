@@ -99,6 +99,7 @@ import { HOLIDAY_REGIONS, holidaysOfYear, type HolidayRegion } from "../calendar
 import { customPreviewStyle, MODE_OPTIONS, PALETTE_OPTIONS, themeName, ThemeSwatch } from "./themeOptions";
 import { LayoutSection, TextSection } from "./TextLayoutSections";
 import { BackgroundSection } from "./BackgroundSection";
+import { PrivacySection } from "./PrivacySection";
 import { Switch } from "../ui/Switch";
 import { IntegrationsSection } from "./IntegrationsSection";
 import { UpdateSettings } from "../updates/UpdateSettings";
@@ -112,6 +113,7 @@ type SectionId =
   | "appearance-layout"
   | "calendar"
   | "background"
+  | "privacy"
   | "data"
   | "integrations"
   | "updates"
@@ -139,6 +141,7 @@ const NAV: NavEntry[] = [
   },
   { id: "calendar", label: "calendar", icon: <CalendarIcon /> },
   { id: "background", label: "backgroundSection", icon: <TrayIcon /> },
+  { id: "privacy", label: "privacyTitle", icon: <LockIcon /> },
   { id: "integrations", label: "integrations", icon: <PlugIcon /> },
   { id: "data", label: "data", icon: <DatabaseIcon /> },
   { id: "updates", label: "updatesTitle", icon: <RefreshIcon /> },
@@ -263,6 +266,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
             {section === "appearance-layout" && <LayoutSection />}
             {section === "calendar" && <CalendarGroup />}
             {section === "background" && <BackgroundSection onOpenPage={props.onOpenPage} />}
+            {section === "privacy" && <PrivacySection />}
             {section === "data" && <DataSection {...props} info={info} />}
             {section === "integrations" && <IntegrationsSection info={info} />}
             {section === "updates" && <UpdateSettings />}

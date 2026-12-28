@@ -51,7 +51,8 @@ export function MoveToDialog(props: MoveToDialogProps) {
     if (!pagesByWorkspace) return [];
     const result: Destination[] = [];
     for (const workspace of workspaces) {
-      const pages = pagesByWorkspace.get(workspace.id) ?? [];
+      // Locked pages have no title to choose them by.
+      const pages = (pagesByWorkspace.get(workspace.id) ?? []).filter((p) => !p.locked);
       const children = buildChildrenMap(pages);
       const excluded =
         workspace.id === currentWorkspaceId ? new Set(collectSubtreeIds(children, page.id)) : new Set<number>();

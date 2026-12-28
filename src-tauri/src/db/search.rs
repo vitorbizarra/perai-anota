@@ -49,9 +49,40 @@ fn fts_terms(input: &str) -> Vec<String> {
         .collect()
 }
 
+/// The index a page is searched with: the one on disk, or for private pages
+/// the one kept in memory while the vault is unlocked (see `db::vault`).
+pub(crate) fn index_table(sealed: bool) -> &'static str {
+    if sealed {
+        "temp.private_fts"
+    } else {
+        "main.pages_fts"
+    }
+}
+
+/// Puts a page's title and text in the index it belongs to, and only there.
+pub(crate) fn index_page(
+    conn: &Connection,
+    id: i64,
+    sealed: bool,
+    title: &str,
+    plain_text: &str,
+) -> Result<()> {
+    for table in [index_table(false), index_table(true)] {
+        conn.execute(&format!("DELETE FROM {table} WHERE rowid = ?1"), [id])?;
+    }
+    conn.execute(
+        &format!(
+            "INSERT INTO {} (rowid, title, body) VALUES (?1, ?2, ?3)",
+            index_table(sealed)
+        ),
+        params![id, title, plain_text],
+    )?;
+    Ok(())
+}
+
 /// Full-text search over page titles and bodies, best matches first.
 /// Searches one workspace. Title matches weigh more than body matches.
-/// Archived and trashed pages are skipped.
+/// Archived and trashed pages are skipped, and private ones while locked.
 pub fn search_pages(
     conn: &Connection,
     workspace_id: i64,
@@ -100,20 +131,22 @@ fn run_search(
     } else {
         serde_json::to_string(label_ids).unwrap_or_default()
     };
-    let mut stmt = conn.prepare(
-        "SELECT pages.id, pages.title, pages.icon,
-                snippet(pages_fts, -1, ?2, ?3, '…', ?4)
-         FROM pages_fts
-         JOIN pages ON pages.id = pages_fts.rowid
-         WHERE pages_fts MATCH ?1 AND pages.workspace_id = ?6 AND pages.archived = 0 AND pages.deleted_at IS NULL
-           AND (?7 = '' OR pages.id IN (
-               SELECT page_id FROM page_labels WHERE label_id IN (SELECT value FROM json_each(?7))
-           ))
-         ORDER BY bm25(pages_fts, 5.0, 1.0)
-         LIMIT ?5",
-    )?;
-    let results = stmt
-        .query_map(
+    let mut found: Vec<(f64, SearchResult)> = Vec::new();
+    for (table, sealed) in [("pages_fts", false), ("private_fts", true)] {
+        let mut stmt = conn.prepare(&format!(
+            "SELECT pages.id, {table}.title, pages.icon,
+                    snippet({table}, -1, ?2, ?3, '…', ?4), bm25({table}, 5.0, 1.0) AS rank
+             FROM {table}
+             JOIN pages ON pages.id = {table}.rowid
+             WHERE {table} MATCH ?1 AND pages.workspace_id = ?6 AND pages.sealed = ?8
+               AND pages.archived = 0 AND pages.deleted_at IS NULL
+               AND (?7 = '' OR pages.id IN (
+                   SELECT page_id FROM page_labels WHERE label_id IN (SELECT value FROM json_each(?7))
+               ))
+             ORDER BY rank
+             LIMIT ?5"
+        ))?;
+        let rows = stmt.query_map(
             params![
                 fts_query,
                 MATCH_START,
@@ -121,19 +154,29 @@ fn run_search(
                 SNIPPET_TOKENS,
                 MAX_RESULTS,
                 workspace_id,
-                labels
+                labels,
+                sealed
             ],
             |row| {
-                Ok(SearchResult {
-                    id: row.get(0)?,
-                    title: row.get(1)?,
-                    icon: row.get(2)?,
-                    snippet: row.get(3)?,
-                })
+                Ok((
+                    row.get(4)?,
+                    SearchResult {
+                        id: row.get(0)?,
+                        title: row.get(1)?,
+                        icon: row.get(2)?,
+                        snippet: row.get(3)?,
+                    },
+                ))
             },
-        )?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(results)
+        )?;
+        for row in rows {
+            found.push(row?);
+        }
+    }
+    // Lower is better; a stable sort keeps each index's own order.
+    found.sort_by(|(a, _), (b, _)| a.total_cmp(b));
+    found.truncate(MAX_RESULTS as usize);
+    Ok(found.into_iter().map(|(_, result)| result).collect())
 }
 
 #[cfg(test)]

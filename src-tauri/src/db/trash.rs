@@ -4,8 +4,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
-use super::pages;
-use super::{Error, Result};
+use super::{Error, Result, pages, privacy};
 
 /// A page shown in the trash: one entry per trash action, not per subpage.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -18,6 +17,10 @@ pub struct TrashedPage {
     pub deleted_at: i64,
     /// Title of the page it was under, if that page still exists.
     pub parent_title: Option<String>,
+    /// Encrypted (see `Page::private`).
+    pub private: bool,
+    /// Private with the vault locked: the title is not known, and left empty.
+    pub locked: bool,
 }
 
 /// Moves a page and its active subpages to the trash. Trashing a page that is
@@ -105,6 +108,8 @@ pub fn restore_page(conn: &mut Connection, id: i64) -> Result<()> {
             "UPDATE pages SET parent_id = NULL, position = ?2 WHERE id = ?1",
             params![id, position],
         )?;
+        // Out of a private page, it stays private.
+        privacy::after_move(&tx, id)?;
     }
     tx.commit()?;
     Ok(())
@@ -114,7 +119,11 @@ pub fn restore_page(conn: &mut Connection, id: i64) -> Result<()> {
 /// together with their parent are not listed separately.
 pub fn list_trash(conn: &Connection, workspace_id: i64) -> Result<Vec<TrashedPage>> {
     let mut stmt = conn.prepare(
-        "SELECT page.id, page.title, page.icon, page.deleted_at, parent.title
+        "SELECT page.id,
+                COALESCE(reveal(page.sealed, page.title, 'page:' || page.id || ':title'), ''),
+                page.icon, page.deleted_at,
+                reveal(parent.sealed, parent.title, 'page:' || parent.id || ':title'),
+                page.sealed, page.sealed AND NOT vault_open()
          FROM pages AS page
          LEFT JOIN pages AS parent ON parent.id = page.parent_id
          WHERE page.workspace_id = ?1
@@ -132,6 +141,8 @@ pub fn list_trash(conn: &Connection, workspace_id: i64) -> Result<Vec<TrashedPag
                 icon: row.get(2)?,
                 deleted_at: row.get(3)?,
                 parent_title: row.get(4)?,
+                private: row.get(5)?,
+                locked: row.get(6)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;

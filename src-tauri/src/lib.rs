@@ -11,8 +11,10 @@ pub mod link_preview;
 pub mod markdown;
 pub mod mcp;
 pub mod media;
+mod media_vault;
 mod updater;
 mod window_guard;
+mod windows_hello;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -111,6 +113,10 @@ pub fn run() {
             if let Err(e) = media::collect_garbage(&conn, &media_dir, media::GARBAGE_GRACE) {
                 eprintln!("perai-anota: media cleanup failed: {e}");
             }
+            let vault = db::vault::attach(&conn)?;
+            // Left over when the app closed right after pages became private.
+            commands::scrub(&conn);
+            app.manage(vault);
             app.manage(Db(Mutex::new(conn)));
             app.manage(MediaDir(media_dir));
             app.manage(auto_backup::State::load(&data_dir));
@@ -143,7 +149,10 @@ pub fn run() {
         })
         .register_asynchronous_uri_scheme_protocol(media::SCHEME, |ctx, request, responder| {
             let dir = ctx.app_handle().state::<MediaDir>().0.clone();
-            std::thread::spawn(move || responder.respond(commands::serve_media(&dir, &request)));
+            let vault = ctx.app_handle().state::<db::vault::Vault>().inner().clone();
+            std::thread::spawn(move || {
+                responder.respond(commands::serve_media(&dir, &vault, &request));
+            });
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_workspaces,
@@ -206,6 +215,19 @@ pub fn run() {
             commands::data_version,
             commands::save_media,
             commands::clean_up_unused_media,
+            commands::vault_status,
+            commands::setup_vault,
+            commands::unlock_vault,
+            commands::lock_vault,
+            commands::change_vault_password,
+            commands::set_vault_lock_minutes,
+            commands::enable_vault_hello,
+            commands::disable_vault_hello,
+            commands::unlock_vault_with_hello,
+            commands::set_page_private,
+            commands::set_workspace_private,
+            commands::seal_secret,
+            commands::reveal_secret,
             updater::check_for_update,
             updater::install_update,
             window_guard::acknowledge_close,

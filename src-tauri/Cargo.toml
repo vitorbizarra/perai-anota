@@ -1,6 +1,6 @@
 [package]
 name = "perai-anota"
-version = "0.13.0"
+version = "0.14.0"
 description = "Local-first desktop notes app"
 authors = ["Vitor Bizarra"]
 license = "GPL-3.0-only"
@@ -26,12 +26,19 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 # Links that install the MCP server in an assistant carry its settings in base64.
 base64 = "0.23"
-rusqlite = { version = "0.43.0", features = ["bundled"] }
+# `functions`: private text is encrypted by SQL functions (see `db::vault`).
+rusqlite = { version = "0.43.0", features = ["bundled", "functions"] }
 tauri-plugin-dialog = "2.9.0"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 tauri-plugin-notification = "2.8.1"
 # Importing a Notion export, which comes as a zip: reading only, so no compressor.
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# Private pages: the password's key (Argon2id), the encryption (XChaCha20-Poly1305),
+# random keys, and keys wiped from memory when the vault locks.
+argon2 = "0.6.0"
+chacha20poly1305 = "0.11.0"
+getrandom = "0.4.4"
+zeroize = "1.9.2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -45,6 +52,16 @@ strip = true
 # Dependencies are not debugged here, so skip their debug info: it was most of target/debug.
 [profile.dev.package."*"]
 debug = false
+
+# Deliberately slow work: seconds, not milliseconds, without optimizations.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.chacha20]
+opt-level = 3
+[profile.dev.package.poly1305]
+opt-level = 3
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-updater = "2.14.1"
@@ -60,3 +77,12 @@ tauri-plugin-global-shortcut = "2"
 # The version Tauri uses, to watch the WebView2 for renderer crashes.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39.1"
+# Unlocking private pages with Windows Hello.
+windows = { version = "0.62.2", features = [
+    "Foundation",
+    "Security_Credentials",
+    "Security_Cryptography",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_UI_WindowsAndMessaging",
+] }

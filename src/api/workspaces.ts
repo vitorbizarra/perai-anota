@@ -15,6 +15,8 @@ export interface Workspace {
   favorite: boolean;
   /** Theme shown while the workspace is open; null follows the app's theme. */
   theme: ThemePreference | null;
+  /** Its pages, events and start screen are encrypted. */
+  private: boolean;
 }
 
 /**

@@ -9,6 +9,7 @@ use rusqlite::Connection;
 use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+use zeroize::Zeroizing;
 
 use crate::app_paths;
 use crate::auto_backup::{self, AutoBackup, Frequency};
@@ -18,14 +19,18 @@ use crate::db::home::{self, ActivityDay, OpenTask, PastWriting};
 use crate::db::labels::{self, Label};
 use crate::db::links::{self, Backlink};
 use crate::db::pages::{self, Page, PageSummary};
+use crate::db::privacy;
 use crate::db::search::{self, SearchResult};
 use crate::db::trash::{self, TrashedPage};
+use crate::db::vault::{self, Vault, VaultStatus};
 use crate::db::versions::{self, PageVersion, VersionSummary};
 use crate::db::workspaces::{self, Workspace};
 use crate::export::{self, ExportPage};
 use crate::import::{self, ImportedPage};
 use crate::link_preview::{self, LinkPreview};
 use crate::media;
+use crate::media_vault;
+use crate::windows_hello;
 
 /// The app's single SQLite connection, shared across commands.
 pub struct Db(pub Mutex<Connection>);
@@ -208,12 +213,22 @@ pub async fn create_page(
 #[tauri::command]
 pub async fn save_page(
     db: State<'_, Db>,
+    vault: State<'_, Vault>,
+    media: State<'_, MediaDir>,
     id: i64,
     title: String,
     content: String,
     plain_text: String,
 ) -> Result<(), String> {
-    pages::save_page(&mut *db.lock()?, id, &title, &content, &plain_text).map_err(to_message)
+    let mut conn = db.lock()?;
+    pages::save_page(&mut conn, id, &title, &content, &plain_text).map_err(to_message)?;
+    let synced = privacy::is_sealed(&conn, id)
+        .map_err(std::io::Error::other)
+        .and_then(|sealed| media_vault::sync_after_save(&conn, &media.0, &vault, &content, sealed));
+    if let Err(e) = synced {
+        eprintln!("perai-anota: private media: {e}");
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -294,11 +309,24 @@ pub async fn delete_label(db: State<'_, Db>, id: i64) -> Result<(), String> {
 #[tauri::command]
 pub async fn move_page(
     db: State<'_, Db>,
+    vault: State<'_, Vault>,
+    media: State<'_, MediaDir>,
     id: i64,
     new_parent_id: Option<i64>,
     new_position: f64,
 ) -> Result<(), String> {
-    pages::move_page(&mut *db.lock()?, id, new_parent_id, new_position).map_err(to_message)
+    let mut conn = db.lock()?;
+    pages::move_page(&mut conn, id, new_parent_id, new_position).map_err(to_message)?;
+    after_possible_sealing(&conn, &media, &vault);
+    Ok(())
+}
+
+/// After a move, which may have taken pages into a private place.
+fn after_possible_sealing(conn: &Connection, media: &MediaDir, vault: &Vault) {
+    if vault.is_open() {
+        sync_media(conn, media, vault);
+        scrub(conn);
+    }
 }
 
 #[tauri::command]
@@ -848,11 +876,16 @@ pub async fn empty_trash(
 #[tauri::command]
 pub async fn move_page_to(
     db: State<'_, Db>,
+    vault: State<'_, Vault>,
+    media: State<'_, MediaDir>,
     id: i64,
     workspace_id: i64,
     parent_id: Option<i64>,
 ) -> Result<(), String> {
-    pages::move_page_to(&mut *db.lock()?, id, workspace_id, parent_id).map_err(to_message)
+    let mut conn = db.lock()?;
+    pages::move_page_to(&mut conn, id, workspace_id, parent_id).map_err(to_message)?;
+    after_possible_sealing(&conn, &media, &vault);
+    Ok(())
 }
 
 // --- PDF ---------------------------------------------------------------------
@@ -899,8 +932,9 @@ pub async fn save_media(
 }
 
 /// Answers a `perai-media` request from the webview, honoring `Range` so video
-/// and audio can seek.
-pub fn serve_media(dir: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+/// and audio can seek. Files of private pages are decrypted on the way, while
+/// the vault is unlocked.
+pub fn serve_media(dir: &Path, vault: &Vault, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
     let name = request.uri().path().trim_start_matches('/');
     let range = request
         .headers()
@@ -909,9 +943,12 @@ pub fn serve_media(dir: &Path, request: &Request<Vec<u8>>) -> Response<Vec<u8>> 
     let response = Response::builder()
         .header(header::CONTENT_TYPE, media::mime_type(name))
         .header(header::ACCEPT_RANGES, "bytes")
-        // Names come from the content, so a URL always serves the same bytes.
-        .header(header::CACHE_CONTROL, "max-age=31536000, immutable");
-    let result = match media::read(dir, name, range) {
+        // The files are already on this disk; a copy in the webview's cache would
+        // outlive a page becoming private.
+        .header(header::CACHE_CONTROL, "no-store");
+    let served =
+        media::read(dir, name, range).or_else(|_| media_vault::read(dir, name, range, vault));
+    let result = match served {
         Ok(media::Served {
             bytes,
             range: Some((start, end, total)),
@@ -954,4 +991,214 @@ pub async fn clean_up_unused_media(
     media::remove_unreferenced(&*db.lock()?, &media.0, &urls)
         .map(|_| ())
         .map_err(|e| format!("file error: {e}"))
+}
+
+// --- Private pages ---------------------------------------------------------------
+
+/// Sent to every window with the new state when the vault locks, unlocks or changes.
+pub const VAULT_EVENT: &str = "vault-changed";
+
+/// The vault's state, with whether this computer has Windows Hello.
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VaultInfo {
+    #[serde(flatten)]
+    status: VaultStatus,
+    hello_available: bool,
+}
+
+/// Whether Windows Hello is set up here, asked once.
+fn hello_available() -> bool {
+    static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *AVAILABLE.get_or_init(windows_hello::is_available)
+}
+
+fn vault_info(conn: &Connection) -> Result<VaultInfo, String> {
+    Ok(VaultInfo {
+        status: vault::status(conn).map_err(to_message)?,
+        hello_available: hello_available(),
+    })
+}
+
+/// Tells every window the vault's new state, and returns it.
+fn vault_changed(app: &AppHandle, conn: &Connection) -> Result<VaultInfo, String> {
+    let info = vault_info(conn)?;
+    let _ = app.emit(VAULT_EVENT, info.clone());
+    Ok(info)
+}
+
+/// Encrypts or decrypts the media files whose pages changed. A failure is only
+/// logged: it is tried again on the next change and on unlocking.
+fn sync_media(conn: &Connection, media: &MediaDir, vault: &Vault) {
+    if let Err(e) = media_vault::sync(conn, &media.0, vault) {
+        eprintln!("perai-anota: private media: {e}");
+    }
+}
+
+/// Clears readable text left in the file by what became private. Also tried
+/// again later when it fails (see `vault::scrub`).
+pub fn scrub(conn: &Connection) {
+    if let Err(e) = vault::scrub(conn) {
+        eprintln!("perai-anota: clearing private text: {e}");
+    }
+}
+
+#[tauri::command]
+pub async fn vault_status(db: State<'_, Db>) -> Result<VaultInfo, String> {
+    vault_info(&*db.lock()?)
+}
+
+#[tauri::command]
+pub async fn setup_vault(
+    app: AppHandle,
+    db: State<'_, Db>,
+    vault: State<'_, Vault>,
+    password: String,
+) -> Result<VaultInfo, String> {
+    let password = Zeroizing::new(password);
+    let conn = db.lock()?;
+    vault::setup(&conn, &vault, &password).map_err(to_message)?;
+    vault_changed(&app, &conn)
+}
+
+#[tauri::command]
+pub async fn unlock_vault(
+    app: AppHandle,
+    db: State<'_, Db>,
+    vault: State<'_, Vault>,
+    media: State<'_, MediaDir>,
+    password: String,
+) -> Result<VaultInfo, String> {
+    let password = Zeroizing::new(password);
+    let conn = db.lock()?;
+    vault::unlock(&conn, &vault, &password).map_err(to_message)?;
+    sync_media(&conn, &media, &vault);
+    vault_changed(&app, &conn)
+}
+
+#[tauri::command]
+pub async fn lock_vault(
+    app: AppHandle,
+    db: State<'_, Db>,
+    vault: State<'_, Vault>,
+) -> Result<VaultInfo, String> {
+    let conn = db.lock()?;
+    vault::lock(&conn, &vault).map_err(to_message)?;
+    scrub(&conn);
+    vault_changed(&app, &conn)
+}
+
+#[tauri::command]
+pub async fn change_vault_password(
+    db: State<'_, Db>,
+    current: String,
+    password: String,
+) -> Result<(), String> {
+    let (current, password) = (Zeroizing::new(current), Zeroizing::new(password));
+    vault::change_password(&*db.lock()?, &current, &password).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn set_vault_lock_minutes(
+    app: AppHandle,
+    db: State<'_, Db>,
+    minutes: i64,
+) -> Result<VaultInfo, String> {
+    let conn = db.lock()?;
+    vault::set_lock_minutes(&conn, minutes).map_err(to_message)?;
+    vault_changed(&app, &conn)
+}
+
+/// Asks Windows Hello to sign, off the async threads: it waits for the user.
+async fn hello_sign(challenge: Vec<u8>, create: bool) -> Result<Zeroizing<Vec<u8>>, String> {
+    tauri::async_runtime::spawn_blocking(move || windows_hello::sign(&challenge, create))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(Zeroizing::new)
+}
+
+/// Turns Windows Hello on (with the vault's password) as another way in.
+#[tauri::command]
+pub async fn enable_vault_hello(
+    app: AppHandle,
+    db: State<'_, Db>,
+    password: String,
+) -> Result<VaultInfo, String> {
+    let password = Zeroizing::new(password);
+    // Before asking for a face or a finger, and with the database free meanwhile.
+    vault::verify(&*db.lock()?, &password).map_err(to_message)?;
+    let salt: [u8; 32] = vault::random().map_err(to_message)?;
+    let signature = hello_sign(salt.to_vec(), true).await?;
+    let conn = db.lock()?;
+    vault::enroll_hello(&conn, &password, &salt, &signature).map_err(to_message)?;
+    vault_changed(&app, &conn)
+}
+
+#[tauri::command]
+pub async fn disable_vault_hello(app: AppHandle, db: State<'_, Db>) -> Result<VaultInfo, String> {
+    windows_hello::forget();
+    let conn = db.lock()?;
+    vault::remove_hello(&conn).map_err(to_message)?;
+    vault_changed(&app, &conn)
+}
+
+#[tauri::command]
+pub async fn unlock_vault_with_hello(
+    app: AppHandle,
+    db: State<'_, Db>,
+    vault: State<'_, Vault>,
+    media: State<'_, MediaDir>,
+) -> Result<VaultInfo, String> {
+    let salt = vault::hello_salt(&*db.lock()?)
+        .map_err(to_message)?
+        .ok_or_else(|| to_message(crate::db::Error::HelloUnavailable))?;
+    let signature = hello_sign(salt, false).await?;
+    let conn = db.lock()?;
+    vault::unlock_with_hello(&conn, &vault, &signature).map_err(to_message)?;
+    sync_media(&conn, &media, &vault);
+    vault_changed(&app, &conn)
+}
+
+#[tauri::command]
+pub async fn set_page_private(
+    db: State<'_, Db>,
+    vault: State<'_, Vault>,
+    media: State<'_, MediaDir>,
+    id: i64,
+    private: bool,
+) -> Result<(), String> {
+    let mut conn = db.lock()?;
+    privacy::set_page_private(&mut conn, id, private).map_err(to_message)?;
+    sync_media(&conn, &media, &vault);
+    scrub(&conn);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_workspace_private(
+    db: State<'_, Db>,
+    vault: State<'_, Vault>,
+    media: State<'_, MediaDir>,
+    id: i64,
+    private: bool,
+) -> Result<(), String> {
+    let mut conn = db.lock()?;
+    privacy::set_workspace_private(&mut conn, id, private).map_err(to_message)?;
+    sync_media(&conn, &media, &vault);
+    scrub(&conn);
+    Ok(())
+}
+
+/// Encrypts the value of a secret field, to keep in the page.
+#[tauri::command]
+pub async fn seal_secret(vault: State<'_, Vault>, value: String) -> Result<String, String> {
+    vault
+        .seal_secret(&Zeroizing::new(value))
+        .map_err(to_message)
+}
+
+/// The value of a secret field, to show or copy.
+#[tauri::command]
+pub async fn reveal_secret(vault: State<'_, Vault>, sealed: String) -> Result<String, String> {
+    vault.reveal_secret(&sealed).map_err(to_message)
 }

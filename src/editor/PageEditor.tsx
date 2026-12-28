@@ -28,7 +28,7 @@ import { cleanUpUnusedMedia, mediaUrlsIn, resolveMediaUrl, saveMedia } from "../
 import type { Label } from "../api/labels";
 import type { Page, PageSummary } from "../api/pages";
 import { getLanguage, t } from "../i18n";
-import { ImageIcon, PageIcon, QuizIcon, RedoIcon, SigmaIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
+import { ImageIcon, LockIcon, PageIcon, QuizIcon, RedoIcon, SigmaIcon, SmileIcon, TagIcon, UndoIcon } from "../sidebar/icons";
 import { autosaver } from "./autosave";
 import { BlockMenu } from "./BlockMenu";
 import { useBlockSelection } from "./blockSelection";
@@ -50,6 +50,7 @@ import { PageLabels, type LabelActions } from "./PageLabels";
 import { withCurrentLinkTitles } from "./pageLinks";
 import { openNextMathEditor } from "./math";
 import { editNextQuiz } from "./Quiz";
+import { editNextSecret } from "./SecretField";
 import { TableHandles } from "./TableMenu";
 import { insertTable } from "./tableWidth";
 import { storeQuizOptions } from "./quizFormat";
@@ -190,7 +191,7 @@ export function PageEditor(props: PageEditorProps) {
     editedRef.current = true;
     autosaver.schedule(page.id, {
       title: titleRef.current,
-      blocks: withCurrentLinkTitles(editor.document),
+      blocks: withCurrentLinkTitles(editor.document, page.private),
     });
   };
 
@@ -360,6 +361,26 @@ export function PageEditor(props: PageEditorProps) {
     },
   };
 
+  /** "/segredo": a value kept encrypted, such as an API key, with its editor open. */
+  const secretItem: DefaultReactSuggestionItem = {
+    title: t("slashSecretTitle"),
+    subtext: t("slashSecretSubtext"),
+    aliases: t("slashSecretAliases").split(","),
+    group: editor.dictionary.slash_menu.code_block.group,
+    icon: <LockIcon />,
+    onItemClick: () => {
+      editNextSecret();
+      const current = editor.getTextCursorPosition().block;
+      const secret = { type: "secret" as const, props: { label: "", value: "" } };
+      // An empty line becomes the field; otherwise it goes after the line.
+      if (current.type === "paragraph" && inlineToText(current.content).trim() === "") {
+        editor.replaceBlocks([current], [secret]);
+      } else {
+        editor.insertBlocks([secret], current, "after");
+      }
+    },
+  };
+
   const getSlashMenuItems = async (query: string) => {
     const items = combineByGroup(
       getDefaultReactSlashMenuItems(editor),
@@ -375,7 +396,7 @@ export function PageEditor(props: PageEditorProps) {
     // Right after "Code block", inside the same group.
     const code = editor.dictionary.slash_menu.code_block.title;
     const codeIndex = items.findIndex((item) => item.title === code) + 1;
-    items.splice(codeIndex > 0 ? codeIndex : items.length, 0, mathBlockItem, inlineMathItem, quizItem);
+    items.splice(codeIndex > 0 ? codeIndex : items.length, 0, mathBlockItem, inlineMathItem, quizItem, secretItem);
     return filterSuggestionItems(items, query);
   };
 

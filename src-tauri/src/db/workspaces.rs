@@ -47,6 +47,8 @@ pub struct Workspace {
     /// Theme shown while the workspace is open (a `WORKSPACE_THEMES` key);
     /// `None` follows the app's theme.
     pub theme: Option<String>,
+    /// Its pages, events and start screen are encrypted (see `db::privacy`).
+    pub private: bool,
 }
 
 pub(crate) fn workspace_exists(conn: &Connection, id: i64) -> Result<bool> {
@@ -58,7 +60,8 @@ pub(crate) fn workspace_exists(conn: &Connection, id: i64) -> Result<bool> {
 
 pub fn list_workspaces(conn: &Connection) -> Result<Vec<Workspace>> {
     let mut stmt = conn.prepare(
-        "SELECT id, name, position, icon, color, favorite, theme FROM workspaces ORDER BY position",
+        "SELECT id, name, position, icon, color, favorite, theme, private
+         FROM workspaces ORDER BY position",
     )?;
     let workspaces = stmt
         .query_map([], |row| {
@@ -70,6 +73,7 @@ pub fn list_workspaces(conn: &Connection) -> Result<Vec<Workspace>> {
                 color: row.get(4)?,
                 favorite: row.get(5)?,
                 theme: row.get(6)?,
+                private: row.get(7)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -95,6 +99,7 @@ pub fn create_workspace(conn: &Connection, name: &str) -> Result<Workspace> {
         color: None,
         favorite: false,
         theme: None,
+        private: false,
     })
 }
 

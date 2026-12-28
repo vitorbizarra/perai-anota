@@ -25,6 +25,9 @@ export interface LinkedPage {
   id: number;
   title: string;
   icon: string | null;
+  private: boolean;
+  /** Private and locked: `title` is only a placeholder. */
+  locked: boolean;
 }
 
 // --- Pages known to the app, kept up to date by App -------------------------
@@ -40,7 +43,11 @@ const listeners = new Set<() => void>();
 /** Tells page links the current titles and icons of the workspace's pages. */
 export function setLinkedPages(pages: readonly LinkedPage[]): void {
   knownPages = new Map(pages.map((page) => [page.id, page]));
-  for (const page of pages) lastTitles.set(page.id, page.title);
+  for (const page of pages) {
+    // A private title must not outlive locking, nor be copied into other pages.
+    if (page.private) lastTitles.delete(page.id);
+    else lastTitles.set(page.id, page.title);
+  }
   for (const listener of listeners) listener();
 }
 
@@ -65,14 +72,14 @@ function pageTitled(title: string): LinkedPage | undefined {
   if (!wanted) return undefined;
   let found: LinkedPage | undefined;
   for (const page of knownPages.values()) {
-    if (page.title.trim().toLocaleLowerCase() === wanted && (!found || page.id < found.id)) found = page;
+    if (!page.locked && page.title.trim().toLocaleLowerCase() === wanted && (!found || page.id < found.id)) found = page;
   }
   return found;
 }
 
 /** The workspace's pages, for the mention menu. */
 export function linkablePages(): LinkedPage[] {
-  return [...knownPages.values()];
+  return [...knownPages.values()].filter((page) => !page.locked);
 }
 
 function subscribe(listener: () => void): () => void {
@@ -290,13 +297,19 @@ function mapBlocks<T>(blocks: readonly T[], map: (item: InlineLike) => unknown):
   });
 }
 
-/** Refreshes the title copied into each page link, before a page is saved. */
-export function withCurrentLinkTitles<T>(blocks: readonly T[]): T[] {
+/**
+ * Refreshes the title copied into each page link, before a page is saved. A
+ * page that is not private itself gets no title of a private one, as the Rust
+ * side makes sure too (`db::links::hide_sealed_titles`).
+ */
+export function withCurrentLinkTitles<T>(blocks: readonly T[], sourcePrivate: boolean): T[] {
   return mapBlocks(blocks, (item) => {
     if (item.type !== "pageLink") return item;
     const id = Number(item.props?.pageId);
+    const page = knownPages.get(id);
+    if (page?.locked && sourcePrivate) return item;
     // A page that just left (e.g. trashed) still has its last title known.
-    const current = knownPages.get(id)?.title ?? lastTitles.get(id);
+    const current = page?.private && !sourcePrivate ? "" : (page?.title ?? lastTitles.get(id));
     return current !== undefined && current !== item.props?.title
       ? { ...item, props: { ...item.props, title: current } }
       : item;

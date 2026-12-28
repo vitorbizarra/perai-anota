@@ -28,6 +28,18 @@ pub enum Error {
     MigrationIntegrity(i64),
     BackupTargetIsDatabase,
     InvalidPath,
+    /// The vault is locked: private text cannot be read or written.
+    Locked,
+    NoVault,
+    VaultExists,
+    WrongPassword,
+    WeakPassword,
+    /// The page is private because of a page above it or its workspace.
+    PrivatePlace,
+    /// Windows Hello is off for the vault, or did not open it.
+    HelloUnavailable,
+    /// Encrypted text that was changed, moved or cut.
+    Undecryptable,
     Io(std::io::Error),
     Sqlite(rusqlite::Error),
 }
@@ -82,6 +94,19 @@ impl fmt::Display for Error {
                 )
             }
             Error::InvalidPath => write!(f, "invalid path: not valid Unicode"),
+            Error::Locked => write!(f, "vault locked"),
+            Error::NoVault => write!(f, "vault not set up"),
+            Error::VaultExists => write!(f, "vault already set up"),
+            Error::WrongPassword => write!(f, "wrong password"),
+            Error::WeakPassword => write!(f, "password too short"),
+            Error::PrivatePlace => {
+                write!(
+                    f,
+                    "private place: the page is inside a private page or workspace"
+                )
+            }
+            Error::HelloUnavailable => write!(f, "windows hello unavailable"),
+            Error::Undecryptable => write!(f, "cannot decrypt: the private text is damaged"),
             Error::Io(e) => write!(f, "file error: {e}"),
             Error::Sqlite(e) => write!(f, "database error: {e}"),
         }
@@ -100,6 +125,17 @@ impl std::error::Error for Error {
 
 impl From<rusqlite::Error> for Error {
     fn from(e: rusqlite::Error) -> Self {
+        // What `protect` fails with (see `db::vault`) comes back as text.
+        if let rusqlite::Error::SqliteFailure(_, Some(message)) = &e
+            && message.contains(super::vault::LOCKED_MESSAGE)
+        {
+            return Error::Locked;
+        }
+        if let rusqlite::Error::SqliteFailure(_, Some(message)) = &e
+            && message.contains("cannot decrypt")
+        {
+            return Error::Undecryptable;
+        }
         Error::Sqlite(e)
     }
 }

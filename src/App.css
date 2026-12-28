@@ -9400,6 +9400,140 @@ kbd {
   }
 }
 
+/* Private pages: the lock in the sidebar, the password dialogs, the lock screen. */
+.tree-lock {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+
+.tree-lock svg {
+  width: 12px;
+  height: 12px;
+}
+
+.lock-screen {
+  gap: 10px;
+  text-align: center;
+}
+
+.lock-screen h2 {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 18px;
+}
+
+.lock-screen .button {
+  margin-top: 8px;
+}
+
+.vault-form {
+  gap: 14px;
+}
+
+.password-input {
+  position: relative;
+  display: flex;
+}
+
+.password-input .input {
+  padding-right: 40px;
+}
+
+.password-input .icon-button {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+}
+
+.vault-warning {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 8%, var(--bg));
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.vault-warning > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.vault-warning p {
+  margin: 4px 0 10px;
+}
+
+.vault-understood {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.vault-hello {
+  align-self: flex-start;
+}
+
+/* A secret field: its name and, only when asked, its value. */
+.secret-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  user-select: none;
+}
+
+.secret-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.secret-label {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.secret-value {
+  margin: 2px 0 0;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.secret-value.is-hidden {
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.secret-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.secret-input {
+  resize: vertical;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+}
+
+.secret-input.masked {
+  -webkit-text-security: disc;
+}
+
 /* --- Printing (export as PDF) -------------------------------------------- */
 /* Only the open page is printed, always in light colors. */
 

@@ -79,7 +79,7 @@ export function QuickCapture() {
       const id = await quickCapture(text, t("inboxDefaultTitle"), workspaceId);
       setInboxes((current) => [
         ...current.filter((inbox) => inbox.workspaceId !== workspaceId),
-        ...(workspaceId !== null ? [{ workspaceId, pageId: id, title: "" }] : []),
+        ...(workspaceId !== null ? [{ workspaceId, pageId: id, title: "", locked: false }] : []),
       ]);
       setText("");
       setSaved(true);

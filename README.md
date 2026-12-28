@@ -194,6 +194,11 @@ live in a single SQLite file that you can back up or move whenever you want.
 
 - **Local-first**: one SQLite file on your computer, and the app never goes online unless you let
   it check for updates or ask for a link card.
+- **Private pages and workspaces**: encrypted with a password of yours (or Windows Hello, where
+  it is set up), locked again after a while without use, and out of search while locked. AI
+  assistants can never read them. **Secret fields** (`/secret`) keep a single value encrypted in
+  any page, such as an API key. There is no password recovery: a forgotten password loses the
+  private content.
 - **Version history** of each page: earlier states are kept as you write (and before every edit by
   an AI assistant), compared line by line with the changed words marked, and restored in one
   click. Old versions thin out to one a day, then one a week.
@@ -308,6 +313,12 @@ A backup writes `<name>.db` plus a `<name>-media` folder with the files its page
 one, put both back as `notes.db` and `media`. Automatic backups are named
 `perai-anota-auto-backup-<date>-<time>.db`; only those are deleted when the folder has more than
 the copies to keep.
+
+Private pages are encrypted with XChaCha20-Poly1305, by a random key that is itself encrypted with
+one derived from your password (Argon2id). Titles, text, versions and the files only they use are
+encrypted, and so are the events and start screen of a private workspace. Workspace names, icons,
+covers, labels, dates and which page is inside which stay readable. Backups keep private content
+encrypted, but one made before a page became private still has its text.
 
 </details>
 
@@ -540,6 +551,11 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 
 - **Local-first**: um arquivo SQLite no seu computador, e o app nunca acessa a rede, a menos que
   você permita que ele procure atualizações ou peça um cartão de link.
+- **Páginas e workspaces privados**: criptografados com uma senha sua (ou o Windows Hello, onde ele
+  estiver configurado), trancados de novo depois de um tempo sem uso e fora da busca enquanto
+  trancados. Assistentes de IA nunca conseguem lê-los. **Campos secretos** (`/segredo`) guardam um
+  único valor criptografado em qualquer página, como uma chave de API. Não existe recuperação de
+  senha: quem a esquece perde o conteúdo privado.
 - **Histórico de versões** de cada página: estados anteriores são guardados enquanto você escreve
   (e antes de cada edição de um assistente de IA), comparados linha a linha com as palavras
   alteradas marcadas, e restaurados em um clique. As versões antigas rareiam para uma por dia,
@@ -660,6 +676,13 @@ O backup grava `<nome>.db` e uma pasta `<nome>-media` com os arquivos usados pel
 restaurar, coloque os dois de volta como `notes.db` e `media`. Os backups automáticos se chamam
 `perai-anota-auto-backup-<data>-<hora>.db`; só eles são apagados quando a pasta passa do número de
 cópias a guardar.
+
+As páginas privadas são criptografadas com XChaCha20-Poly1305, por uma chave aleatória que é ela
+mesma criptografada com outra derivada da sua senha (Argon2id). Títulos, texto, versões e os arquivos
+que só elas usam ficam criptografados, assim como os eventos e a tela inicial de um workspace
+privado. Nomes de workspaces, ícones, capas, etiquetas, datas e a posição das páginas continuam
+legíveis. Os backups mantêm o conteúdo privado criptografado, mas um backup feito antes de a página
+se tornar privada ainda tem o texto dela.
 
 </details>
 

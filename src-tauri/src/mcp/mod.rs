@@ -15,7 +15,7 @@ const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "
 
 const INSTRUCTIONS: &str = "Peraí, Anota! is the user's local notes app. Pages are organized in \
 workspaces and can be nested. Content is exchanged as Markdown; [[Page title]] links to the page with that title, or to one created when the link is clicked; $...$ and $$...$$ are LaTeX formulas a ```mermaid code block is drawn as a diagram, and a ```quiz code block is an interactive multiple-choice question: the question on the first lines, then one alternative per line as - [ ] (wrong) or - [x] (the one right answer), then > lines with the explanation; the question and the explanation may hold $...$ formulas, `code`, **bold**, Markdown tables, $$ formulas and fenced code (open and close the quiz with four backticks, ````quiz, when there is a ``` fence inside it). To find a page the user mentions \
-(e.g. their book list), use search_pages, then read_page. To jot something down, prefer \
+(e.g. their book list), use search_pages, then read_page. A ```secret code block is a field with a label and an encrypted value (perai1:…) that you cannot read: leave it exactly as it is, and to make one for the user to fill in write only its label; never ask for the value. Private pages and workspaces are encrypted too and cannot be read or changed from here. To jot something down, prefer \
 append_to_page on a fitting page, or create_page. To change part of a page, read it and use edit_page, which \
 replaces pieces of its Markdown; update_page replaces the whole content. move_page puts a page inside another one. Deleting only moves pages to the trash. To-dos are - [ ] items: list_open_tasks gathers the unchecked ones of all pages and toggle_task checks one off. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
 
@@ -162,6 +162,98 @@ mod tests {
     fn created_id(text: &str) -> i64 {
         let start = text.find("(id ").unwrap() + 4;
         text[start..].split(')').next().unwrap().parse().unwrap()
+    }
+
+    #[test]
+    fn private_pages_and_workspaces_stay_out_of_reach() {
+        use crate::db::{events, pages, privacy, vault, workspaces};
+        let mut s = server();
+        // The app's own connection does this; here one connection stands for both.
+        let key = vault::attach(&s.conn).unwrap();
+        vault::setup(&s.conn, &key, "correct horse").unwrap();
+        let mut create = |title: &str, args: Value| {
+            let mut args = args;
+            args["title"] = json!(title);
+            args["content"] = json!("- [ ] zebra");
+            created_id(&tool(&mut s, "create_page", args).0)
+        };
+        let hidden = create("Oculta", json!({}));
+        let child = create("Filha", json!({ "parent_page_id": hidden }));
+        let open = create("Aberta", json!({}));
+        let work = workspaces::create_workspace(&s.conn, "Cofre").unwrap().id;
+        let event = events::create_event(
+            &s.conn,
+            work,
+            &events::EventFields {
+                title: "Consulta".into(),
+                start_date: "2026-12-28".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .id;
+        privacy::set_page_private(&mut s.conn, hidden, true).unwrap();
+        privacy::set_workspace_private(&mut s.conn, work, true).unwrap();
+        let before = pages::get_page(&s.conn, hidden).unwrap();
+        vault::lock(&s.conn, &key).unwrap();
+
+        for (name, args) in [
+            ("read_page", json!({ "page_id": hidden })),
+            ("read_page", json!({ "page_id": child })),
+            ("update_page", json!({ "page_id": hidden, "content": "x" })),
+            ("update_page", json!({ "page_id": hidden, "icon": "" })),
+            (
+                "append_to_page",
+                json!({ "page_id": hidden, "content": "x" }),
+            ),
+            ("move_page_to_trash", json!({ "page_id": hidden })),
+            (
+                "move_page",
+                json!({ "page_id": open, "parent_page_id": hidden }),
+            ),
+            (
+                "move_page",
+                json!({ "page_id": open, "workspace": "Cofre" }),
+            ),
+            (
+                "create_page",
+                json!({ "title": "x", "parent_page_id": hidden }),
+            ),
+            ("create_page", json!({ "title": "x", "workspace": "Cofre" })),
+            ("list_pages", json!({ "workspace": work })),
+            (
+                "create_event",
+                json!({ "title": "x", "start_date": "2026-12-28", "workspace": "Cofre" }),
+            ),
+            ("update_event", json!({ "event_id": event, "title": "x" })),
+            ("delete_event", json!({ "event_id": event })),
+        ] {
+            let (text, is_error) = tool(&mut s, name, args);
+            assert!(is_error && text.contains("private"), "{name}: {text}");
+        }
+        let (list, _) = tool(&mut s, "list_pages", json!({}));
+        assert!(
+            list.contains("Aberta") && list.contains("2 private pages"),
+            "{list}"
+        );
+        assert!(!list.contains("Oculta") && !list.contains("Untitled"));
+        let (found, _) = tool(&mut s, "search_pages", json!({ "query": "zebra" }));
+        assert!(
+            found.contains("Aberta") && !found.contains(&format!("id {hidden}")),
+            "{found}"
+        );
+        let (tasks, _) = tool(&mut s, "list_open_tasks", json!({}));
+        assert_eq!(tasks.matches("zebra").count(), 1);
+        let (events, _) = tool(&mut s, "list_events", json!({ "from": "2026-12-28" }));
+        assert!(events.contains("No events"), "{events}");
+        assert!(
+            tool(&mut s, "list_workspaces", json!({}))
+                .0
+                .contains("Cofre (id")
+        );
+
+        vault::unlock(&s.conn, &key, "correct horse").unwrap();
+        assert_eq!(pages::get_page(&s.conn, hidden).unwrap(), before);
     }
 
     #[test]

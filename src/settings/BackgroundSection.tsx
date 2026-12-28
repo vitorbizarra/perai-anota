@@ -152,7 +152,7 @@ export function BackgroundSection({ onOpenPage }: BackgroundSectionProps) {
                     ? `${t("inboxPage")} · ${workspaceLabel(workspaces.find((w) => w.id === inbox.workspaceId))}`
                     : t("inboxPage")
                 }
-                description={`${inbox.title || t("untitledPage")} · ${t("inboxPageHint")}`}
+                description={`${inbox.title || t(inbox.locked ? "privatePage" : "untitledPage")} · ${t("inboxPageHint")}`}
                 action={
                   <button type="button" className="button" onClick={() => onOpenPage(inbox.pageId)}>
                     <ArrowRightIcon />
