@@ -101,7 +101,7 @@ export function formatMonthName(year: number, month: number): string {
 export function formatWeekdayShort(iso: string): string {
   return new Intl.DateTimeFormat(locale(), { weekday: "short" })
     .format(parseIsoDate(iso))
-    .replace(/.$/, "")
+    .replace(/\.$/, "")
     .toLocaleUpperCase(locale());
 }
 
@@ -109,7 +109,7 @@ export function formatWeekdayShort(iso: string): string {
 export function formatMonthShort(iso: string): string {
   return new Intl.DateTimeFormat(locale(), { month: "short" })
     .format(parseIsoDate(iso))
-    .replace(/.$/, "")
+    .replace(/\.$/, "")
     .toLocaleUpperCase(locale());
 }
 
