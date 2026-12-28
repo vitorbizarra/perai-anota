@@ -361,10 +361,10 @@ close it before rebuilding: Windows cannot replace an executable that is running
    installed version draws them, and older ones show anything else as plain text.
 3. Commit, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. The release workflow builds the Windows, macOS (Apple Silicon and Intel) and Linux
-   installers and the signed update files, and attaches them to a draft GitHub Release. Review it
-   and publish: installed apps only see the new version once the release is published. When GitHub
-   has no machine for a build, `retry-release.yml` runs that build again, up to 5 times; a build
-   that really fails is left for you to look at.
+   installers and the signed update files, and attaches them to a draft GitHub Release. Once all
+   the builds are there it publishes the release, and installed apps start offering the update,
+   so test before pushing the tag. When GitHub has no machine for a build, `retry-release.yml`
+   runs that build again, up to 5 times; when a build really fails, the release stays a draft.
 
 Updates are signed with the key in the `TAURI_SIGNING_PRIVATE_KEY` and
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repository secrets; its public half is the updater `pubkey`
@@ -729,8 +729,11 @@ substituir um executável em uso.
    como `<kbd>`): quem desenha as notas é a versão instalada, e as antigas mostram o resto como texto.
 3. Faça o commit, depois crie e envie a tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. O workflow de release gera os instaladores para Windows, macOS (Apple Silicon e Intel) e Linux
-   e os arquivos de atualização assinados, e os anexa a um rascunho de GitHub Release. Revise e
-   publique: os apps instalados só enxergam a versão nova depois que o release é publicado.
+   e os arquivos de atualização assinados, e os anexa a um rascunho de GitHub Release. Quando
+   todos os builds estão lá, ele publica o release e os apps instalados passam a oferecer a
+   atualização, então teste antes de enviar a tag. Quando o GitHub não tem máquina para um build,
+   o `retry-release.yml` o repete, até 5 vezes; quando um build falha de verdade, o release
+   continua como rascunho.
 
 As atualizações são assinadas com a chave dos secrets `TAURI_SIGNING_PRIVATE_KEY` e
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` do repositório; a metade pública é o `pubkey` do updater em
