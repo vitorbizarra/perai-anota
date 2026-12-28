@@ -131,6 +131,11 @@ impl From<rusqlite::Error> for Error {
         {
             return Error::Locked;
         }
+        if let rusqlite::Error::SqliteFailure(_, Some(message)) = &e
+            && message.contains("cannot decrypt")
+        {
+            return Error::Undecryptable;
+        }
         Error::Sqlite(e)
     }
 }
