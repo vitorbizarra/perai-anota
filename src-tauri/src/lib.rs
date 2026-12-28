@@ -130,10 +130,10 @@ pub fn run() {
                 eprintln!("perai-anota: cannot register the quick capture shortcut: {e}");
             }
             // Started with the system, the app waits in the tray; otherwise
-            // the window, created hidden, shows now.
+            // the window, created hidden, shows once it has something to show.
             let autostarted = std::env::args().any(|a| a == background::AUTOSTART_ARG);
             if !(autostarted && settings.close_to_tray) {
-                background::show_main(app.handle());
+                background::show_main_when_ready(app.handle());
             }
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -247,6 +247,7 @@ pub fn run() {
             background::set_tray_labels,
             background::quick_capture,
             background::show_main_window,
+            background::main_window_ready,
             background::quit_app,
         ])
         .run(context())

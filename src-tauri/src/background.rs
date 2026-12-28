@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use rusqlite::Connection;
@@ -153,6 +154,46 @@ pub fn show_main<R: Runtime>(app: &AppHandle<R>) {
         let _ = window.show();
         let _ = window.set_focus();
     }
+}
+
+/// How long the window waits for its page to have something to show.
+const FIRST_SHOW_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Whether the main window still has to show for the first time.
+struct FirstShow(AtomicBool);
+
+/// Shows the main window as soon as its loading screen is ready (see
+/// `main_window_ready`), so it does not open blank; after a moment, anyway.
+pub fn show_main_when_ready<R: Runtime>(app: &AppHandle<R>) {
+    app.manage(FirstShow(AtomicBool::new(true)));
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(FIRST_SHOW_TIMEOUT);
+        finish_first_show(&app);
+    });
+}
+
+/// Only once: a page that reloads does not bring back a window sent to the tray.
+fn finish_first_show<R: Runtime>(app: &AppHandle<R>) {
+    let waiting = app
+        .try_state::<FirstShow>()
+        .is_some_and(|first| first.0.swap(false, Ordering::SeqCst));
+    if waiting {
+        show_main(app);
+    }
+}
+
+/// Called by the page once its loading screen is there, with its color, which
+/// the window keeps behind the page until it is painted.
+#[tauri::command]
+pub fn main_window_ready<R: Runtime>(app: AppHandle<R>, background: String) {
+    if let (Some(window), Ok(color)) = (
+        app.get_webview_window(MAIN_WINDOW),
+        background.parse::<tauri::window::Color>(),
+    ) {
+        let _ = window.set_background_color(Some(color));
+    }
+    finish_first_show(&app);
 }
 
 /// Opens the quick capture window, made the first time it is needed and
