@@ -70,9 +70,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest # Apple Silicon
+          # Both Mac builds run on Intel machines: GitHub is often out of Apple
+          # Silicon ones (macos-latest) and cancels the job after 15 minutes.
+          # retry-release.yml covers the times when these run out too.
+          - platform: macos-15-intel # Apple Silicon
             args: --target aarch64-apple-darwin
-          - platform: macos-latest # Intel
+          - platform: macos-15-intel # Intel
             args: --target x86_64-apple-darwin
           - platform: ubuntu-22.04
             args: ''
@@ -109,7 +112,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.platform == 'macos-15-intel' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@v2
         with:
