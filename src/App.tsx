@@ -1372,7 +1372,8 @@ function App() {
     const loaded = openPage?.id === target.pageId ? openPage : null;
     return {
       title: (page?.title ?? loaded?.title) || t("untitledPage"),
-      icon: page?.icon ?? loaded?.icon ?? null,
+      // A null icon in the list means it was removed, even if the loaded page still has it.
+      icon: (page ?? loaded)?.icon ?? null,
     };
   };
 
@@ -1670,7 +1671,7 @@ function App() {
             page={openPage}
             title={pages.find((p) => p.id === openPage.id)?.title ?? openPage.title}
             onTitleChange={handleTitleChange}
-            icon={pages.find((p) => p.id === openPage.id)?.icon ?? openPage.icon}
+            icon={(pagesById.get(openPage.id) ?? openPage).icon}
             onIconChange={handleIconChange}
             theme={theme.resolved}
             historySlot={historySlot}

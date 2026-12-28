@@ -25,8 +25,9 @@ export function hideSplash(): void {
   hidden = true;
   const splash = document.getElementById("splash");
   if (!splash) return;
-  // The window background was painted for the loading screen: the app's own takes over.
+  // The window's background and scheme were set for the loading screen: the app's own take over.
   document.documentElement.style.removeProperty("background");
+  document.documentElement.style.removeProperty("color-scheme");
   splash.classList.add("splash-hidden");
   const remove = () => splash.remove();
   splash.addEventListener("transitionend", remove, { once: true });
