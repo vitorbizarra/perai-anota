@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
+import { t } from "../i18n";
+
 /** Mirrors `db::pages::PageSummary` in Rust. */
 export interface PageSummary {
   id: number;
@@ -11,6 +13,10 @@ export interface PageSummary {
   favorite: boolean;
   /** Ids of the page's labels (see `api/labels`), in the workspace's order. */
   labels: number[];
+  /** Encrypted: marked private, or inside a private page or workspace. */
+  private: boolean;
+  /** Private and locked: `title` is only a placeholder, never to be saved. */
+  locked: boolean;
 }
 
 /** Mirrors `db::pages::Page` in Rust. `content` is the BlockNote document as JSON. */
@@ -43,7 +49,9 @@ export const MATCH_START = "\u{E000}";
 export const MATCH_END = "\u{E001}";
 
 export function listPages(workspaceId: number): Promise<PageSummary[]> {
-  return invoke("list_pages", { workspaceId });
+  return invoke<PageSummary[]>("list_pages", { workspaceId }).then((pages) =>
+    pages.map((page) => (page.locked ? { ...page, title: t("privatePage") } : page)),
+  );
 }
 
 /** Mirrors `db::links::Backlink` in Rust: a page that links to another. */
@@ -58,6 +66,7 @@ export function listBacklinks(id: number): Promise<Backlink[]> {
   return invoke("list_backlinks", { id });
 }
 
+/** A page; a locked one comes with no title and no content. */
 export function getPage(id: number): Promise<Page> {
   return invoke("get_page", { id });
 }

@@ -22,6 +22,7 @@ import {
   ChevronIcon,
   DotsIcon,
   HomeIcon,
+  LockIcon,
   MoveIcon,
   PanelLeftIcon,
   PencilIcon,
@@ -72,6 +73,10 @@ export interface SidebarProps {
   onMoveTo: (id: number) => void;
   /** Adds a page to the favorites, or takes it out. */
   onToggleFavorite: (id: number, favorite: boolean) => void;
+  /** Makes a page private, or removes that; null where it cannot be changed. */
+  privacyOf: (page: PageSummary) => { on: boolean; toggle: () => void } | null;
+  /** Asks for the password to read a locked page. */
+  onUnlock: () => void;
   onSearch: () => void;
   /** Closes the open page and shows the start screen. */
   onHome: () => void;
@@ -119,6 +124,8 @@ export function Sidebar(props: SidebarProps) {
     onDropFiles,
     onMoveTo,
     onToggleFavorite,
+    privacyOf,
+    onUnlock,
     onSearch,
     onHome,
     calendarOpen,
@@ -167,7 +174,9 @@ export function Sidebar(props: SidebarProps) {
   /** Page whose "⋯" menu is open, and where to show it. */
   const [rowMenu, setRowMenu] = useState<{ pageId: number; x: number; y: number } | null>(null);
   const closeRowMenu = useCallback(() => setRowMenu(null), []);
-  const rowMenuFavorite = rowMenu ? pagesById.get(rowMenu.pageId)?.favorite === true : false;
+  const rowMenuPage = rowMenu ? pagesById.get(rowMenu.pageId) : undefined;
+  const rowMenuFavorite = rowMenuPage?.favorite === true;
+  const rowMenuPrivacy = rowMenuPage && !rowMenuPage.locked ? privacyOf(rowMenuPage) : null;
 
   useEffect(() => {
     localStorage.setItem(EXPANDED_STORAGE_KEY, JSON.stringify([...expanded]));
@@ -314,7 +323,7 @@ export function Sidebar(props: SidebarProps) {
         onToggle={() => setExpandedFor(page.id, !expanded.has(page.id))}
         onSelect={(newTab) => onSelect(page.id, newTab)}
         onCreateChild={() => handleCreateChild(page.id)}
-        onStartRename={() => setRenamingId(page.id)}
+        onStartRename={() => (page.locked ? onUnlock() : setRenamingId(page.id))}
         onRenameCommit={(title) => handleRenameCommit(page.id, title)}
         onRenameCancel={() => setRenamingId(null)}
         onDelete={() => onDelete(page.id)}
@@ -432,16 +441,20 @@ export function Sidebar(props: SidebarProps) {
                 onSelect: () => onSelect(rowMenu.pageId, true),
               },
               "separator",
-              {
-                label: t("addSubpage"),
-                icon: <PlusIcon />,
-                onSelect: () => handleCreateChild(rowMenu.pageId),
-              },
-              {
-                label: t("rename"),
-                icon: <PencilIcon />,
-                onSelect: () => setRenamingId(rowMenu.pageId),
-              },
+              ...(rowMenuPage?.locked
+                ? [{ label: t("vaultUnlock"), icon: <LockIcon />, onSelect: onUnlock }]
+                : [
+                    {
+                      label: t("addSubpage"),
+                      icon: <PlusIcon />,
+                      onSelect: () => handleCreateChild(rowMenu.pageId),
+                    },
+                    {
+                      label: t("rename"),
+                      icon: <PencilIcon />,
+                      onSelect: () => setRenamingId(rowMenu.pageId),
+                    },
+                  ]),
               {
                 label: t("moveTo"),
                 icon: <MoveIcon />,
@@ -452,6 +465,15 @@ export function Sidebar(props: SidebarProps) {
                 icon: <StarIcon filled={rowMenuFavorite} />,
                 onSelect: () => onToggleFavorite(rowMenu.pageId, !rowMenuFavorite),
               },
+              ...(rowMenuPrivacy
+                ? [
+                    {
+                      label: t(rowMenuPrivacy.on ? "removeProtection" : "makePagePrivate"),
+                      icon: <LockIcon />,
+                      onSelect: rowMenuPrivacy.toggle,
+                    },
+                  ]
+                : []),
               "separator",
               {
                 label: t("moveToTrash"),
@@ -575,6 +597,11 @@ function TreeItem(props: TreeItemProps) {
           >
             <PageGlyph icon={page.icon} />
             <span className="tree-label-text">{label}</span>
+            {page.private && (
+              <span className="tree-lock" title={t("privatePage")}>
+                <LockIcon />
+              </span>
+            )}
             <LabelDots labels={labels} />
           </button>
         )}

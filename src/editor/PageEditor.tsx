@@ -190,7 +190,7 @@ export function PageEditor(props: PageEditorProps) {
     editedRef.current = true;
     autosaver.schedule(page.id, {
       title: titleRef.current,
-      blocks: withCurrentLinkTitles(editor.document),
+      blocks: withCurrentLinkTitles(editor.document, page.private),
     });
   };
 

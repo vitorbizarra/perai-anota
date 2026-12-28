@@ -38,6 +38,15 @@ const ERROR_PREFIXES: [prefix: string, key: MessageKey][] = [
   ["tray error", "errorTray"],
   ["invalid claude config", "claudeInvalidDescription"],
   ["claude desktop not found", "claudeNotFoundDescription"],
+  ["vault locked", "errorLocked"],
+  ["vault not set up", "errorNoVault"],
+  ["vault already set up", "errorVaultExists"],
+  ["wrong password", "errorWrongPassword"],
+  ["password too short", "errorWeakPassword"],
+  ["private place", "errorPrivatePlace"],
+  ["windows hello canceled", "errorHelloCanceled"],
+  ["windows hello unavailable", "errorHello"],
+  ["cannot decrypt", "errorUndecryptable"],
 ];
 
 export function translateError(error: unknown): string {

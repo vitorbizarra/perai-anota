@@ -54,6 +54,8 @@ export interface CalendarEvent {
    * day for a whole-day event); null for no reminder.
    */
   reminder: number | null;
+  /** In a private workspace while locked: the title and notes come empty. */
+  locked: boolean;
 }
 
 /** Tells the occurrences of a repeating event apart (they share the id). */

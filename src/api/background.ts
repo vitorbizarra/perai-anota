@@ -21,6 +21,8 @@ export interface Inbox {
   workspaceId: number;
   pageId: number;
   title: string;
+  /** Private while locked: the title comes empty. */
+  locked: boolean;
 }
 
 /** Last settings read or written, for the close button, which cannot wait for them. */

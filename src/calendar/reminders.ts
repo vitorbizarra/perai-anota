@@ -126,7 +126,7 @@ export function useEventReminders(workspaceIds: readonly number[], revision: num
       void notificationsAllowed().then((allowed) => {
         if (!allowed || cancelled) return;
         for (const event of due) {
-          sendNotification({ title: event.title || t("untitledEvent"), body: reminderText(event, now) });
+          sendNotification({ title: event.title || t(event.locked ? "privateEvent" : "untitledEvent"), body: reminderText(event, now) });
         }
       });
     };

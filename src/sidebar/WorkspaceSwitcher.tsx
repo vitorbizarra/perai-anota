@@ -19,6 +19,7 @@ import {
   ChevronIcon,
   CloseIcon,
   InitialsIcon,
+  LockIcon,
   PencilIcon,
   PlusIcon,
   SmileIcon,
@@ -37,12 +38,14 @@ interface WorkspaceSwitcherProps {
   onUpdate: (id: number, fields: WorkspaceFields) => void;
   onDelete: (id: number) => void;
   onToggleFavorite: (id: number, favorite: boolean) => void;
+  /** Makes a workspace private, or removes that. */
+  onTogglePrivate: (id: number, isPrivate: boolean) => void;
 }
 
 type Editing = { kind: "create" } | { kind: "edit"; workspace: Workspace };
 
 export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
-  const { workspaces, currentId, onSwitch, onCreate, onUpdate, onDelete, onToggleFavorite } = props;
+  const { workspaces, currentId, onSwitch, onCreate, onUpdate, onDelete, onToggleFavorite, onTogglePrivate } = props;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -83,6 +86,11 @@ export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
       >
         <WorkspaceAvatar workspace={current} />
         <span className="workspace-name">{workspaceLabel(current)}</span>
+        {current?.private && (
+          <span className="tree-lock" title={t("privateWorkspace")}>
+            <LockIcon />
+          </span>
+        )}
         <span className="workspace-chevron">
           <ChevronIcon expanded={open} />
         </span>
@@ -152,6 +160,19 @@ export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
                   <button
                     type="button"
                     role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      onTogglePrivate(current.id, !current.private);
+                    }}
+                  >
+                    <LockIcon />
+                    {t(current.private ? "removeProtection" : "makeWorkspacePrivate")}
+                  </button>
+                </li>
+                <li role="none">
+                  <button
+                    type="button"
+                    role="menuitem"
                     className="menu-item-danger"
                     disabled={workspaces.length <= 1}
                     title={workspaces.length <= 1 ? t("errorLastWorkspace") : undefined}
@@ -204,6 +225,11 @@ function WorkspaceItem(props: {
       <button type="button" role="menuitemradio" aria-checked={current} onClick={props.onSwitch}>
         <WorkspaceAvatar workspace={workspace} />
         <span className="menu-item-text">{workspaceLabel(workspace)}</span>
+        {workspace.private && (
+          <span className="tree-lock" title={t("privateWorkspace")}>
+            <LockIcon />
+          </span>
+        )}
         {current && (
           <span className="menu-item-check">
             <CheckIcon />

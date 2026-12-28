@@ -55,6 +55,7 @@ import {
   updateWorkspace,
   type Workspace,
 } from "./api/workspaces";
+import { setPagePrivate, setWorkspacePrivate } from "./api/vault";
 import { autosaver } from "./editor/autosave";
 import { recentVisits, recordVisit } from "./recentPages";
 import { extractPlainText } from "./editor/plainText";
@@ -76,7 +77,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FocusIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FocusIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, LockIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { HistoryDialog } from "./history/HistoryDialog";
 import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
@@ -125,6 +126,9 @@ import {
   type TabsState,
 } from "./tabs/tabs";
 import { useTheme } from "./theme";
+import { LockScreen } from "./vault/LockScreen";
+import { ensureUnlocked, isLockedError, lockNow, onBeforeLock, useVault } from "./vault/vault";
+import { VaultDialogs } from "./vault/VaultDialogs";
 import { useConfirm } from "./ui/confirm";
 import { isImageIcon } from "./ui/IconContent";
 import { Toast, type Notice } from "./ui/Toast";
@@ -150,6 +154,9 @@ function fileBlockType(file: File): "image" | "video" | "audio" | "file" {
 }
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+/** The tree of a locked workspace. */
+const NO_PAGES: PageSummary[] = [];
 
 type TabsChange = (state: TabsState) => TabsState;
 
@@ -232,6 +239,9 @@ function App() {
   // Undefined until the workspaces load, so the startup theme stays meanwhile.
   const theme = useTheme(currentWorkspace ? currentWorkspace.theme : undefined);
   const confirm = useConfirm();
+  const vault = useVault();
+  /** The workspace is private and locked: only its name can be shown. */
+  const workspaceLocked = currentWorkspace?.private === true && !vault.unlocked;
   // Re-render the whole app when the UI language changes.
   const language = useLanguage();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
@@ -368,8 +378,10 @@ function App() {
       reloadLabels();
       listWorkspaces().then(setWorkspaces).catch(showError);
       const current = openPageRef.current;
-      if (!current || autosaver.hasPending(current.id)) return;
+      if (!current || current.locked || autosaver.hasPending(current.id)) return;
       const fresh = await getPage(current.id);
+      // Locked meanwhile: the lock screen is showing.
+      if (fresh.locked) return;
       // A page trashed meanwhile: its tab closes once the pages reload.
       if (fresh.deletedAt !== null) return;
       // Our own saves also change the page; only remount the editor when the
@@ -436,6 +448,27 @@ function App() {
     };
   }, []);
 
+  useEffect(() => onBeforeLock(() => autosaver.flushAll()), []);
+
+  // Locking takes everything private off the screen; unlocking brings it back.
+  const wasUnlocked = useRef(vault.unlocked);
+  useEffect(() => {
+    if (wasUnlocked.current === vault.unlocked) return;
+    wasUnlocked.current = vault.unlocked;
+    if (vault.unlocked) {
+      // Edits that could not be saved before it locked.
+      void autosaver.flushAll();
+    } else {
+      setTrashedPage((page) => (page?.private ? null : page));
+      setTrashOpen(false);
+      setHistoryPageId(null);
+      setSearchOpen(false);
+      setMoveTargetId(null);
+    }
+    reloadPages();
+    setExternalRevision((revision) => revision + 1);
+  }, [vault.unlocked, reloadPages]);
+
   useEffect(
     () =>
       autosaver.onError((err) => {
@@ -495,7 +528,14 @@ function App() {
     if (selectedId === null) setFocusMode(false);
   }, [selectedId]);
 
-  const focused = focusMode && openPage !== null && trashedPage === null;
+  const openSummary = pages.find((page) => page.id === openPage?.id);
+  const openPageLocked = openPage !== null && openPage.private && (openPage.locked || !vault.unlocked);
+  /**
+   * The open page, once it can be edited. Never while its title is only a
+   * locked page's placeholder, which the editor would save.
+   */
+  const editablePage = openPageLocked || workspaceLocked || openSummary?.locked ? null : openPage;
+  const focused = focusMode && editablePage !== null && trashedPage === null;
 
   // Esc also leaves focus mode, when nothing else on screen takes it (a menu,
   // a dialog, the find bar...).
@@ -553,6 +593,11 @@ function App() {
     };
   }, [confirm]);
 
+  // A private page loads again when it locks, unlocks or changes privacy.
+  const selectedPrivacy = pages.find((page) => page.id === selectedId)?.private
+    ? `private:${vault.unlocked}`
+    : "open";
+
   // Load the selected page only after its pending edits are written, so quickly
   // leaving and returning to a page never shows stale content. Also reloads on a
   // language change, which recreates the editor with the new BlockNote locale.
@@ -570,14 +615,23 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [selectedId, language, showError]);
+  }, [selectedId, selectedPrivacy, language, showError]);
+
+  /** Whether a page made or moved under `parentId` becomes private. */
+  const isPrivatePlace = (parentId: ParentId) =>
+    currentWorkspace?.private === true || pages.some((page) => page.id === parentId && page.private);
 
   /** Creates an empty page and resolves to its id, or null when it failed. */
   const addPage = async (parentId: ParentId, newTitle = ""): Promise<number | null> => {
     if (workspaceId === null) return null;
+    if (isPrivatePlace(parentId) && !(await ensureUnlocked())) return null;
     try {
-      const { id, title, icon, position } = await createPage(workspaceId, parentId, newTitle);
-      setPages((current) => [...current, { id, parentId, title, icon, position, favorite: false, labels: [] }]);
+      const page = await createPage(workspaceId, parentId, newTitle);
+      const { id, title, icon, position, private: isPrivate } = page;
+      setPages((current) => [
+        ...current,
+        { id, parentId, title, icon, position, favorite: false, labels: [], private: isPrivate, locked: false },
+      ]);
       return id;
     } catch (err) {
       showError(err);
@@ -602,6 +656,7 @@ function App() {
   /** Creates a page at the root from a template and opens it. */
   const handleUseTemplate = async (template: PageTemplate) => {
     if (workspaceId === null) return;
+    if (isPrivatePlace(null) && !(await ensureUnlocked())) return;
     const { title, blocks } = template.build();
     try {
       const page = await createPage(workspaceId, null, title);
@@ -609,7 +664,17 @@ function App() {
       await setPageIcon(page.id, template.icon);
       setPages((current) => [
         ...current,
-        { id: page.id, parentId: null, title, icon: template.icon, position: page.position, favorite: false, labels: [] },
+        {
+          id: page.id,
+          parentId: null,
+          title,
+          icon: template.icon,
+          position: page.position,
+          favorite: false,
+          labels: [],
+          private: page.private,
+          locked: false,
+        },
       ]);
       selectPage(page.id);
     } catch (err) {
@@ -632,9 +697,14 @@ function App() {
   };
 
   const handleMovePage = async (id: number, parentId: ParentId, position: number) => {
+    const sealing = isPrivatePlace(parentId) && !pages.find((p) => p.id === id)?.private;
+    if (sealing && !(await ensureUnlocked())) return;
     setPages((current) => current.map((p) => (p.id === id ? { ...p, parentId, position } : p)));
     try {
+      if (sealing) await autosaver.flushAll();
       await movePage(id, parentId, position);
+      // It became private with its subpages.
+      if (sealing) reloadPages();
     } catch (err) {
       showError(err);
       reloadPages();
@@ -658,7 +728,11 @@ function App() {
   const handleOpenTrashedPage = useCallback(
     async (id: number) => {
       try {
-        const page = await getPage(id);
+        let page = await getPage(id);
+        if (page.locked) {
+          if (!(await ensureUnlocked())) return;
+          page = await getPage(id);
+        }
         setTrashedPage(page);
         setTrashOpen(false);
       } catch (err) {
@@ -750,7 +824,14 @@ function App() {
     await Promise.all([...moved].map((movedId) => autosaver.flush(movedId)));
     const title = page.title || t("untitledPage");
     try {
-      await movePageTo(id, targetWorkspaceId, parentId);
+      try {
+        await movePageTo(id, targetWorkspaceId, parentId);
+      } catch (err) {
+        // Into a private place, which needs the vault open.
+        if (!isLockedError(err)) throw err;
+        if (!(await ensureUnlocked())) return;
+        await movePageTo(id, targetWorkspaceId, parentId);
+      }
       if (targetWorkspaceId === workspaceId) {
         reloadPages();
         setNotice({ kind: "info", text: format("pageMoved", { title }) });
@@ -796,6 +877,7 @@ function App() {
    */
   const handleDropFiles = async (files: File[], parentId: number | null) => {
     if (workspaceId === null || files.length === 0) return;
+    if (isPrivatePlace(parentId) && !(await ensureUnlocked())) return;
     let lastId: number | null = null;
     let made = 0;
     for (const file of files) {
@@ -874,6 +956,53 @@ function App() {
       setWorkspaces(previous);
       showError(err);
     }
+  };
+
+  /** Asks before private content goes back to being readable. */
+  const confirmUnprotect = (name: string, description: MessageKey) =>
+    confirm({
+      title: t("confirmUnprotectTitle"),
+      description: format(description, { name }),
+      confirmLabel: t("removeProtection"),
+      confirmIcon: <LockIcon />,
+      tone: "danger",
+    });
+
+  /** Makes a page private with its subpages, or removes that. */
+  const handleTogglePagePrivate = async (id: number, isPrivate: boolean) => {
+    if (!(await ensureUnlocked())) return;
+    const title = pagesRef.current.find((p) => p.id === id)?.title || t("untitledPage");
+    if (!isPrivate && !(await confirmUnprotect(title, "confirmUnprotectPage"))) return;
+    try {
+      await autosaver.flushAll();
+      await setPagePrivate(id, isPrivate);
+      setNotice({ kind: "info", text: t(isPrivate ? "pageMadePrivate" : "protectionRemoved") });
+    } catch (err) {
+      showError(err);
+    }
+    // The open page loads again with it (see `selectedPrivacy`).
+    reloadPages();
+  };
+
+  /** What the menus offer for a page's privacy; null when a private place decides it. */
+  const privacyOf = (page: PageSummary) =>
+    isPrivatePlace(page.parentId)
+      ? null
+      : { on: page.private, toggle: () => void handleTogglePagePrivate(page.id, !page.private) };
+
+  const handleToggleWorkspacePrivate = async (id: number, isPrivate: boolean) => {
+    if (!(await ensureUnlocked())) return;
+    const name = workspaceLabel(workspaces.find((w) => w.id === id));
+    if (!isPrivate && !(await confirmUnprotect(name, "confirmUnprotectWorkspace"))) return;
+    try {
+      await autosaver.flushAll();
+      await setWorkspacePrivate(id, isPrivate);
+      setWorkspaces(await listWorkspaces());
+      setNotice({ kind: "info", text: t(isPrivate ? "workspaceMadePrivate" : "protectionRemoved") });
+    } catch (err) {
+      showError(err);
+    }
+    reloadPages();
   };
 
   const handleDeleteWorkspace = async (id: number) => {
@@ -1108,11 +1237,24 @@ function App() {
     }
   }, [reloadPages, showError]);
 
-  const handleExportAll = () =>
-    runFileTask(async () => {
+  const handleExportAll = async () => {
+    const readable = pages.filter((page) => !page.locked);
+    // Files anyone can open: private pages only go along if the user says so.
+    if (
+      readable.some((page) => page.private) &&
+      !(await confirm({
+        title: t("exportPrivateTitle"),
+        description: t("exportPrivateDescription"),
+        confirmLabel: t("exportPrivateAction"),
+        confirmIcon: <DownloadIcon />,
+      }))
+    ) {
+      return;
+    }
+    await runFileTask(async () => {
       await autosaver.flushAll();
       // Siblings in position order; Rust keeps this order inside each folder.
-      const ordered = [...buildChildrenMap(pages).values()].flat();
+      const ordered = [...buildChildrenMap(readable).values()].flat();
       const full = await Promise.all(ordered.map((p) => getPage(p.id)));
       return exportAllMarkdown(
         t("exportAllDialogTitle"),
@@ -1124,7 +1266,8 @@ function App() {
           markdown: pageToMarkdown(page.title, page.content, page.icon, labelNames(page.labels)),
         })),
       );
-    }, "exportAllDone");
+    }, readable.length < pages.length ? "exportAllDoneWithoutPrivate" : "exportAllDone");
+  };
 
   /**
    * Imports Markdown files, a folder, a Notion export or an Obsidian vault under
@@ -1136,6 +1279,7 @@ function App() {
     parentId: number | null,
   ) => {
     if (busy || workspaceId === null) return;
+    if (isPrivatePlace(parentId) && !(await ensureUnlocked())) return;
     setBusy(true);
     try {
       let result: ImportResult | null;
@@ -1210,6 +1354,8 @@ function App() {
 
   const goHome = () => selectPage(null);
 
+  // The start screen and search leave locked pages out.
+  const readablePages = useMemo(() => pages.filter((page) => !page.locked), [pages]);
   const pagesById = useMemo(() => new Map(pages.map((page) => [page.id, page])), [pages]);
   // The open page's neighbours in the sidebar's order, offered at its end.
   const readingOrder = useMemo(() => treeOrder(buildChildrenMap(pages)), [pages]);
@@ -1233,7 +1379,7 @@ function App() {
   /** The pages opened last that are still in this workspace. */
   const recentPages = () => {
     if (workspaceId === null) return [];
-    const byId = new Map(pages.map((page) => [page.id, page]));
+    const byId = new Map(readablePages.map((page) => [page.id, page]));
     return recentVisits(workspaceId)
       .flatMap(({ pageId, at }) => {
         const page = byId.get(pageId);
@@ -1249,7 +1395,7 @@ function App() {
       {!sidebarCollapsed && !focused && <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} />}
       {!sidebarCollapsed && !focused && (
         <Sidebar
-          pages={pages}
+          pages={workspaceLocked ? NO_PAGES : pages}
           labels={labels}
           labelEditing={labelEditing}
           selectedId={selectedId}
@@ -1261,6 +1407,8 @@ function App() {
           onDropFiles={(files, parentId) => void handleDropFiles(files, parentId)}
           onMoveTo={setMoveTargetId}
           onToggleFavorite={(id, favorite) => void handleToggleFavorite(id, favorite)}
+          privacyOf={privacyOf}
+          onUnlock={() => void ensureUnlocked()}
           onSearch={() => setSearchOpen(true)}
           onHome={goHome}
           calendarOpen={calendarOpen}
@@ -1275,10 +1423,22 @@ function App() {
               onUpdate={handleUpdateWorkspace}
               onToggleFavorite={(id, favorite) => void handleToggleWorkspaceFavorite(id, favorite)}
               onDelete={handleDeleteWorkspace}
+              onTogglePrivate={(id, isPrivate) => void handleToggleWorkspacePrivate(id, isPrivate)}
             />
           }
           footer={
             <div className="sidebar-actions">
+              {vault.configured && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (vault.unlocked) lockNow().catch(showError);
+                    else void ensureUnlocked();
+                  }}
+                >
+                  <LockIcon /> {t(vault.unlocked ? "vaultLock" : "vaultUnlock")}
+                </button>
+              )}
               <button
                 type="button"
                 className="sidebar-trash"
@@ -1345,7 +1505,7 @@ function App() {
             onForward={() => changeTabs(goForward)}
             onOpenPage={selectPage}
             trailing={
-              openPage && (
+              openPage && editablePage && (
                 <div className="page-toolbar">
                   <div className="page-toolbar-group">
                     {/* PageEditor renders its undo and redo buttons here. */}
@@ -1384,6 +1544,13 @@ function App() {
                           checked: inboxPageIds.includes(openPage.id),
                           onSelect: () =>
                             void setInboxPage(openPage.id, !inboxPageIds.includes(openPage.id)).catch(showError),
+                        },
+                        {
+                          label: "privatePage",
+                          icon: <LockIcon />,
+                          checked: openPage.private,
+                          disabled: !openSummary || !privacyOf(openSummary),
+                          onSelect: () => void handleTogglePagePrivate(openPage.id, !openPage.private),
                         },
                         {
                           section: "menuSectionExport",
@@ -1430,6 +1597,8 @@ function App() {
           key={
             trashedPage
               ? `trash:${trashedPage.id}`
+              : workspaceLocked || openPageLocked
+                ? "locked"
               : openPage
                 ? `page:${openPage.id}:${editorRevision}`
                 : calendarOpen
@@ -1492,7 +1661,9 @@ function App() {
               readOnly
             />
           </>
-        ) : openPage ? (
+        ) : workspaceLocked || openPageLocked ? (
+          <LockScreen kind={workspaceLocked ? "workspace" : "page"} />
+        ) : openPage && editablePage ? (
           <PageEditor
             // A new revision (an external edit) remounts the editor with the new content.
             key={`${openPage.id}:${editorRevision}`}
@@ -1528,7 +1699,7 @@ function App() {
               <HomeScreen
                 workspaceId={workspaceId}
                 workspaceName={workspaceLabel(currentWorkspace)}
-                pages={pages}
+                pages={readablePages}
                 labels={labels}
                 recent={recentPages()}
                 revision={externalRevision}
@@ -1572,9 +1743,9 @@ function App() {
               });
           }}
           workspaceName={workspaceLabel(currentWorkspace)}
-          canExportAll={pages.length > 0}
+          canExportAll={readablePages.length > 0}
           busy={busy}
-          onExportAll={handleExportAll}
+          onExportAll={() => void handleExportAll()}
           onBackup={handleBackup}
           onImportFiles={() => void handleImport("files", null)}
           onImportFolder={() => void handleImport("folder", null)}
@@ -1635,7 +1806,7 @@ function App() {
       {searchOpen && workspaceId !== null && (
         <SearchDialog
           workspaceId={workspaceId}
-          pages={pages}
+          pages={readablePages}
           labels={labels}
           onSelect={selectPage}
           onClose={closeSearch}
@@ -1656,6 +1827,8 @@ function App() {
           })
         }
       />
+
+      <VaultDialogs />
     </div>
   );
 }
