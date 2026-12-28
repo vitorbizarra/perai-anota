@@ -9679,10 +9679,17 @@ kbd {
     --bn-colors-highlights-pink-background: #f4dfeb;
   }
 
-  /* An empty image or file block, whose dark colors are fixed in BlockNote. */
-  .page-editor .bn-container .bn-editor .bn-add-file-button {
-    background-color: #f2f1ee;
-    color: #7d797a;
+  /* Buttons, and blocks still empty that only offer one, are of no use on paper.
+     A quiz's alternatives are buttons too, but part of its content. */
+  .bn-block-content:has(.bn-add-file-button),
+  .bn-block-content[data-content-type="math"]:has(.math-empty),
+  .math-empty,
+  .bn-toggle-add-block-button,
+  .secret-actions,
+  .quiz-edit,
+  .quiz-result button,
+  .code-view-button {
+    display: none !important;
   }
 
   /* Mantine sets the editor's own scheme, which draws the checkboxes. */
