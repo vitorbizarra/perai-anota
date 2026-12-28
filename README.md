@@ -362,7 +362,9 @@ close it before rebuilding: Windows cannot replace an executable that is running
 3. Commit, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. The release workflow builds the Windows, macOS (Apple Silicon and Intel) and Linux
    installers and the signed update files, and attaches them to a draft GitHub Release. Review it
-   and publish: installed apps only see the new version once the release is published.
+   and publish: installed apps only see the new version once the release is published. When GitHub
+   has no machine for a build, `retry-release.yml` runs that build again, up to 5 times; a build
+   that really fails is left for you to look at.
 
 Updates are signed with the key in the `TAURI_SIGNING_PRIVATE_KEY` and
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repository secrets; its public half is the updater `pubkey`

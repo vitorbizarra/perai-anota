@@ -1,0 +1,68 @@
+name: Retry release
+
+# GitHub cancels a job that waits 15 minutes without getting a machine, which
+# happens often with macOS. This runs those jobs of a release again, up to 5
+# times. A release with a build that really failed, or that someone cancelled,
+# is left alone.
+#
+# One run follows the release to the end, rather than one per attempt: attempts
+# started with GITHUB_TOKEN may not trigger other workflows. GitHub only uses
+# this file from the default branch.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Run again the jobs that got no machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          MAX_RETRIES: 5
+        run: |
+          # Whether every job that did not succeed is one GitHub had no machine for.
+          only_missing_machines() {
+            local jobs id conclusion
+            jobs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$1/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.conclusion)"') || return 1
+            [ -n "$jobs" ] || return 1
+            while read -r id conclusion; do
+              [ "$conclusion" = cancelled ] || return 1
+              gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' \
+                | grep -q 'not acquired by Runner' || return 1
+            done <<< "$jobs"
+          }
+
+          for attempt in $(seq 1 "$MAX_RETRIES"); do
+            if ! only_missing_machines "$attempt"; then
+              echo "::error::Attempt $attempt did not stop for lack of machines: not retrying"
+              exit 1
+            fi
+            echo "Attempt $attempt got no machine for some jobs: running them again"
+            gh api -X POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
+
+            # Wait for the new attempt to show up and finish. A failed request just waits more.
+            next=$((attempt + 1))
+            state=''
+            until [[ "$state" == "$next completed "* ]]; do
+              sleep 60
+              state=$(gh api "repos/$REPO/actions/runs/$RUN_ID" \
+                --jq '"\(.run_attempt) \(.status) \(.conclusion)"') || state=''
+            done
+            if [ "$state" = "$next completed success" ]; then
+              echo "The release finished on attempt $next"
+              exit 0
+            fi
+          done
+          echo "::error::Still no machines after $MAX_RETRIES retries"
+          exit 1
