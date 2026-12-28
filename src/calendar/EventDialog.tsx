@@ -13,6 +13,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "../sidebar/icons";
+import { DateInput, TimeInput } from "../ui/DateTimeInput";
 import { Dialog } from "../ui/Dialog";
 import { addDays, daysBetween, formatEventTime, formatShortDay } from "./calendarDates";
 import {
@@ -195,23 +196,17 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
             </span>
             {timed && (
               <div className="event-form-row event-times">
-                <input
-                  className="input"
-                  type="time"
+                <TimeInput
                   required
                   aria-label={t("eventStartTime")}
-                  title={t("eventStartTime")}
                   value={startTime}
-                  onChange={(e) => changeStartTime(e.target.value)}
+                  onChange={changeStartTime}
                 />
-                <input
-                  className="input"
-                  type="time"
+                <TimeInput
                   aria-label={t("eventEndTime")}
-                  title={t("eventEndTime")}
                   aria-invalid={endBeforeStart || undefined}
                   value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
+                  onChange={setEndTime}
                 />
               </div>
             )}
@@ -228,22 +223,18 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
                 {t("eventStartLabel")}
               </span>
               <div className={timed ? "event-form-row" : "event-form-row single"}>
-                <input
-                  className="input"
-                  type="date"
+                <DateInput
                   required
                   aria-labelledby="event-start-label"
                   value={startDate}
-                  onChange={(e) => changeStartDate(e.target.value)}
+                  onChange={changeStartDate}
                 />
                 {timed && (
-                  <input
-                    className="input"
-                    type="time"
+                  <TimeInput
                     required
                     aria-label={t("eventStartTime")}
                     value={startTime}
-                    onChange={(e) => changeStartTime(e.target.value)}
+                    onChange={changeStartTime}
                   />
                 )}
               </div>
@@ -254,24 +245,20 @@ export function EventDialog({ event, dates, onSubmit, onDelete, onCancel }: Even
                 {t("eventEndLabel")}
               </span>
               <div className={timed ? "event-form-row" : "event-form-row single"}>
-                <input
-                  className="input"
-                  type="date"
+                <DateInput
                   required
                   aria-labelledby="event-end-label"
                   min={startDate}
                   aria-invalid={endDate < startDate || undefined}
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  onChange={setEndDate}
                 />
                 {timed && (
-                  <input
-                    className="input"
-                    type="time"
+                  <TimeInput
                     aria-label={t("eventEndTime")}
                     aria-invalid={(endDate === startDate && endBeforeStart) || undefined}
                     value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
+                    onChange={setEndTime}
                   />
                 )}
               </div>

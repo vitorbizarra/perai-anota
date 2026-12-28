@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { t } from "../i18n";
 import { CloseIcon } from "../sidebar/icons";
+import { popoverOpen } from "./Popover";
 
 interface DialogProps {
   title: string;
@@ -30,7 +31,7 @@ export function Dialog({
 }: DialogProps) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !popoverOpen()) {
         event.stopPropagation();
         onClose();
       }

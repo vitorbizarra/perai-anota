@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import type { Recurrence } from "../api/events";
 import { format, getLanguage, locale, t, type MessageKey } from "../i18n";
+import { DateInput } from "../ui/DateTimeInput";
 import { parseIsoDate, weekStartsOn } from "./calendarDates";
 
 type Frequency = Recurrence["frequency"];
@@ -252,14 +253,14 @@ export function RecurrenceField(props: {
               ))}
             </div>
             {ending === "until" && (
-              <input
+              <DateInput
                 className="input recurrence-until"
-                type="date"
+                required
                 min={startDate}
                 aria-label={t("repeatEndsOn")}
                 aria-invalid={(rule.until ?? "") < startDate || undefined}
                 value={rule.until ?? ""}
-                onChange={(e) => update({ until: e.target.value })}
+                onChange={(until) => update({ until })}
               />
             )}
             {ending === "count" && (
