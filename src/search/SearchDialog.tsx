@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { Label } from "../api/labels";
 import {
@@ -22,19 +22,47 @@ function snippetRepeatsTitle(result: SearchResult): boolean {
   return plain === result.title;
 }
 
+/** Something the app does, found by its name like a page. */
+export interface SearchCommand {
+  label: string;
+  /** Other words that find it. */
+  keywords: string;
+  icon: ReactNode;
+  onSelect: () => void;
+}
+
+function words(text: string): string[] {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/** Every word typed has to start one of the command's words. */
+function matches(command: SearchCommand, query: string): boolean {
+  const typed = words(query);
+  if (typed.join("").length < 2) return false;
+  const known = words(`${command.label} ${command.keywords}`);
+  return typed.every((word) => known.some((other) => other.startsWith(word)));
+}
+
 interface SearchDialogProps {
   workspaceId: number;
   /** The workspace's pages, to show their labels and list them by label. */
   pages: readonly PageSummary[];
   /** The workspace's labels, offered as filters under the search field. */
   labels: readonly Label[];
+  /** Offered after the pages when what is typed matches them. */
+  commands: readonly SearchCommand[];
   onSelect: (id: number) => void;
   onClose: () => void;
   onError: (error: unknown) => void;
 }
 
 export function SearchDialog(props: SearchDialogProps) {
-  const { workspaceId, pages, labels, onSelect, onClose, onError } = props;
+  const { workspaceId, pages, labels, commands, onSelect, onClose, onError } = props;
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -90,9 +118,13 @@ export function SearchDialog(props: SearchDialogProps) {
       ?.scrollIntoView({ block: "nearest" });
   }, [activeIndex]);
 
-  const choose = (result: SearchResult | undefined) => {
-    if (!result) return;
-    onSelect(result.id);
+  const foundCommands = commands.filter((command) => matches(command, query));
+  const count = results.length + foundCommands.length;
+
+  const choose = (index: number) => {
+    if (index < results.length) onSelect(results[index].id);
+    else if (index < count) foundCommands[index - results.length].onSelect();
+    else return;
     onClose();
   };
 
@@ -100,7 +132,7 @@ export function SearchDialog(props: SearchDialogProps) {
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
-        setActiveIndex((i) => Math.min(i + 1, results.length - 1));
+        setActiveIndex((i) => Math.min(i + 1, Math.max(count - 1, 0)));
         break;
       case "ArrowUp":
         event.preventDefault();
@@ -108,7 +140,7 @@ export function SearchDialog(props: SearchDialogProps) {
         break;
       case "Enter":
         event.preventDefault();
-        choose(results[activeIndex]);
+        choose(activeIndex);
         break;
       case "Escape":
         event.preventDefault();
@@ -159,7 +191,7 @@ export function SearchDialog(props: SearchDialogProps) {
             })}
           </div>
         )}
-        {results.length > 0 ? (
+        {count > 0 ? (
           <ul className="search-results" role="listbox" ref={listRef}>
             {results.map((result, index) => (
               <li
@@ -169,7 +201,7 @@ export function SearchDialog(props: SearchDialogProps) {
                 aria-selected={index === activeIndex}
                 className={index === activeIndex ? "search-result active" : "search-result"}
                 onMouseMove={() => setActiveIndex(index)}
-                onClick={() => choose(result)}
+                onClick={() => choose(index)}
               >
                 <span className="icon-tile">
                   <PageGlyph icon={result.icon} />
@@ -196,6 +228,28 @@ export function SearchDialog(props: SearchDialogProps) {
                 </div>
               </li>
             ))}
+            {foundCommands.map((command, i) => {
+              const index = results.length + i;
+              return (
+                <li
+                  key={command.label}
+                  data-index={index}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  className={index === activeIndex ? "search-result active" : "search-result"}
+                  onMouseMove={() => setActiveIndex(index)}
+                  onClick={() => choose(index)}
+                >
+                  <span className="icon-tile">{command.icon}</span>
+                  <div className="search-result-text">
+                    <div className="search-result-title">
+                      <span>{command.label}</span>
+                    </div>
+                    <div className="search-result-snippet">{t("searchCommand")}</div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <div className="search-empty">

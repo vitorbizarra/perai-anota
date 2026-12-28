@@ -9309,8 +9309,41 @@ kbd {
   min-width: 112px;
 }
 
-.about-tour {
-  margin-top: 18px;
+/* --- Settings › Help ----------------------------------------------------- */
+
+.help-shortcuts + .help-shortcuts {
+  margin-top: 16px;
+}
+
+.help-shortcuts h4 {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.help-shortcuts dl {
+  margin: 0;
+}
+
+.help-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 16px;
+  font-size: 14px;
+}
+
+.help-shortcut + .help-shortcut {
+  border-top: 1px solid var(--border);
+}
+
+.help-shortcut dd {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin: 0;
 }
 
 /* --- Updates ------------------------------------------------------------ */

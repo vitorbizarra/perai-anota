@@ -169,7 +169,8 @@ live in a single SQLite file that you can back up or move whenever you want.
   layout.
 - **Language and dates**: English or Brazilian Portuguese (or following the system), with each
   date format and 24 or 12 hours of your choice.
-- **A quick tour** of the app on first launch, which you can take again from Settings → About.
+- **A quick tour** of the app on first launch, which you can take again from Settings →
+  Help, along with the list of keyboard shortcuts.
 
 <table>
   <tr>
@@ -528,7 +529,7 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Idioma e datas**: português do Brasil ou inglês (ou seguindo o sistema), com o formato de cada
   data e 24 ou 12 horas à sua escolha.
 - **Um tour rápido** pelo app na primeira vez que ele é aberto, que pode ser refeito em
-  Configurações → Sobre.
+  Configurações → Ajuda, junto da lista de atalhos do teclado.
 
 <table>
   <tr>

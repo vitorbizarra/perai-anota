@@ -78,7 +78,7 @@ import { format, t, useLanguage, type MessageKey } from "./i18n";
 import { translateError } from "./i18n/errors";
 import { SearchDialog } from "./search/SearchDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
-import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FocusIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, LockIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon, DuplicateIcon } from "./sidebar/icons";
+import { ArrowRightIcon, CloseIcon, CopyIcon, DownloadIcon, FileTextIcon, FocusIcon, FullWidthIcon, GearIcon, HistoryIcon, InboxIcon, LockIcon, MapIcon, PanelLeftIcon, RestoreIcon, StarIcon, TrashIcon, UndoIcon, UploadIcon, DuplicateIcon } from "./sidebar/icons";
 import { TrashDialog } from "./trash/TrashDialog";
 import { HistoryDialog } from "./history/HistoryDialog";
 import { CrashNotice, ErrorBoundary } from "./ui/ErrorBoundary";
@@ -226,7 +226,7 @@ function App() {
   const [historyPageId, setHistoryPageId] = useState<number | null>(null);
   /** The page quick notes go to, for the page menu's switch. */
   const [inboxPageIds, setInboxPageIds] = useState<number[]>([]);
-  // The tour opens by itself on the first launch; Settings › About starts it again.
+  // The tour opens by itself on the first launch; Settings › Help and the search start it again.
   const [tourOpen, setTourOpen] = useState(() => !tourSeen());
   const closeTour = useCallback(() => {
     markTourSeen();
@@ -682,6 +682,13 @@ function App() {
       showError(err);
       reloadPages();
     }
+  };
+
+  /** Starts the tour from the start screen, where every part of it is visible. */
+  const startTour = () => {
+    goHome();
+    setSidebarCollapsed(false);
+    setTourOpen(true);
   };
 
   /** Creates a page at the root from one of the user's own templates and opens it. */
@@ -1807,10 +1814,7 @@ function App() {
           onImportObsidian={() => void handleImport("obsidian", null)}
           onStartTour={() => {
             setSettingsOpen(false);
-            // Start from the start screen, where every part of the tour is visible.
-            goHome();
-            setSidebarCollapsed(false);
-            setTourOpen(true);
+            startTour();
           }}
           onOpenPage={(id) => {
             setSettingsOpen(false);
@@ -1862,6 +1866,9 @@ function App() {
           workspaceId={workspaceId}
           pages={readablePages}
           labels={labels}
+          commands={[
+            { label: t("tourCommand"), keywords: t("tourCommandKeywords"), icon: <MapIcon />, onSelect: startTour },
+          ]}
           onSelect={selectPage}
           onClose={closeSearch}
           onError={showError}
