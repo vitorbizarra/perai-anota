@@ -1,6 +1,5 @@
 import { printPage } from "./api/app";
-import { diagramsDrawn } from "./editor/mermaidPreview";
-import { showDefaultLight } from "./theme";
+import { addLightDiagramsForPrint } from "./editor/mermaidPreview";
 
 // On Windows the webview (WebView2, Chromium) prints a date, title, URL and
 // page number in the page margins. It only draws them when the @page margin
@@ -20,18 +19,19 @@ export function setupPrinting(): void {
 
 /**
  * Opens the system print dialog for the open page, where it can be saved as
- * PDF. `fileName` is suggested by the dialog as the PDF name. The app shows the
- * default light theme meanwhile, so the page prints in it whatever the theme.
+ * PDF. `fileName` is suggested by the dialog as the PDF name. The page
+ * prints in the default light theme, through the print rules in App.css, while
+ * the app stays in its own.
  */
 export async function printWithTitle(fileName: string): Promise<void> {
   // No caret or "type /" placeholder in the printed page.
   (document.activeElement as HTMLElement | null)?.blur?.();
+  const removeLightDiagrams = await addLightDiagramsForPrint();
   const previousTitle = document.title;
   document.title = fileName;
-  const restoreTheme = showDefaultLight();
   const restore = () => {
     document.title = previousTitle;
-    restoreTheme();
+    removeLightDiagrams();
     window.removeEventListener("afterprint", restore);
     window.removeEventListener("pointerdown", restore);
     window.removeEventListener("keydown", restore);
@@ -41,7 +41,6 @@ export async function printWithTitle(fileName: string): Promise<void> {
   window.addEventListener("pointerdown", restore);
   window.addEventListener("keydown", restore);
   try {
-    await diagramsDrawn();
     await printPage();
   } catch (error) {
     restore();

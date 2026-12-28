@@ -27,15 +27,15 @@ function isDark(): boolean {
   return document.documentElement.dataset.theme === "dark";
 }
 
-/** The diagram's SVG markup, or throws Mermaid's error when the code is wrong. */
-function renderDiagram(code: string): Promise<string> {
+/** The diagram's SVG markup in dark or light colors, or throws Mermaid's error when the code is wrong. */
+function renderDiagram(code: string, dark: boolean): Promise<string> {
   const run = async () => {
     const mermaid = await loadMermaid();
     mermaid.initialize({
       startOnLoad: false,
       // Labels are text only: no HTML, scripts or clicks in diagrams.
       securityLevel: "strict",
-      theme: isDark() ? "dark" : "default",
+      theme: dark ? "dark" : "default",
       fontFamily: "inherit",
     });
     const id = `mermaid-diagram-${++renderCount}`;
@@ -54,14 +54,17 @@ function renderDiagram(code: string): Promise<string> {
   return result;
 }
 
+/** Adds the light copy of each diagram on the page, for printing. */
+const printCopies = new Set<() => Promise<void>>();
+
 /**
- * Resolves once the diagrams being redrawn, such as after a theme change, are
- * on the page. The timeouts let the redraws start, and then insert their SVG.
+ * Gives the diagrams drawn for a dark theme a light copy that only shows in
+ * print (see App.css), without touching what is on screen. Resolves once they
+ * are ready, with a function that removes them.
  */
-export async function diagramsDrawn(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve));
-  await queue;
-  await new Promise((resolve) => setTimeout(resolve));
+export async function addLightDiagramsForPrint(): Promise<() => void> {
+  if (isDark()) await Promise.all([...printCopies].map((add) => add()));
+  return () => document.querySelectorAll(".mermaid-print").forEach((copy) => copy.remove());
 }
 
 const RENDER_DELAY_MS = 300;
@@ -116,7 +119,7 @@ export function createMermaidPreview(options: {
     }
     dom.classList.add("is-loading");
     try {
-      const svg = await renderDiagram(source);
+      const svg = await renderDiagram(source, dark);
       if (destroyed || drawn !== source) return;
       dom.innerHTML = svg;
     } catch (error) {
@@ -132,6 +135,23 @@ export function createMermaidPreview(options: {
       dom.classList.remove("is-loading");
     }
   };
+
+  const addPrintCopy = async () => {
+    const source = getCode();
+    if (views.get(blockId) !== "diagram" || source.trim() === "") return;
+    try {
+      const svg = await renderDiagram(source, false);
+      if (destroyed) return;
+      dom.querySelector(".mermaid-print")?.remove();
+      const copy = document.createElement("div");
+      copy.className = "mermaid-print";
+      copy.innerHTML = svg;
+      dom.append(copy);
+    } catch {
+      // Wrong code has no diagram: its error message is printed as it is.
+    }
+  };
+  printCopies.add(addPrintCopy);
 
   const show = (view: View) => {
     views.set(blockId, view);
@@ -176,6 +196,7 @@ export function createMermaidPreview(options: {
     },
     destroy: () => {
       destroyed = true;
+      printCopies.delete(addPrintCopy);
       clearTimeout(timer);
       themeWatcher.disconnect();
     },
