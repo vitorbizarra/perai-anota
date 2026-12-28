@@ -1,4 +1,6 @@
 import { printPage } from "./api/app";
+import { diagramsDrawn } from "./editor/mermaidPreview";
+import { showDefaultLight } from "./theme";
 
 // On Windows the webview (WebView2, Chromium) prints a date, title, URL and
 // page number in the page margins. It only draws them when the @page margin
@@ -18,27 +20,31 @@ export function setupPrinting(): void {
 
 /**
  * Opens the system print dialog for the open page, where it can be saved as
- * PDF. `fileName` is suggested by the dialog as the PDF name.
+ * PDF. `fileName` is suggested by the dialog as the PDF name. The app shows the
+ * default light theme meanwhile, so the page prints in it whatever the theme.
  */
 export async function printWithTitle(fileName: string): Promise<void> {
   // No caret or "type /" placeholder in the printed page.
   (document.activeElement as HTMLElement | null)?.blur?.();
   const previousTitle = document.title;
   document.title = fileName;
-  const restoreTitle = () => {
+  const restoreTheme = showDefaultLight();
+  const restore = () => {
     document.title = previousTitle;
-    window.removeEventListener("afterprint", restoreTitle);
-    window.removeEventListener("pointerdown", restoreTitle);
-    window.removeEventListener("keydown", restoreTitle);
+    restoreTheme();
+    window.removeEventListener("afterprint", restore);
+    window.removeEventListener("pointerdown", restore);
+    window.removeEventListener("keydown", restore);
   };
   // Not every webview fires afterprint, so also restore on the next interaction.
-  window.addEventListener("afterprint", restoreTitle);
-  window.addEventListener("pointerdown", restoreTitle);
-  window.addEventListener("keydown", restoreTitle);
+  window.addEventListener("afterprint", restore);
+  window.addEventListener("pointerdown", restore);
+  window.addEventListener("keydown", restore);
   try {
+    await diagramsDrawn();
     await printPage();
   } catch (error) {
-    restoreTitle();
+    restore();
     throw error;
   }
 }

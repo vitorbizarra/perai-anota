@@ -98,6 +98,25 @@ export function applyTheme(preference: ThemePreference): ResolvedTheme {
 }
 
 /**
+ * Shows the default light theme until the returned function is called, without
+ * changing the preference or the native window. The editor's own scheme is an
+ * attribute React only writes when the theme changes, so it is swapped here too.
+ */
+export function showDefaultLight(): () => void {
+  const root = document.documentElement;
+  const { theme, palette } = root.dataset;
+  const editors = document.querySelectorAll<HTMLElement>('[data-color-scheme="dark"]');
+  root.dataset.theme = "light";
+  delete root.dataset.palette;
+  for (const editor of editors) editor.dataset.colorScheme = "light";
+  return () => {
+    root.dataset.theme = theme;
+    if (palette !== undefined) root.dataset.palette = palette;
+    for (const editor of editors) editor.dataset.colorScheme = "dark";
+  };
+}
+
+/**
  * The app's theme preference and custom theme, persisted locally, and what is
  * shown: the open workspace's own theme (`workspaceTheme`) if it has one,
  * else the app's. `resolved` is the scheme the shown theme builds on.

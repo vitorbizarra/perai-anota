@@ -54,6 +54,16 @@ function renderDiagram(code: string): Promise<string> {
   return result;
 }
 
+/**
+ * Resolves once the diagrams being redrawn, such as after a theme change, are
+ * on the page. The timeouts let the redraws start, and then insert their SVG.
+ */
+export async function diagramsDrawn(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve));
+  await queue;
+  await new Promise((resolve) => setTimeout(resolve));
+}
+
 const RENDER_DELAY_MS = 300;
 
 export interface MermaidPreview {
