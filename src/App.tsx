@@ -50,6 +50,7 @@ import { deleteFromTrash, restorePage, trashPage } from "./api/trash";
 import {
   createWorkspace,
   deleteWorkspace,
+  listTrashedWorkspaces,
   listWorkspaces,
   restoreWorkspace,
   setWorkspaceFavorite,
@@ -379,7 +380,15 @@ function App() {
       setExternalRevision((revision) => revision + 1);
       reloadPages();
       reloadLabels();
-      listWorkspaces().then(setWorkspaces).catch(showError);
+      const found = await listWorkspaces();
+      setWorkspaces(found);
+      if (workspaceId !== null && found.length > 0 && !found.some((w) => w.id === workspaceId)) {
+        // An assistant moved the open workspace to the trash: show another one.
+        await switchWorkspaceRef.current(found[0].id);
+        const trashed = (await listTrashedWorkspaces()).find((w) => w.id === workspaceId);
+        if (trashed) showWorkspaceTrashedRef.current(trashed, true);
+        return;
+      }
       const current = openPageRef.current;
       if (!current || current.locked || autosaver.hasPending(current.id)) return;
       const fresh = await getPage(current.id);
@@ -418,7 +427,7 @@ function App() {
       clearInterval(timer);
       void unlisten.then((stop) => stop());
     };
-  }, [reloadPages, reloadLabels, showError]);
+  }, [workspaceId, reloadPages, reloadLabels, showError]);
 
   // Running in the background: the tray menu in the app's language, quitting
   // from the tray, and opening a page asked for by the quick capture window.
@@ -1082,6 +1091,20 @@ function App() {
     }
   };
 
+  /** Says a workspace went to the trash, offering to undo; `wasOpen` also goes back to it. */
+  const showWorkspaceTrashed = (workspace: Pick<Workspace, "id" | "name">, wasOpen: boolean) =>
+    setNotice({
+      kind: "info",
+      text: format("workspaceTrashed", { name: workspaceLabel(workspace) }),
+      action: {
+        label: t("undo"),
+        icon: <UndoIcon />,
+        onAction: () => void handleRestoreWorkspace(workspace.id, wasOpen),
+      },
+    });
+  const showWorkspaceTrashedRef = useRef(showWorkspaceTrashed);
+  showWorkspaceTrashedRef.current = showWorkspaceTrashed;
+
   /** Moves a workspace to the trash with everything in it, offering to undo. */
   const handleTrashWorkspace = async (id: number) => {
     const workspace = workspaces.find((w) => w.id === id);
@@ -1102,15 +1125,7 @@ function App() {
       await trashWorkspace(id);
       if (wasOpen) await switchWorkspace(remaining[0].id);
       setWorkspaces((current) => current.filter((w) => w.id !== id));
-      setNotice({
-        kind: "info",
-        text: format("workspaceTrashed", { name: workspaceLabel(workspace) }),
-        action: {
-          label: t("undo"),
-          icon: <UndoIcon />,
-          onAction: () => void handleRestoreWorkspace(id, wasOpen),
-        },
-      });
+      showWorkspaceTrashed(workspace, wasOpen);
     } catch (err) {
       showError(err);
     }

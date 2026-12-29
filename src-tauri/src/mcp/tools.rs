@@ -129,6 +129,17 @@ pub fn definitions() -> Value {
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true }
         },
         {
+            "name": "move_workspace_to_trash",
+            "title": "Move workspace to trash",
+            "description": "Moves a workspace to the trash with all its pages, labels and events. The user can restore it from the app, and only the user can delete it for good. Confirm with the user first unless they asked for it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "workspace": { "type": ["string", "integer"], "description": "The workspace to move: its name or id." } },
+                "required": ["workspace"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
+        },
+        {
             "name": "list_pages",
             "title": "List pages",
             "description": "Shows the page tree of a workspace: titles, ids, nesting and labels, and the workspace's labels.",
@@ -328,6 +339,7 @@ pub fn call(conn: &mut Connection, name: &str, args: &Value) -> Option<ToolResul
         "list_workspaces" => list_workspaces(conn),
         "create_workspace" => create_workspace(conn, args),
         "update_workspace" => update_workspace(conn, args),
+        "move_workspace_to_trash" => move_workspace_to_trash(conn, args),
         "list_pages" => list_pages(conn, args),
         "search_pages" => search_pages(conn, args),
         "read_page" => read_page(conn, args),
@@ -357,6 +369,7 @@ fn db_error(error: crate::db::Error) -> String {
         crate::db::Error::ParentNotFound => "Parent page not found (or it is in the trash).".into(),
         crate::db::Error::InvalidMove => "A page cannot be moved inside itself or one of its subpages.".into(),
         crate::db::Error::WorkspaceNotFound => "Workspace not found. Use list_workspaces.".into(),
+        crate::db::Error::LastWorkspace => "That is the only workspace, so it cannot go to the trash.".into(),
         crate::db::Error::EventNotFound => "Event not found. Use list_events to find its id.".into(),
         crate::db::Error::InvalidEventDate => "Invalid date or time: dates are YYYY-MM-DD and times HH:MM (24 hours); the end cannot be before the start, and end_time needs start_time.".into(),
         crate::db::Error::InvalidRecurrence => "Invalid recurrence: interval 1–999, weekdays 0–6, count 1–9999, until (YYYY-MM-DD) not before the start, and not both until and count.".into(),
@@ -474,6 +487,15 @@ fn resolve_workspace(conn: &Connection, arg: Option<&Value>) -> Result<Workspace
         return Err(PRIVATE_WORKSPACE.into());
     }
     Ok(found)
+}
+
+/// The workspace a tool changes, which must be named: `resolve_workspace`
+/// alone would pick the first one.
+fn required_workspace(conn: &Connection, args: &Value) -> Result<Workspace, String> {
+    match args.get("workspace").filter(|value| !value.is_null()) {
+        Some(target) => resolve_workspace(conn, Some(target)),
+        None => Err("Missing `workspace`: say which one.".into()),
+    }
 }
 
 fn workspace_by_id(conn: &Connection, id: i64) -> Result<Workspace, String> {
@@ -664,12 +686,7 @@ fn create_workspace(conn: &mut Connection, args: &Value) -> ToolResult {
 }
 
 fn update_workspace(conn: &mut Connection, args: &Value) -> ToolResult {
-    // Without it, resolve_workspace would pick the first one.
-    let target = args.get("workspace").filter(|value| !value.is_null());
-    let Some(target) = target else {
-        return Err("Missing `workspace`: say which one to change.".into());
-    };
-    let workspace = resolve_workspace(conn, Some(target))?;
+    let workspace = required_workspace(conn, args)?;
     let name = arg_str(args, "name").map(str::trim);
     let icon = arg_str(args, "icon");
     let color = arg_str(args, "color");
@@ -696,6 +713,16 @@ fn update_workspace(conn: &mut Connection, args: &Value) -> ToolResult {
         workspace_label(&updated),
         updated.id,
         workspace_look(&updated)
+    ))
+}
+
+fn move_workspace_to_trash(conn: &mut Connection, args: &Value) -> ToolResult {
+    let workspace = required_workspace(conn, args)?;
+    workspaces::trash_workspace(conn, workspace.id).map_err(db_error)?;
+    Ok(format!(
+        "Moved workspace “{}” (id {}) and everything in it to the trash. The user can restore it from the app.",
+        workspace_label(&workspace),
+        workspace.id
     ))
 }
 

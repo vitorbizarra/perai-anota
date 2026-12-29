@@ -229,7 +229,7 @@ export const en: Record<MessageKey, string> = {
     "Other apps that support local MCP (Windsurf and others) ask for a command and arguments, or accept the same JSON as Claude Desktop. Use the values below and check the app's documentation for where to paste them.",
   mcpPrivacyTitle: "What the assistant can do",
   mcpPrivacyDescription:
-    "The app itself never sends your pages anywhere, but whatever the assistant reads or writes in your pages goes through its servers, like any conversation. It can search, read, create, edit and move pages to the trash, but never delete them for good. It can also create workspaces and change their name, icon, color and theme, but not delete them.",
+    "The app itself never sends your pages anywhere, but whatever the assistant reads or writes in your pages goes through its servers, like any conversation. It can search, read, create and edit pages, create workspaces and change their name, icon, color and theme. It can move pages and workspaces to the trash, but never delete them for good.",
   mcpPathHint:
     "The configuration points to this executable. If you move or reinstall the app elsewhere, connect or copy the configuration again.",
   copy: "Copy",

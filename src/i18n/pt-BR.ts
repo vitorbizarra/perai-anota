@@ -229,7 +229,7 @@ export const ptBR = {
     "Outros apps com suporte a MCP local (Windsurf e outros) pedem um comando e argumentos, ou aceitam o mesmo JSON do Claude Desktop. Use os valores abaixo e consulte a documentação do app para saber onde colá-los.",
   mcpPrivacyTitle: "O que o assistente pode fazer",
   mcpPrivacyDescription:
-    "O app em si não envia suas páginas a lugar nenhum, mas o que o assistente lê ou escreve nas suas páginas passa pelos servidores dele, como qualquer conversa. Ele pode buscar, ler, criar, editar e mover páginas para a lixeira, mas nunca excluí-las de vez. Também pode criar workspaces e mudar o nome, ícone, cor e tema deles, mas não excluí-los.",
+    "O app em si não envia suas páginas a lugar nenhum, mas o que o assistente lê ou escreve nas suas páginas passa pelos servidores dele, como qualquer conversa. Ele pode buscar, ler, criar e editar páginas, criar workspaces e mudar o nome, ícone, cor e tema deles. Pode mover páginas e workspaces para a lixeira, mas nunca excluí-los de vez.",
   mcpPathHint:
     "A configuração aponta para este executável. Se você mover ou reinstalar o app em outro lugar, conecte ou copie a configuração de novo.",
   copy: "Copiar",

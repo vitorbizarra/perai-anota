@@ -264,13 +264,13 @@ perai-anota --mcp --db PATH  # uses another database file
 
 | Tools | |
 | --- | --- |
-| Workspaces | `list_workspaces`, `create_workspace`, `update_workspace` |
+| Workspaces | `list_workspaces`, `create_workspace`, `update_workspace`, `move_workspace_to_trash` |
 | Pages | `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page`, `move_page_to_trash` |
 | Tasks | `list_open_tasks`, `toggle_task` |
 | Calendar | `list_events`, `create_event`, `update_event`, `delete_event` |
 
 Pages are exchanged as Markdown, and the assistant can read and set their labels and search by
-label. The assistant can never delete workspaces, nor pages permanently (events have
+label. The assistant can never delete pages or workspaces permanently (events have
 no trash), and the app refreshes itself when pages or events change. Apps that only connect to
 remote MCP servers by URL (ChatGPT on the web, the Gemini app) cannot use it, since the server
 never leaves your computer.
@@ -629,13 +629,13 @@ perai-anota --mcp --db CAMINHO   # usa outro arquivo de banco
 
 | Ferramentas | |
 | --- | --- |
-| Workspaces | `list_workspaces`, `create_workspace`, `update_workspace` |
+| Workspaces | `list_workspaces`, `create_workspace`, `update_workspace`, `move_workspace_to_trash` |
 | Páginas | `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page`, `move_page_to_trash` |
 | Tarefas | `list_open_tasks`, `toggle_task` |
 | Calendário | `list_events`, `create_event`, `update_event`, `delete_event` |
 
 As páginas trafegam em Markdown, e o assistente lê e define as etiquetas e busca por elas. O
-assistente nunca consegue excluir workspaces, nem páginas permanentemente
+assistente nunca consegue excluir páginas ou workspaces permanentemente
 (eventos não têm lixeira), e o app se atualiza sozinho quando páginas ou eventos mudam. Apps que
 só se conectam a servidores MCP remotos por URL (o ChatGPT na web, o app do Gemini) não conseguem
 usá-lo, já que o servidor nunca sai do seu computador.
