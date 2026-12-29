@@ -537,7 +537,7 @@ fn end_before(conn: &Connection, series: &Event, rule: &Recurrence, date: &str) 
 mod tests {
     use super::*;
     use crate::db::open_in_memory;
-    use crate::db::workspaces::{create_workspace, delete_workspace};
+    use crate::db::workspaces::{create_workspace, delete_workspace, trash_workspace};
 
     /// A one-day event, optionally at a time.
     fn fields(title: &str, date: &str, start: Option<&str>, end: Option<&str>) -> EventFields {
@@ -896,6 +896,7 @@ mod tests {
         let mut conn = open_in_memory().unwrap();
         let work = create_workspace(&conn, "Trabalho").unwrap();
         let event = create_event(&conn, work.id, &fields("x", "2026-12-02", None, None)).unwrap();
+        trash_workspace(&mut conn, work.id).unwrap();
         delete_workspace(&mut conn, work.id).unwrap();
         assert!(matches!(
             get_event(&conn, event.id),

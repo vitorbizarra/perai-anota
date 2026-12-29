@@ -4,6 +4,7 @@
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
+use super::workspaces::workspace_exists;
 use super::{Error, Result, pages, privacy};
 
 /// A page shown in the trash: one entry per trash action, not per subpage.
@@ -62,6 +63,7 @@ pub fn trash_page(conn: &mut Connection, id: i64) -> Result<()> {
 
 /// Restores a trashed page with the subpages trashed together with it. If its
 /// former parent is still in the trash, the page goes back to the workspace root.
+/// Fails while its workspace is in the trash.
 pub fn restore_page(conn: &mut Connection, id: i64) -> Result<()> {
     let tx = conn.transaction()?;
     let (workspace_id, parent_id, deleted_at): (i64, Option<i64>, Option<i64>) = tx
@@ -72,6 +74,9 @@ pub fn restore_page(conn: &mut Connection, id: i64) -> Result<()> {
         )
         .optional()?
         .ok_or(Error::PageNotFound)?;
+    if !workspace_exists(&tx, workspace_id)? {
+        return Err(Error::WorkspaceInTrash);
+    }
     let Some(stamp) = deleted_at else {
         return Err(Error::NotInTrash);
     };

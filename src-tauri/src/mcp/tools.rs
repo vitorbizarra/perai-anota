@@ -15,7 +15,7 @@ use crate::db::recurrence::{Frequency, Recurrence};
 use crate::db::search::{self, MATCH_END, MATCH_START};
 use crate::db::trash;
 use crate::db::versions::Keep;
-use crate::db::workspaces::{self, WORKSPACE_COLORS, Workspace};
+use crate::db::workspaces::{self, WORKSPACE_COLORS, WORKSPACE_THEMES, Workspace, WorkspaceFields};
 use crate::markdown::{
     blocks_to_markdown, inline_plain_text, is_blank, markdown_to_blocks, plain_text,
     refresh_page_link_titles, splice_markdown_edit,
@@ -42,6 +42,19 @@ pub fn definitions() -> Value {
     let workspace_arg = json!({
         "type": ["string", "integer"],
         "description": "Workspace name or id. Defaults to the first workspace."
+    });
+    // The colors and themes, and an empty string to go back to the default.
+    let or_none = |keys: &[&'static str]| keys.iter().copied().chain([""]).collect::<Vec<_>>();
+    let workspace_fields = json!({
+        "name": { "type": "string", "description": "Name shown in the app, not used by another workspace." },
+        "icon": { "type": "string", "description": "A single emoji shown instead of the name's initials, e.g. \"💼\"; empty for the initials." },
+        "color": { "type": "string", "enum": or_none(WORKSPACE_COLORS), "description": "Background color of the initials; empty for the default." },
+        "theme": { "type": "string", "enum": or_none(WORKSPACE_THEMES), "description": "Theme the app shows while the workspace is open (custom is the user's own colors); empty follows the app's theme. Leave out unless the user asks for one." }
+    });
+    let mut update_workspace_properties = workspace_fields.clone();
+    update_workspace_properties["workspace"] = json!({
+        "type": ["string", "integer"],
+        "description": "The workspace to change: its current name or id."
     });
     let page_id_arg =
         json!({ "type": "integer", "description": "Page id, from search_pages or list_pages." });
@@ -97,9 +110,34 @@ pub fn definitions() -> Value {
         {
             "name": "list_workspaces",
             "title": "List workspaces",
-            "description": "Lists the workspaces (separate sets of pages) with their ids and page counts.",
+            "description": "Lists the workspaces (separate sets of pages) with their ids, page counts and, when set, their icon, color and theme.",
             "inputSchema": { "type": "object", "properties": {} },
             "annotations": { "readOnlyHint": true }
+        },
+        {
+            "name": "create_workspace",
+            "title": "Create workspace",
+            "description": "Creates an empty workspace, a separate set of pages, labels and events. Only when the user wants one: to group pages inside a workspace, nest them with create_page.",
+            "inputSchema": { "type": "object", "properties": workspace_fields, "required": ["name"] },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false }
+        },
+        {
+            "name": "update_workspace",
+            "title": "Update workspace",
+            "description": "Renames a workspace and/or changes its icon, color or theme; what is left out stays the same. Its pages do not change.",
+            "inputSchema": { "type": "object", "properties": update_workspace_properties, "required": ["workspace"] },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true }
+        },
+        {
+            "name": "move_workspace_to_trash",
+            "title": "Move workspace to trash",
+            "description": "Moves a workspace to the trash with all its pages, labels and events. The user can restore it from the app, and only the user can delete it for good. Confirm with the user first unless they asked for it.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "workspace": { "type": ["string", "integer"], "description": "The workspace to move: its name or id." } },
+                "required": ["workspace"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true }
         },
         {
             "name": "list_pages",
@@ -299,6 +337,9 @@ pub fn definitions() -> Value {
 pub fn call(conn: &mut Connection, name: &str, args: &Value) -> Option<ToolResult> {
     let result = match name {
         "list_workspaces" => list_workspaces(conn),
+        "create_workspace" => create_workspace(conn, args),
+        "update_workspace" => update_workspace(conn, args),
+        "move_workspace_to_trash" => move_workspace_to_trash(conn, args),
         "list_pages" => list_pages(conn, args),
         "search_pages" => search_pages(conn, args),
         "read_page" => read_page(conn, args),
@@ -328,6 +369,7 @@ fn db_error(error: crate::db::Error) -> String {
         crate::db::Error::ParentNotFound => "Parent page not found (or it is in the trash).".into(),
         crate::db::Error::InvalidMove => "A page cannot be moved inside itself or one of its subpages.".into(),
         crate::db::Error::WorkspaceNotFound => "Workspace not found. Use list_workspaces.".into(),
+        crate::db::Error::LastWorkspace => "That is the only workspace, so it cannot go to the trash.".into(),
         crate::db::Error::EventNotFound => "Event not found. Use list_events to find its id.".into(),
         crate::db::Error::InvalidEventDate => "Invalid date or time: dates are YYYY-MM-DD and times HH:MM (24 hours); the end cannot be before the start, and end_time needs start_time.".into(),
         crate::db::Error::InvalidRecurrence => "Invalid recurrence: interval 1–999, weekdays 0–6, count 1–9999, until (YYYY-MM-DD) not before the start, and not both until and count.".into(),
@@ -336,6 +378,9 @@ fn db_error(error: crate::db::Error) -> String {
         }
         crate::db::Error::InvalidColor => {
             format!("Invalid color: use one of {}.", WORKSPACE_COLORS.join(", "))
+        }
+        crate::db::Error::InvalidTheme => {
+            format!("Invalid theme: use one of {}.", WORKSPACE_THEMES.join(", "))
         }
         other => other.to_string(),
     }
@@ -411,6 +456,13 @@ fn open_workspaces(conn: &Connection) -> Result<Vec<Workspace>, String> {
     Ok(all.into_iter().filter(|w| !w.private).collect())
 }
 
+/// Whether an assistant means this workspace by `name`, ignoring case.
+fn is_named(workspace: &Workspace, name: &str) -> bool {
+    let wanted = name.trim().to_lowercase();
+    workspace.name.to_lowercase() == wanted
+        || (workspace.name.is_empty() && UNNAMED_ALIASES.contains(&wanted.as_str()))
+}
+
 /// The workspace named by `arg` (name or id), or the first one when absent.
 /// Refuses a private one.
 fn resolve_workspace(conn: &Connection, arg: Option<&Value>) -> Result<Workspace, String> {
@@ -419,15 +471,13 @@ fn resolve_workspace(conn: &Connection, arg: Option<&Value>) -> Result<Workspace
         None | Some(Value::Null) => all.into_iter().find(|w| !w.private),
         Some(Value::Number(n)) => all.into_iter().find(|w| Some(w.id) == n.as_i64()),
         Some(Value::String(name)) => {
-            let wanted = name.trim().to_lowercase();
-            if let Ok(id) = wanted.parse::<i64>() {
-                all.into_iter().find(|w| w.id == id)
-            } else {
-                all.into_iter().find(|w| {
-                    w.name.to_lowercase() == wanted
-                        || (w.name.is_empty() && UNNAMED_ALIASES.contains(&wanted.as_str()))
-                })
-            }
+            // A name may be a number too, such as a year; an id comes first.
+            let id = name.trim().parse::<i64>().ok();
+            let found = all
+                .iter()
+                .position(|w| Some(w.id) == id)
+                .or_else(|| all.iter().position(|w| is_named(w, name)));
+            found.and_then(|index| all.into_iter().nth(index))
         }
         Some(_) => None,
     };
@@ -437,6 +487,15 @@ fn resolve_workspace(conn: &Connection, arg: Option<&Value>) -> Result<Workspace
         return Err(PRIVATE_WORKSPACE.into());
     }
     Ok(found)
+}
+
+/// The workspace a tool changes, which must be named: `resolve_workspace`
+/// alone would pick the first one.
+fn required_workspace(conn: &Connection, args: &Value) -> Result<Workspace, String> {
+    match args.get("workspace").filter(|value| !value.is_null()) {
+        Some(target) => resolve_workspace(conn, Some(target)),
+        None => Err("Missing `workspace`: say which one.".into()),
+    }
 }
 
 fn workspace_by_id(conn: &Connection, id: i64) -> Result<Workspace, String> {
@@ -560,10 +619,111 @@ fn list_workspaces(conn: &mut Connection) -> ToolResult {
             let count = pages::list_pages(conn, w.id)
                 .map(|pages| pages.iter().filter(|p| !p.private).count())
                 .unwrap_or(0);
-            format!("- {} (id {}): {count} pages", workspace_label(w), w.id)
+            format!(
+                "- {} (id {}): {count} pages{}",
+                workspace_label(w),
+                w.id,
+                workspace_look(w)
+            )
         })
         .collect();
     Ok(lines.join("\n"))
+}
+
+/// What a workspace has of its own, e.g. ", icon 💼, color green".
+fn workspace_look(workspace: &Workspace) -> String {
+    let icon = workspace
+        .icon
+        .as_deref()
+        .map(|icon| match media::is_image_url(icon) {
+            true => "an image",
+            false => icon,
+        });
+    [
+        ("icon", icon),
+        ("color", workspace.color.as_deref()),
+        ("theme", workspace.theme.as_deref()),
+    ]
+    .into_iter()
+    .filter_map(|(key, value)| value.map(|value| format!(", {key} {value}")))
+    .collect()
+}
+
+/// Refuses a name another workspace has: tools find workspaces by name.
+fn check_name_is_free(conn: &Connection, name: &str, own_id: Option<i64>) -> Result<(), String> {
+    let all = workspaces::list_workspaces(conn).map_err(db_error)?;
+    match all
+        .iter()
+        .find(|w| Some(w.id) != own_id && is_named(w, name))
+    {
+        Some(taken) => Err(format!(
+            "There is already a workspace “{}” (id {}).",
+            workspace_label(taken),
+            taken.id
+        )),
+        None => Ok(()),
+    }
+}
+
+fn create_workspace(conn: &mut Connection, args: &Value) -> ToolResult {
+    let name = arg_str(args, "name").map(str::trim).unwrap_or("");
+    if name.is_empty() {
+        return Err("Missing `name`.".into());
+    }
+    check_name_is_free(conn, name, None)?;
+    // Both steps or neither: a bad color leaves no workspace behind.
+    let tx = conn.transaction().map_err(|e| db_error(e.into()))?;
+    let workspace = workspaces::create_workspace(&tx, name).map_err(db_error)?;
+    let fields = WorkspaceFields {
+        name,
+        icon: arg_str(args, "icon"),
+        color: arg_str(args, "color"),
+        theme: arg_str(args, "theme"),
+    };
+    workspaces::update_workspace(&tx, workspace.id, fields).map_err(db_error)?;
+    tx.commit().map_err(|e| db_error(e.into()))?;
+    Ok(format!("Created workspace “{name}” (id {}).", workspace.id))
+}
+
+fn update_workspace(conn: &mut Connection, args: &Value) -> ToolResult {
+    let workspace = required_workspace(conn, args)?;
+    let name = arg_str(args, "name").map(str::trim);
+    let icon = arg_str(args, "icon");
+    let color = arg_str(args, "color");
+    let theme = arg_str(args, "theme");
+    if [name, icon, color, theme].iter().all(Option::is_none) {
+        return Err("Nothing to update: give `name`, `icon`, `color` and/or `theme`.".into());
+    }
+    if let Some(name) = name {
+        if name.is_empty() {
+            return Err("`name` cannot be empty.".into());
+        }
+        check_name_is_free(conn, name, Some(workspace.id))?;
+    }
+    let fields = WorkspaceFields {
+        name: name.unwrap_or(&workspace.name),
+        icon: icon.or(workspace.icon.as_deref()),
+        color: color.or(workspace.color.as_deref()),
+        theme: theme.or(workspace.theme.as_deref()),
+    };
+    workspaces::update_workspace(conn, workspace.id, fields).map_err(db_error)?;
+    let updated = workspace_by_id(conn, workspace.id)?;
+    Ok(format!(
+        "Updated workspace “{}” (id {}){}.",
+        workspace_label(&updated),
+        updated.id,
+        workspace_look(&updated)
+    ))
+}
+
+fn move_workspace_to_trash(conn: &mut Connection, args: &Value) -> ToolResult {
+    let workspace = required_workspace(conn, args)?;
+    workspaces::trash_workspace(conn, workspace.id).map_err(db_error)?;
+    Ok(format!(
+        "Moved workspace “{}” (id {}) and everything in it to the trash. The user can restore it from the app.",
+        workspace_label(&workspace),
+        workspace.id
+    ))
 }
 
 fn list_pages(conn: &mut Connection, args: &Value) -> ToolResult {

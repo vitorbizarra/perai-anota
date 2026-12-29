@@ -50,8 +50,11 @@ import { deleteFromTrash, restorePage, trashPage } from "./api/trash";
 import {
   createWorkspace,
   deleteWorkspace,
+  listTrashedWorkspaces,
   listWorkspaces,
+  restoreWorkspace,
   setWorkspaceFavorite,
+  trashWorkspace,
   updateWorkspace,
   type Workspace,
 } from "./api/workspaces";
@@ -377,7 +380,15 @@ function App() {
       setExternalRevision((revision) => revision + 1);
       reloadPages();
       reloadLabels();
-      listWorkspaces().then(setWorkspaces).catch(showError);
+      const found = await listWorkspaces();
+      setWorkspaces(found);
+      if (workspaceId !== null && found.length > 0 && !found.some((w) => w.id === workspaceId)) {
+        // An assistant moved the open workspace to the trash: show another one.
+        await switchWorkspaceRef.current(found[0].id);
+        const trashed = (await listTrashedWorkspaces()).find((w) => w.id === workspaceId);
+        if (trashed) showWorkspaceTrashedRef.current(trashed, true);
+        return;
+      }
       const current = openPageRef.current;
       if (!current || current.locked || autosaver.hasPending(current.id)) return;
       const fresh = await getPage(current.id);
@@ -416,7 +427,7 @@ function App() {
       clearInterval(timer);
       void unlisten.then((stop) => stop());
     };
-  }, [reloadPages, reloadLabels, showError]);
+  }, [workspaceId, reloadPages, reloadLabels, showError]);
 
   // Running in the background: the tray menu in the app's language, quitting
   // from the tray, and opening a page asked for by the quick capture window.
@@ -921,6 +932,8 @@ function App() {
     setPagesFor(null);
     setWorkspaceId(id);
   };
+  const switchWorkspaceRef = useRef(switchWorkspace);
+  switchWorkspaceRef.current = switchWorkspace;
 
   /**
    * Files dropped on the sidebar: a Markdown file becomes a page with its
@@ -1057,31 +1070,62 @@ function App() {
     reloadPages();
   };
 
-  const handleDeleteWorkspace = async (id: number) => {
+  /** Takes a workspace out of the trash; `open` also switches to it. */
+  const handleRestoreWorkspace = async (id: number, open = false) => {
+    try {
+      await restoreWorkspace(id);
+      const found = await listWorkspaces();
+      setWorkspaces(found);
+      const goTo = () => {
+        setTrashOpen(false);
+        void switchWorkspaceRef.current(id);
+      };
+      if (open) goTo();
+      setNotice({
+        kind: "info",
+        text: format("workspaceRestored", { name: workspaceLabel(found.find((w) => w.id === id)) }),
+        action: open ? undefined : { label: t("goToWorkspace"), icon: <ArrowRightIcon />, onAction: goTo },
+      });
+    } catch (err) {
+      showError(err);
+    }
+  };
+
+  /** Says a workspace went to the trash, offering to undo; `wasOpen` also goes back to it. */
+  const showWorkspaceTrashed = (workspace: Pick<Workspace, "id" | "name">, wasOpen: boolean) =>
+    setNotice({
+      kind: "info",
+      text: format("workspaceTrashed", { name: workspaceLabel(workspace) }),
+      action: {
+        label: t("undo"),
+        icon: <UndoIcon />,
+        onAction: () => void handleRestoreWorkspace(workspace.id, wasOpen),
+      },
+    });
+  const showWorkspaceTrashedRef = useRef(showWorkspaceTrashed);
+  showWorkspaceTrashedRef.current = showWorkspaceTrashed;
+
+  /** Moves a workspace to the trash with everything in it, offering to undo. */
+  const handleTrashWorkspace = async (id: number) => {
     const workspace = workspaces.find((w) => w.id === id);
     const remaining = workspaces.filter((w) => w.id !== id);
     if (!workspace || remaining.length === 0) return;
     const confirmed = await confirm({
-      title: t("confirmDeleteWorkspaceTitle"),
-      description: format("confirmDeleteWorkspace", { name: workspaceLabel(workspace) }),
-      confirmLabel: t("delete"),
+      title: t("confirmTrashTitle"),
+      description: format("confirmTrashWorkspace", { name: workspaceLabel(workspace) }),
+      confirmLabel: t("confirmTrashAction"),
       confirmIcon: <TrashIcon />,
       tone: "danger",
     });
     if (!confirmed) return;
-    if (id === workspaceId) {
-      // Drop pending edits of pages that are about to disappear.
-      for (const page of pages) autosaver.discard(page.id);
-      setTabsState(loadTabs(remaining[0].id));
-      setTrashedPage(null);
-      setPages([]);
-      setPagesFor(null);
-      setWorkspaceId(remaining[0].id);
-    }
+    const wasOpen = id === workspaceId;
     try {
-      await deleteWorkspace(id);
-      forgetTabs(id);
-      setWorkspaces(remaining);
+      // Its pages keep their content, so write pending edits first.
+      await autosaver.flushAll();
+      await trashWorkspace(id);
+      if (wasOpen) await switchWorkspace(remaining[0].id);
+      setWorkspaces((current) => current.filter((w) => w.id !== id));
+      showWorkspaceTrashed(workspace, wasOpen);
     } catch (err) {
       showError(err);
     }
@@ -1475,7 +1519,7 @@ function App() {
               onCreate={handleCreateWorkspace}
               onUpdate={handleUpdateWorkspace}
               onToggleFavorite={(id, favorite) => void handleToggleWorkspaceFavorite(id, favorite)}
-              onDelete={handleDeleteWorkspace}
+              onTrash={(id) => void handleTrashWorkspace(id)}
               onTogglePrivate={(id, isPrivate) => void handleToggleWorkspacePrivate(id, isPrivate)}
             />
           }
@@ -1846,6 +1890,11 @@ function App() {
           workspaceId={workspaceId}
           workspaceName={workspaceLabel(currentWorkspace)}
           onRestore={handleRestorePage}
+          onRestoreWorkspace={(id) => handleRestoreWorkspace(id)}
+          onDeleteWorkspace={async (id) => {
+            await deleteWorkspace(id);
+            forgetTabs(id);
+          }}
           onOpen={(id) => void handleOpenTrashedPage(id)}
           onError={showError}
           onClose={closeTrash}

@@ -51,17 +51,38 @@ pub struct Workspace {
     pub private: bool,
 }
 
+/// A workspace shown in the trash.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashedWorkspace {
+    pub id: i64,
+    pub name: String,
+    pub icon: Option<String>,
+    pub color: Option<String>,
+    pub private: bool,
+    /// When it was trashed, in milliseconds since the Unix epoch.
+    pub deleted_at: i64,
+    /// How many pages come back with it, without those in its own trash.
+    pub page_count: i64,
+}
+
+/// Whether a workspace exists and is not in the trash.
 pub(crate) fn workspace_exists(conn: &Connection, id: i64) -> Result<bool> {
     Ok(conn
-        .query_row("SELECT 1 FROM workspaces WHERE id = ?1", [id], |_| Ok(()))
+        .query_row(
+            "SELECT 1 FROM workspaces WHERE id = ?1 AND deleted_at IS NULL",
+            [id],
+            |_| Ok(()),
+        )
         .optional()?
         .is_some())
 }
 
+/// Every workspace but those in the trash.
 pub fn list_workspaces(conn: &Connection) -> Result<Vec<Workspace>> {
     let mut stmt = conn.prepare(
         "SELECT id, name, position, icon, color, favorite, theme, private
-         FROM workspaces ORDER BY position",
+         FROM workspaces WHERE deleted_at IS NULL ORDER BY position",
     )?;
     let workspaces = stmt
         .query_map([], |row| {
@@ -157,16 +178,81 @@ pub fn rename_workspace(conn: &Connection, id: i64, name: &str) -> Result<()> {
     Ok(())
 }
 
-/// Deletes a workspace with all of its pages and their search index entries.
-/// The last remaining workspace cannot be deleted.
-pub fn delete_workspace(conn: &mut Connection, id: i64) -> Result<()> {
+/// Moves a workspace to the trash with everything in it. The last workspace
+/// out of the trash cannot be moved there.
+pub fn trash_workspace(conn: &mut Connection, id: i64) -> Result<()> {
     let tx = conn.transaction()?;
     if !workspace_exists(&tx, id)? {
         return Err(Error::WorkspaceNotFound);
     }
-    let count: i64 = tx.query_row("SELECT COUNT(*) FROM workspaces", [], |row| row.get(0))?;
-    if count <= 1 {
+    let active: i64 = tx.query_row(
+        "SELECT COUNT(*) FROM workspaces WHERE deleted_at IS NULL",
+        [],
+        |row| row.get(0),
+    )?;
+    if active <= 1 {
         return Err(Error::LastWorkspace);
+    }
+    tx.execute(
+        "UPDATE workspaces SET deleted_at = CAST(unixepoch('subsec') * 1000 AS INTEGER)
+         WHERE id = ?1",
+        [id],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Takes a workspace out of the trash, back to its place in the list.
+pub fn restore_workspace(conn: &Connection, id: i64) -> Result<()> {
+    let restored = conn.execute(
+        "UPDATE workspaces SET deleted_at = NULL WHERE id = ?1 AND deleted_at IS NOT NULL",
+        [id],
+    )?;
+    if restored == 0 {
+        return Err(Error::WorkspaceNotFound);
+    }
+    Ok(())
+}
+
+/// The workspaces in the trash, most recently trashed first.
+pub fn list_trashed_workspaces(conn: &Connection) -> Result<Vec<TrashedWorkspace>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, name, icon, color, private, deleted_at,
+                (SELECT COUNT(*) FROM pages
+                 WHERE workspace_id = workspaces.id AND archived = 0 AND pages.deleted_at IS NULL)
+         FROM workspaces WHERE deleted_at IS NOT NULL
+         ORDER BY deleted_at DESC, id DESC",
+    )?;
+    let workspaces = stmt
+        .query_map([], |row| {
+            Ok(TrashedWorkspace {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                icon: row.get(2)?,
+                color: row.get(3)?,
+                private: row.get(4)?,
+                deleted_at: row.get(5)?,
+                page_count: row.get(6)?,
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(workspaces)
+}
+
+/// Permanently deletes a workspace that is in the trash, with all of its pages
+/// and their search index entries. One out of the trash is not found.
+pub fn delete_workspace(conn: &mut Connection, id: i64) -> Result<()> {
+    let tx = conn.transaction()?;
+    let trashed = tx
+        .query_row(
+            "SELECT 1 FROM workspaces WHERE id = ?1 AND deleted_at IS NOT NULL",
+            [id],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some();
+    if !trashed {
+        return Err(Error::WorkspaceNotFound);
     }
     tx.execute(
         "DELETE FROM pages_fts WHERE rowid IN (SELECT id FROM pages WHERE workspace_id = ?1)",
@@ -182,7 +268,7 @@ pub fn delete_workspace(conn: &mut Connection, id: i64) -> Result<()> {
 mod tests {
     use super::*;
     use crate::db::open_in_memory;
-    use crate::db::pages::{create_page, list_pages, tests::fts_row};
+    use crate::db::pages::{create_page, get_page, list_pages, tests::fts_row};
 
     #[test]
     fn favorite_is_saved_and_listed() {
@@ -297,8 +383,10 @@ mod tests {
         let parent = create_page(&mut conn, work.id, None, "Projeto").unwrap();
         let child = create_page(&mut conn, work.id, Some(parent.id), "Tarefa").unwrap();
 
+        trash_workspace(&mut conn, work.id).unwrap();
         delete_workspace(&mut conn, work.id).unwrap();
 
+        assert!(list_trashed_workspaces(&conn).unwrap().is_empty());
         assert_eq!(list_workspaces(&conn).unwrap().len(), 1);
         assert_eq!(list_pages(&conn, 1).unwrap()[0].id, keep.id);
         assert!(list_pages(&conn, work.id).unwrap().is_empty());
@@ -308,15 +396,73 @@ mod tests {
     }
 
     #[test]
-    fn last_workspace_cannot_be_deleted() {
+    fn last_workspace_cannot_be_trashed() {
         let mut conn = open_in_memory().unwrap();
+        let work = create_workspace(&conn, "Trabalho").unwrap();
+        trash_workspace(&mut conn, work.id).unwrap();
+        // The one in the trash does not count.
         assert!(matches!(
-            delete_workspace(&mut conn, 1),
+            trash_workspace(&mut conn, 1),
             Err(Error::LastWorkspace)
         ));
+        for id in [work.id, 99] {
+            assert!(matches!(
+                trash_workspace(&mut conn, id),
+                Err(Error::WorkspaceNotFound)
+            ));
+        }
+    }
+
+    #[test]
+    fn a_trashed_workspace_comes_back_as_it_was() {
+        let mut conn = open_in_memory().unwrap();
+        let work = create_workspace(&conn, "Trabalho").unwrap();
+        create_workspace(&conn, "Estudos").unwrap();
+        let page = create_page(&mut conn, work.id, None, "Projeto").unwrap();
+        let old = create_page(&mut conn, work.id, None, "Velha").unwrap();
+        crate::db::trash::trash_page(&mut conn, old.id).unwrap();
+        let before = list_workspaces(&conn).unwrap();
+
+        trash_workspace(&mut conn, work.id).unwrap();
+
+        assert_eq!(list_workspaces(&conn).unwrap().len(), 2);
+        let trashed = list_trashed_workspaces(&conn).unwrap();
+        assert_eq!((trashed[0].id, trashed[0].page_count), (work.id, 1));
+        // Its pages count as trashed, but cannot be restored on their own.
+        assert!(get_page(&conn, page.id).unwrap().deleted_at.is_some());
+        for id in [page.id, old.id] {
+            assert!(matches!(
+                crate::db::trash::restore_page(&mut conn, id),
+                Err(Error::WorkspaceInTrash)
+            ));
+        }
         assert!(matches!(
-            delete_workspace(&mut conn, 99),
+            create_page(&mut conn, work.id, None, "x"),
             Err(Error::WorkspaceNotFound)
         ));
+
+        restore_workspace(&conn, work.id).unwrap();
+
+        assert_eq!(list_workspaces(&conn).unwrap(), before);
+        assert_eq!(get_page(&conn, page.id).unwrap().deleted_at, None);
+        assert!(get_page(&conn, old.id).unwrap().deleted_at.is_some());
+        assert_eq!(list_pages(&conn, work.id).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn only_trashed_workspaces_are_restored_or_deleted() {
+        let mut conn = open_in_memory().unwrap();
+        let work = create_workspace(&conn, "Trabalho").unwrap();
+        for id in [work.id, 99] {
+            assert!(matches!(
+                restore_workspace(&conn, id),
+                Err(Error::WorkspaceNotFound)
+            ));
+            assert!(matches!(
+                delete_workspace(&mut conn, id),
+                Err(Error::WorkspaceNotFound)
+            ));
+        }
+        assert_eq!(list_workspaces(&conn).unwrap().len(), 2);
     }
 }

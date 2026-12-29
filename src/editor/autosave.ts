@@ -74,13 +74,6 @@ class Autosaver {
     this.lastWritten.set(id, content);
   }
 
-  /** Drops pending edits of a page that no longer exists. */
-  discard(id: number): void {
-    clearTimeout(this.timers.get(id));
-    this.timers.delete(id);
-    this.pending.delete(id);
-  }
-
   onError(listener: ErrorListener): () => void {
     this.errorListeners.add(listener);
     return () => this.errorListeners.delete(listener);

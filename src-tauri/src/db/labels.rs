@@ -267,7 +267,7 @@ mod tests {
     use super::*;
     use crate::db::open_in_memory;
     use crate::db::pages::{create_page, get_page, list_pages, move_page_to};
-    use crate::db::workspaces::{create_workspace, delete_workspace};
+    use crate::db::workspaces::{create_workspace, delete_workspace, trash_workspace};
 
     #[test]
     fn creates_lists_updates_and_deletes_labels() {
@@ -460,6 +460,7 @@ mod tests {
         let mut conn = open_in_memory().unwrap();
         let work = create_workspace(&conn, "Trabalho").unwrap();
         create_label(&conn, work.id, "A", "red").unwrap();
+        trash_workspace(&mut conn, work.id).unwrap();
         delete_workspace(&mut conn, work.id).unwrap();
         let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM labels", [], |row| row.get(0))

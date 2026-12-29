@@ -8575,6 +8575,22 @@ kbd {
   margin-top: 0;
 }
 
+/* The deleted workspaces and the open one's deleted pages, when both can show. */
+.trash-section-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.setting-rows + .trash-section-title {
+  margin-top: 20px;
+}
+
+.trash-workspace-text {
+  display: flex;
+  flex-direction: column;
+}
+
 .trash-content .page-glyph {
   width: auto;
   font-size: 18px;

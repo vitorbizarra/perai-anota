@@ -25,7 +25,7 @@ use crate::db::templates::{self, TemplateSummary};
 use crate::db::trash::{self, TrashedPage};
 use crate::db::vault::{self, Vault, VaultStatus};
 use crate::db::versions::{self, PageVersion, VersionSummary};
-use crate::db::workspaces::{self, Workspace};
+use crate::db::workspaces::{self, TrashedWorkspace, Workspace};
 use crate::export::{self, ExportPage};
 use crate::import::{self, ImportedPage};
 use crate::link_preview::{self, LinkPreview};
@@ -85,6 +85,22 @@ pub async fn update_workspace(
     workspaces::update_workspace(&*db.lock()?, id, fields).map_err(to_message)
 }
 
+#[tauri::command]
+pub async fn trash_workspace(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    workspaces::trash_workspace(&mut *db.lock()?, id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn restore_workspace(db: State<'_, Db>, id: i64) -> Result<(), String> {
+    workspaces::restore_workspace(&*db.lock()?, id).map_err(to_message)
+}
+
+#[tauri::command]
+pub async fn list_trashed_workspaces(db: State<'_, Db>) -> Result<Vec<TrashedWorkspace>, String> {
+    workspaces::list_trashed_workspaces(&*db.lock()?).map_err(to_message)
+}
+
+/// Permanently deletes a workspace that is in the trash.
 #[tauri::command]
 pub async fn delete_workspace(
     db: State<'_, Db>,

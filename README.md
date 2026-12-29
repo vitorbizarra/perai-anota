@@ -98,7 +98,8 @@ live in a single SQLite file that you can back up or move whenever you want.
   emoji, image or colored initials. Star your favorites to keep them at the top.
 - **Search** every page with <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on macOS).
 - **Start screen** with your recent pages and the templates.
-- **Trash**: open a deleted page to read it, then restore it or delete it for good.
+- **Trash**: open a deleted page to read it, then restore it or delete it for good. Deleted
+  workspaces wait there too, with everything in them.
 - **Quick notes from anywhere**: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> (configurable) opens a
   small window whose note, in Markdown, goes to the end of your inbox page.
 - **Runs in the background**: closing the window leaves the app in the system tray, so reminders
@@ -263,12 +264,13 @@ perai-anota --mcp --db PATH  # uses another database file
 
 | Tools | |
 | --- | --- |
-| Pages | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page`, `move_page_to_trash` |
+| Workspaces | `list_workspaces`, `create_workspace`, `update_workspace`, `move_workspace_to_trash` |
+| Pages | `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page`, `move_page_to_trash` |
 | Tasks | `list_open_tasks`, `toggle_task` |
 | Calendar | `list_events`, `create_event`, `update_event`, `delete_event` |
 
 Pages are exchanged as Markdown, and the assistant can read and set their labels and search by
-label. The assistant can never delete pages permanently (events have
+label. The assistant can never delete pages or workspaces permanently (events have
 no trash), and the app refreshes itself when pages or events change. Apps that only connect to
 remote MCP servers by URL (ChatGPT on the web, the Gemini app) cannot use it, since the server
 never leaves your computer.
@@ -458,6 +460,7 @@ num único arquivo SQLite, que você pode copiar ou mover quando quiser.
 - **Busca** em todas as páginas com <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> no macOS).
 - **Tela inicial** com as páginas recentes e os modelos.
 - **Lixeira**: abra uma página excluída para lê-la e decida se quer restaurá-la ou excluí-la de vez.
+  Workspaces excluídos também esperam lá, com tudo o que têm.
 - **Anotação rápida de qualquer lugar**: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> (configurável)
   abre uma janelinha cuja nota, em Markdown, vai para o fim da sua página de entrada.
 - **Roda em segundo plano**: fechar a janela deixa o app na bandeja do sistema, para os lembretes e
@@ -626,12 +629,13 @@ perai-anota --mcp --db CAMINHO   # usa outro arquivo de banco
 
 | Ferramentas | |
 | --- | --- |
-| Páginas | `list_workspaces`, `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page`, `move_page_to_trash` |
+| Workspaces | `list_workspaces`, `create_workspace`, `update_workspace`, `move_workspace_to_trash` |
+| Páginas | `list_pages`, `search_pages`, `read_page`, `create_page`, `append_to_page`, `edit_page`, `update_page`, `move_page`, `move_page_to_trash` |
 | Tarefas | `list_open_tasks`, `toggle_task` |
 | Calendário | `list_events`, `create_event`, `update_event`, `delete_event` |
 
 As páginas trafegam em Markdown, e o assistente lê e define as etiquetas e busca por elas. O
-assistente nunca consegue excluir páginas permanentemente
+assistente nunca consegue excluir páginas ou workspaces permanentemente
 (eventos não têm lixeira), e o app se atualiza sozinho quando páginas ou eventos mudam. Apps que
 só se conectam a servidores MCP remotos por URL (o ChatGPT na web, o app do Gemini) não conseguem
 usá-lo, já que o servidor nunca sai do seu computador.
