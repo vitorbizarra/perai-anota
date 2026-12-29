@@ -19,6 +19,14 @@ export interface Workspace {
   private: boolean;
 }
 
+/** A workspace in the trash; mirrors `db::workspaces::TrashedWorkspace` in Rust. */
+export interface TrashedWorkspace extends Pick<Workspace, "id" | "name" | "icon" | "color" | "private"> {
+  /** When it was trashed, in milliseconds since the Unix epoch. */
+  deletedAt: number;
+  /** Pages that come back with it, without those in its own trash. */
+  pageCount: number;
+}
+
 /**
  * Background colors for a workspace's initials. Keys mirror
  * `db::workspaces::WORKSPACE_COLORS` in Rust; the order of the first seven is
@@ -63,6 +71,20 @@ export function setWorkspaceFavorite(id: number, favorite: boolean): Promise<voi
   return invoke("set_workspace_favorite", { id, favorite });
 }
 
+/** Moves a workspace to the trash with everything in it. */
+export function trashWorkspace(id: number): Promise<void> {
+  return invoke("trash_workspace", { id });
+}
+
+export function restoreWorkspace(id: number): Promise<void> {
+  return invoke("restore_workspace", { id });
+}
+
+export function listTrashedWorkspaces(): Promise<TrashedWorkspace[]> {
+  return invoke("list_trashed_workspaces");
+}
+
+/** Permanently deletes a workspace that is in the trash. */
 export function deleteWorkspace(id: number): Promise<void> {
   return invoke("delete_workspace", { id });
 }

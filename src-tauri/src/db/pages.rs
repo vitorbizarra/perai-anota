@@ -38,7 +38,8 @@ pub struct Page {
     pub archived: bool,
     pub created_at: i64,
     pub updated_at: i64,
-    /// When the page was moved to the trash; `None` for active pages.
+    /// When the page, or else its workspace, was moved to the trash; `None`
+    /// for active pages.
     pub deleted_at: Option<i64>,
     /// Whether the page spans the window's width instead of a centered column.
     pub full_width: bool,
@@ -58,7 +59,9 @@ pub struct Page {
 const PAGE_COLUMNS: &str = "id, workspace_id, parent_id, \
      COALESCE(reveal(sealed, title, 'page:' || id || ':title'), ''), icon, \
      COALESCE(reveal(sealed, content, 'page:' || id || ':content'), '[]'), position, archived, \
-     created_at, updated_at, deleted_at, full_width, cover, cover_position, \
+     created_at, updated_at, \
+     COALESCE(deleted_at, (SELECT w.deleted_at FROM workspaces AS w WHERE w.id = workspace_id)), \
+     full_width, cover, cover_position, \
      sealed, sealed AND NOT vault_open()";
 
 fn page_from_row(row: &Row<'_>) -> rusqlite::Result<Page> {

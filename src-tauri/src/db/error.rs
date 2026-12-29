@@ -11,6 +11,8 @@ pub enum Error {
     WorkspaceNotFound,
     LastWorkspace,
     NotInTrash,
+    /// The page is in a workspace that is in the trash.
+    WorkspaceInTrash,
     InvalidMove,
     InvalidContent,
     InvalidIcon,
@@ -56,6 +58,7 @@ impl fmt::Display for Error {
             Error::WorkspaceNotFound => write!(f, "workspace not found"),
             Error::LastWorkspace => write!(f, "cannot delete the last workspace"),
             Error::NotInTrash => write!(f, "page is not in the trash"),
+            Error::WorkspaceInTrash => write!(f, "workspace is in the trash"),
             Error::InvalidMove => {
                 write!(
                     f,

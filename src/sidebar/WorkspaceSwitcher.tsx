@@ -36,7 +36,8 @@ interface WorkspaceSwitcherProps {
   onSwitch: (id: number) => void;
   onCreate: (fields: WorkspaceFields) => void;
   onUpdate: (id: number, fields: WorkspaceFields) => void;
-  onDelete: (id: number) => void;
+  /** Moves a workspace to the trash. */
+  onTrash: (id: number) => void;
   onToggleFavorite: (id: number, favorite: boolean) => void;
   /** Makes a workspace private, or removes that. */
   onTogglePrivate: (id: number, isPrivate: boolean) => void;
@@ -45,7 +46,7 @@ interface WorkspaceSwitcherProps {
 type Editing = { kind: "create" } | { kind: "edit"; workspace: Workspace };
 
 export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
-  const { workspaces, currentId, onSwitch, onCreate, onUpdate, onDelete, onToggleFavorite, onTogglePrivate } = props;
+  const { workspaces, currentId, onSwitch, onCreate, onUpdate, onTrash, onToggleFavorite, onTogglePrivate } = props;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -178,11 +179,11 @@ export function WorkspaceSwitcher(props: WorkspaceSwitcherProps) {
                     title={workspaces.length <= 1 ? t("errorLastWorkspace") : undefined}
                     onClick={() => {
                       setOpen(false);
-                      onDelete(current.id);
+                      onTrash(current.id);
                     }}
                   >
                     <TrashIcon />
-                    {t("deleteWorkspace")}
+                    {t("trashWorkspace")}
                   </button>
                 </li>
               </>
@@ -322,7 +323,8 @@ function WorkspaceDialog({ editing, nextId, onCancel, onSubmit }: WorkspaceDialo
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (creating && !trimmed) return;
-    onSubmit({ name: trimmed, icon, color, theme });
+    // Keep the previewed color: the id may turn out another one, taken by a trashed workspace.
+    onSubmit({ name: trimmed, icon, color: creating ? shownColor : color, theme });
   };
 
   return (

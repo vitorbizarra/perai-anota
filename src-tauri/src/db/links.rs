@@ -231,6 +231,7 @@ pub fn backlinks(conn: &Connection, page_id: i64) -> Result<Vec<Backlink>> {
     let mut stmt = conn.prepare_cached(
         "SELECT p.id, reveal(p.sealed, p.title, 'page:' || p.id || ':title') AS shown, p.icon
          FROM page_links AS l JOIN pages AS p ON p.id = l.source_id
+         JOIN workspaces AS w ON w.id = p.workspace_id AND w.deleted_at IS NULL
          WHERE l.target_id = ?1 AND p.deleted_at IS NULL AND p.archived = 0
            AND (NOT p.sealed OR vault_open())
          ORDER BY shown COLLATE NOCASE, p.id",
