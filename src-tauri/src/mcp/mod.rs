@@ -17,7 +17,7 @@ const INSTRUCTIONS: &str = "Peraí, Anota! is the user's local notes app. Pages 
 workspaces and can be nested. Content is exchanged as Markdown; [[Page title]] links to the page with that title, or to one created when the link is clicked; $...$ and $$...$$ are LaTeX formulas a ```mermaid code block is drawn as a diagram, and a ```quiz code block is an interactive multiple-choice question: the question on the first lines, then one alternative per line as - [ ] (wrong) or - [x] (the one right answer), then > lines with the explanation; the question and the explanation may hold $...$ formulas, `code`, **bold**, Markdown tables, $$ formulas and fenced code (open and close the quiz with four backticks, ````quiz, when there is a ``` fence inside it). To find a page the user mentions \
 (e.g. their book list), use search_pages, then read_page. A ```secret code block is a field with a label and an encrypted value (perai1:…) that you cannot read: leave it exactly as it is, and to make one for the user to fill in write only its label; never ask for the value. Private pages and workspaces are encrypted too and cannot be read or changed from here. To jot something down, prefer \
 append_to_page on a fitting page, or create_page. To change part of a page, read it and use edit_page, which \
-replaces pieces of its Markdown; update_page replaces the whole content. move_page puts a page inside another one. Deleting only moves pages to the trash. To-dos are - [ ] items: list_open_tasks gathers the unchecked ones of all pages and toggle_task checks one off. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
+replaces pieces of its Markdown; update_page replaces the whole content. move_page puts a page inside another one. Deleting only moves pages to the trash. create_workspace makes a workspace and update_workspace renames it or changes its icon, color or theme; only the user can delete one, in the app. To-dos are - [ ] items: list_open_tasks gathers the unchecked ones of all pages and toggle_task checks one off. The calendar holds events with local dates (YYYY-MM-DD) and times (HH:MM): use list_events to see what is planned (it also says what day today is), then create_event, update_event or delete_event. Deleting an event is permanent.";
 
 const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
@@ -222,6 +222,10 @@ mod tests {
             ("create_page", json!({ "title": "x", "workspace": "Cofre" })),
             ("list_pages", json!({ "workspace": work })),
             (
+                "update_workspace",
+                json!({ "workspace": "Cofre", "name": "x" }),
+            ),
+            (
                 "create_event",
                 json!({ "title": "x", "start_date": "2026-12-28", "workspace": "Cofre" }),
             ),
@@ -283,7 +287,7 @@ mod tests {
         let mut s = server();
         let response = request(&mut s, 1, "tools/list", json!({}));
         let tools = response["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 16);
+        assert_eq!(tools.len(), 18);
         for tool in tools {
             assert!(tool["name"].is_string());
             assert_eq!(tool["inputSchema"]["type"], "object");
@@ -569,6 +573,167 @@ mod tests {
         assert!(error);
         let (tree, _) = tool(&mut s, "list_pages", json!({ "workspace": work.id }));
         assert!(tree.contains("Reunião"));
+    }
+
+    #[test]
+    fn creates_and_updates_workspaces() {
+        let mut s = server();
+        let (text, error) = tool(
+            &mut s,
+            "create_workspace",
+            json!({ "name": " Trabalho ", "icon": "💼", "color": "green" }),
+        );
+        assert!(!error, "{text}");
+        let work = created_id(&text);
+        let line = |s: &mut Server| {
+            let (list, _) = tool(s, "list_workspaces", json!({}));
+            list.lines().last().unwrap().to_string()
+        };
+        assert_eq!(
+            line(&mut s),
+            format!("- Trabalho (id {work}): 0 pages, icon 💼, color green")
+        );
+
+        // What is left out stays; an empty string removes.
+        let (text, error) = tool(
+            &mut s,
+            "update_workspace",
+            json!({ "workspace": "trabalho", "name": "Empresa", "icon": "", "theme": "nord" }),
+        );
+        assert!(!error, "{text}");
+        assert_eq!(
+            line(&mut s),
+            format!("- Empresa (id {work}): 0 pages, color green, theme nord")
+        );
+        // Changing only the case of its own name is fine.
+        let (text, error) = tool(
+            &mut s,
+            "update_workspace",
+            json!({ "workspace": work, "name": "EMPRESA" }),
+        );
+        assert!(!error, "{text}");
+
+        for (name, args, expected) in [
+            ("create_workspace", json!({}), "Missing `name`"),
+            ("create_workspace", json!({ "name": "empresa" }), "already"),
+            (
+                "create_workspace",
+                json!({ "name": "My workspace" }),
+                "already",
+            ),
+            (
+                "create_workspace",
+                json!({ "name": "x", "color": "pink" }),
+                "Invalid color",
+            ),
+            (
+                "create_workspace",
+                json!({ "name": "x", "theme": "neon" }),
+                "Invalid theme",
+            ),
+            (
+                "update_workspace",
+                json!({ "name": "x" }),
+                "Missing `workspace`",
+            ),
+            (
+                "update_workspace",
+                json!({ "workspace": work }),
+                "Nothing to update",
+            ),
+            (
+                "update_workspace",
+                json!({ "workspace": work, "name": " " }),
+                "cannot be empty",
+            ),
+            (
+                "update_workspace",
+                json!({ "workspace": 1, "name": "Empresa" }),
+                "already",
+            ),
+            (
+                "update_workspace",
+                json!({ "workspace": "Nenhum", "name": "x" }),
+                "not found",
+            ),
+        ] {
+            let (text, error) = tool(&mut s, name, args);
+            assert!(error && text.contains(expected), "{name}: {text}");
+        }
+        // The refused ones left nothing behind.
+        let (list, _) = tool(&mut s, "list_workspaces", json!({}));
+        assert_eq!(list.lines().count(), 2);
+    }
+
+    #[test]
+    fn a_workspace_named_like_a_number_is_found() {
+        let mut s = server();
+        tool(&mut s, "create_workspace", json!({ "name": "2026" }));
+        let (text, error) = tool(
+            &mut s,
+            "create_page",
+            json!({ "title": "Metas", "workspace": "2026" }),
+        );
+        assert!(!error && text.contains("workspace “2026”"), "{text}");
+    }
+
+    #[test]
+    fn trashed_workspaces_are_out_of_reach() {
+        use crate::db::{events, workspaces};
+        let mut s = server();
+        let work = created_id(&tool(&mut s, "create_workspace", json!({ "name": "Velho" })).0);
+        let page = created_id(
+            &tool(
+                &mut s,
+                "create_page",
+                json!({ "title": "Plano", "content": "- [ ] zebra", "workspace": work }),
+            )
+            .0,
+        );
+        let event = events::create_event(
+            &s.conn,
+            work,
+            &events::EventFields {
+                title: "Consulta".into(),
+                start_date: "2026-12-28".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .id;
+        workspaces::trash_workspace(&mut s.conn, work).unwrap();
+
+        for (name, args) in [
+            ("read_page", json!({ "page_id": page })),
+            ("append_to_page", json!({ "page_id": page, "content": "x" })),
+            ("move_page", json!({ "page_id": page, "workspace": 1 })),
+            ("list_pages", json!({ "workspace": "Velho" })),
+            (
+                "update_workspace",
+                json!({ "workspace": work, "name": "x" }),
+            ),
+            ("create_page", json!({ "title": "x", "workspace": work })),
+            ("update_event", json!({ "event_id": event, "title": "x" })),
+            ("delete_event", json!({ "event_id": event })),
+        ] {
+            let (text, error) = tool(&mut s, name, args);
+            assert!(error, "{name}: {text}");
+        }
+        for (name, args) in [
+            ("list_workspaces", json!({})),
+            ("search_pages", json!({ "query": "zebra" })),
+            ("list_open_tasks", json!({})),
+            ("list_events", json!({ "from": "2026-12-28" })),
+        ] {
+            let (text, _) = tool(&mut s, name, args);
+            assert!(
+                !text.contains("Velho") && !text.contains("Plano") && !text.contains("Consulta"),
+                "{name}: {text}"
+            );
+        }
+        // The name is free again.
+        let (text, error) = tool(&mut s, "create_workspace", json!({ "name": "Velho" }));
+        assert!(!error, "{text}");
     }
 
     #[test]
